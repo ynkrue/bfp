@@ -1,0 +1,9 @@
+let flags = "-Wall" . " -Wextra" . " -g"
+
+let debugFlags = flags . " -ggdb -O0 -fsanitize=undefined -fsanitize=address"
+let releaseFlags = flags . " -O3 -march=native"
+
+nnoremap <leader><leader>c :execute "T cmake -B cmake-build-debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS=" . shellescape(debugFlags) . " -DCMAKE_EXPORT_COMPILE_COMMANDS=1  && /usr/bin/rm -f compile_commands.json && ln -s cmake-build-debug/compile_commands.json ./compile_commands.json"<CR>
+nnoremap <leader><leader>d :T cmake --build cmake-build-debug --target readTheDocs<CR>
+
+nnoremap <leader><leader>C :execute "T cmake -B cmake-build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=" . shellescape(releaseFlags) . " -DCMAKE_EXPORT_COMPILE_COMMANDS=1  && /usr/bin/rm -f compile_commands.json && ln -s cmake-build-release/compile_commands.json ./compile_commands.json"<CR>
