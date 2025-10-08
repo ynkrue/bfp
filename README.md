@@ -1,40 +1,6 @@
-# Catan
-
-## Building
-Create a build directory
-```bash
-mkdir build
-cmake -B build -DCMAKE_BUILD_TYPE=Release 
-```
-or replace `Release` with `Debug` for a debug build, then the targets listed in the table below
-can be compiled with:
-```bash
-cmake --build build --target {TARGET}
-```
-
-| Target Name     | Description                                                        |
-|-----------------|--------------------------------------------------------------------|
-| `libcatan`      | library of *shared* functions between server and client            |
-| `catan-server`  | server executable                                                  |
-| `catan-client`  | client executable                                                  |
-| `catan-test`    | unit test executable for both client and server                    |
-| (`catan-bench`) | benchmark executable for both client and server (might be removed) |
+# DPHPC Project Block Floating Point
 
 ## Documentation
-
-### Doxygen
-
-If Doxygen is installed, CMake generates a `doxygen` target. Build it with:
-
-```bash
-cmake --build build --target doxygen
-```
-
-The generated documentation will be available at:
-
-```
-build/docs/html/index.html
-```
 
 ### Read the Docs
 
