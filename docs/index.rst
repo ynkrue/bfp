@@ -2,6 +2,4 @@
    :maxdepth: 2
    :caption: Contents:
 
-   Catan.md
-
-
+   block-floating-point.md
