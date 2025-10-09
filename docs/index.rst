@@ -3,3 +3,4 @@
    :caption: Contents:
 
    block-floating-point.md
+   project-goals.md
