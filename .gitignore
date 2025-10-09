@@ -260,3 +260,8 @@ docs/latex
 
 # End of https://www.toptal.com/developers/gitignore/api/doxygen
 
+# Linux autosafes
+*~
+
+# tag files
+TAGS
