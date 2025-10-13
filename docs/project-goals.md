@@ -6,10 +6,10 @@ The things in a Goals subsection are things we want to reach, thing in extension
 
 ## MX FP Base Types
 ### Goals
-- implement at least one of the FP8 types listed in the specification should be fully implemented
+- implement at least one of the FP8 types listed in the OCP MX specification should be fully implemented
 ### Extension 
-- implment additional types
-- implment types that do not adhere to the OCP specification. Possibility: type that is only tensor wide scaled, not in blocks of 32.
+- implement additional types from the OCP MX Specification
+- implement types that do not adhere to the OCP specification. Possibility: type that is only tensor wide scaled, not in blocks of 32.
 
 ## Derived Types
 ### Goals
@@ -34,13 +34,17 @@ Operations that only make sense on single block elements:
 
 ## Implmentation
 ### Goals
-- Support a "simulated operation" implementation where default float32 operations are used for calculations, doing calculation on GPU where applicable
+- Support a "simulated operation" implementation where default float32 operations are used for calculations, doing calculation with Blas on CPU or on GPU where applicable
 - Support an implmentation using matching cuBLAS functionalities [cuBLAS Docs 3.1.4](https://docs.nvidia.com/cuda/cublas/index.html#narrow-precision-data-types)
 
 ## Benchmarking
 ### Goals
 - create python bindings for use in NPBench
-- compare performance and numerical error against BLAS implementations for default float64 and float32 numbers, in problems such as Matrix-Matrix-Multiplication
 - compare performance of different implmentations of MXFPs, in particular performance dpendence on data layout (Structure of arrays SoA vs Array of structions Aos)
+Compare performance and numerical error against in problems such as Matrix-Matrix-Multiplication in the following:
+- BLAS for default float64 and float32
+- Simulated OCP MX FP
+- OCP MX FP using cuBLAS
+
 ### Extension
 - compare performance of different types, eg FP8 and FP4
