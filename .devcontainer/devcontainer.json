@@ -1,0 +1,27 @@
+{
+    "name": "CUDA Dev Container",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "runArgs": [
+        "--gpus",
+        "all"
+    ],
+    "settings": {
+        "terminal.integrated.shell.linux": "/bin/bash"
+    },
+    "extensions": [
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools"
+    ],
+    "workspaceFolder": "/workspace",
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+    "remoteUser": "code",
+    "mounts": [
+        "source=${localEnv:HOME}/.config/nvim,target=/home/code/.config/nvim,type=bind,readonly",
+        "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind"
+    ],
+    "remoteEnv": {
+        "DISPLAY": "${env:DISPLAY}"
+    }
+}

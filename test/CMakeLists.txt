@@ -1,0 +1,115 @@
+include(FetchContent)
+
+if (TARGET GTest::gtest_main)
+    message(STATUS "Using existing GoogleTest")
+else()
+    find_package(GTest QUIET)
+
+    if (GTest_FOUND)
+        message(STATUS "Using system GoogleTest")
+    else ()
+        message(STATUS "Downloading GoogleTest")
+        FetchContent_Declare(
+                GTest
+                GIT_REPOSITORY https://github.com/google/googletest.git
+                GIT_TAG  v1.15.2
+        )
+
+        FetchContent_MakeAvailable(GTest)
+    endif()
+endif()
+
+if (TARGET benchmark::benchmark)
+    message(STATUS "Using existing google benchmark")
+else()
+    find_package(benchmark QUIET)
+    
+    if (benchmark_FOUND)
+        message(STATUS "Using system google benchmark")
+    else ()
+        message(STATUS "Downloading google benchmark")
+        FetchContent_Declare(
+                benchmark
+                GIT_REPOSITORY https://github.com/google/benchmark.git
+                GIT_TAG  v1.9.0
+        )
+
+        FetchContent_MakeAvailable(benchmark)
+    endif()
+endif()
+
+set(RC_ENABLE_GTEST ON CACHE BOOL "Enable RapidCheck GTest integration" FORCE)
+
+if(TARGET rapidcheck)
+    message(STATUS "Using existing rapidcheck target")
+else()
+    find_package(RapidCheck QUIET)
+
+    if(RapidCheck_FOUND)
+        message(STATUS "Using system RapidCheck")
+    else()
+        message(STATUS "Downloading RapidCheck")
+        include(FetchContent)
+        FetchContent_Declare(
+            rapidcheck
+            GIT_REPOSITORY https://github.com/emil-e/rapidcheck.git
+            GIT_TAG ff6af6fc683159deb51c543b065eba14dfcf329b
+        )
+
+
+        FetchContent_MakeAvailable(rapidcheck)
+    endif()
+endif()
+
+if(NOT TARGET rapidcheck)
+    message(FATAL_ERROR "Failed to create target 'rapidcheck'")
+endif()
+
+file(GLOB_RECURSE TEST_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+file(GLOB_RECURSE TEST_HEAD CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+list(FILTER TEST_HEAD EXCLUDE REGEX ".*pch.h$")
+list(REMOVE_ITEM TEST_SRC "${CMAKE_CURRENT_SOURCE_DIR}/test.cpp")
+list(REMOVE_ITEM TEST_SRC "${CMAKE_CURRENT_SOURCE_DIR}/bench.cpp")
+
+set(TESTS_NAME "lib${PROJECT_NAME}-test")
+add_library(${TESTS_NAME} INTERFACE)
+set_target_properties(${TESTS_NAME} PROPERTIES OUTPUT_NAME ${TESTS_NAME})
+target_sources(${TESTS_NAME}
+    INTERFACE
+        ${TEST_SRC} 
+        ${TEST_HEAD} 
+        "${PROJECT_SOURCE_DIR}/include"
+)
+
+target_precompile_headers(${TESTS_NAME} INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/pch.h")
+target_link_libraries(${TESTS_NAME} INTERFACE 
+    bfp
+    GTest::gtest_main 
+    GTest::gmock
+    benchmark::benchmark
+    rapidcheck
+    rapidcheck_gtest
+)
+target_include_directories(${TESTS_NAME} INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable("bfp-test")
+target_sources("bfp-test" PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/test.cpp"
+)
+target_link_libraries("bfp-test" PUBLIC 
+    ${TESTS_NAME}
+)
+
+add_executable("bfp-bench")
+target_sources("bfp-bench" PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/bench.cpp"
+)
+target_link_libraries("bfp-bench" PUBLIC 
+    ${TESTS_NAME}
+    benchmark::benchmark_main
+)
+
+include(GoogleTest)
+gtest_discover_tests("bfp-test")
+
+enable_testing()
