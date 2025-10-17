@@ -19,9 +19,10 @@ As we have access to GPUs with compute capabilitiy 9.0, we would like to focus o
 ### Base Types
 - implement 128-element 2D blocks of 8 bit floats (1 bit sign, 4 bit exponent, 3 bit mantissa) along with a scaling factor of 32 bit float for scaling the block. This is a type supported by compute capability 9.0
 - implement 128x128-element 2D blocks
+- the size of the blocks and scaling factors shall be a template parameter
 
 ### Derived Types
-- implement the possibility to create vectors or matricies of any size, using templates to efficently translate them into one of the base types from above.
+- implement the possibility to create vectors or matricies of sizes that are a multiple of the base type above.
 
 ### Calculation
 Calculations should be able to be done in any of these two ways:
@@ -42,17 +43,14 @@ Additional functions should be also aviable:
 - Mat-Mat-Mul
 - Quantification, conversion from and to default FP types
 
-Operations that only make sense on single block elements:
-
-- \>, \>=, <, >=, ==, <=>
 
 ### Benchmarking
-- create python bindings for use in NPBench
-
 Compare performance and numerical error against in problems such as Matrix-Matrix-Multiplication in the following:
-
 - BLAS for default float64 and float32 vs BlockFP
 - "simulated floating points" vs using cuBLAS
+
+Compare performance and numerical error of all operations (Microbenchmarking) between simulated, default F32, and optimised cuBLAS implementation
+
 
 
 ## Extension
@@ -60,9 +58,11 @@ Compare performance and numerical error against in problems such as Matrix-Matri
 Things that could additonally be done if there is time for it, but are not core goals:
 
 - additionally implement types from the OCP MX Specification, that use 32-element blocks
+- allow Vectors and matricies of any size, using automattic padding
 - compare performance of different types, eg FP8 and FP4
 - alternative quantisation functions
 - advanced requantisation logic, only rescale after multiple operations
+- Operations that only make sense on single block elements, and that are not efficient there: \>, \>=, <, >=, ==, <=>
 - IO stream operations <<, >>, mostly usefull for debugging
 
 
