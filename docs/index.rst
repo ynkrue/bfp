@@ -4,3 +4,4 @@
 
    block-floating-point.md
    project-goals.md
+   structure-diagram.md
