@@ -1,0 +1,145 @@
+@startuml
+left to right direction
+
+package "Scalar Types" {
+    class Float8_E4M3 {
+        +static encode(value: float) : uint8_t
+        +static decode(bits: uint8_t) : float
+    }
+    class Float8_E8M0 <<optional>> {
+        +static encode(value: float) : uint8_t
+        +static decode(bits: uint8_t) : float
+    }
+    class Float32 {
+        +value : float
+        +static from_fp8(bits: uint8_t, scale: float, bias: float) : Float32
+    }
+}
+
+package "Quantization" {
+    class QuantParams<ScaleT, BiasT> {
+        +scale : ScaleT
+        +bias : BiasT
+        +static from_block(block: span<float>) : QuantParams
+        +update(block: span<float>) : void
+    }
+    class Quantizer<BlockSize, ElementT, ScaleT, BiasT> {
+        +encode(input: span<float>, out: QuantizedBlock) : void
+        +decode(block: QuantizedBlock, out: span<float>) : void
+        +requantize(block: QuantizedBlock, policy: QuantPolicy) : void
+    }
+}
+
+package "Storage" {
+    interface BlockLayout {
+        +value_ptr(block_id: size_t) : ElementT*
+        +scale_ptr(block_id: size_t) : ScaleT*
+        +bias_ptr(block_id: size_t) : BiasT*
+    }
+    class AoSLayout<BlockSize, ElementT> {
+        -records : std::vector<BlockRecord>
+        +block_record(i: size_t) : BlockRecord&
+    }
+    class SoAView<BlockSize, ElementT> {
+        +values : ElementT*
+        +scales : ScaleT*
+        +biases : BiasT*
+        +stride : size_t
+    }
+    class BlockBuffer<Dim, BlockSize, ElementT> {
+        -owned : Buffer<ElementT>
+        +subspan(block_id: size_t) : span<ElementT>
+        +device_handle() : DeviceBuffer<ElementT>
+    }
+    class QuantizedBlock<Dim, BlockSize, ElementT, ScaleT, BiasT> {
+        +params : QuantParams<ScaleT, BiasT>
+        +layout : BlockLayout&
+        +values : BlockBuffer<Dim, BlockSize, ElementT>
+        +element_span(block_id: size_t) : span<ElementT>
+        +apply(functor: BlockFunctor) : void
+    }
+}
+
+package "Tensor Containers" {
+    class BlockVector<Length, BlockSize, ElementT, ScaleT, BiasT> {
+        +num_blocks() : size_t
+        +block(i: size_t) : QuantizedBlock
+        +decode(out: span<float>) : void
+        +requantize(policy: QuantPolicy) : void
+    }
+    class BlockMatrix<Rows, Cols, BlockSize, ElementT, ScaleT, BiasT> {
+        +row_blocks() : size_t
+        +col_blocks() : size_t
+        +block(r: size_t, c: size_t) : QuantizedBlock
+        +transpose_view() : BlockMatrix
+    }
+}
+
+package "Backends" {
+    interface LinearAlgebraBackend {
+        +dot(a: BlockVector, b: BlockVector) : float
+        +matvec(A: BlockMatrix, x: BlockVector, y: BlockVector) : void
+        +matmul(A: BlockMatrix, B: BlockMatrix, C: BlockMatrix) : void
+    }
+    class SimulatedBackend {
+        -scratch_buffer : std::vector<float>
+        +decode_to_fp32(block: QuantizedBlock) : span<float>
+        +accumulate_fp32(lhs: span<float>, rhs: span<float>) : void
+    }
+    class CpuBlasBackend {
+        -handle : cblas::Context
+        +upload(matrix: BlockMatrix) : DenseMatrix<float>
+        +run_gemm(A: DenseMatrix<float>, B: DenseMatrix<float>) : DenseMatrix<float>
+    }
+    class CudaBackend {
+        -handle : cublasLtHandle_t
+        +ensure_device_buffers(block: QuantizedBlock) : void
+        +launch_fp8_matmul(A: BlockMatrix, B: BlockMatrix, C: BlockMatrix) : void
+    }
+}
+
+package "Tools" {
+    class MicrobenchmarkSuite {
+        +run_all(config: BenchmarkConfig) : Report
+        +compare_against_fp32(case_name: string) : float
+        +compare_against_fp64(case_name: string) : double
+    }
+}
+
+Quantizer --> QuantParams
+Quantizer --> QuantizedBlock : encode/decode
+QuantizedBlock --> QuantParams
+QuantizedBlock --> BlockLayout
+QuantizedBlock o-- BlockBuffer
+AoSLayout ..|> BlockLayout
+SoAView ..|> BlockLayout
+BlockVector --> QuantizedBlock
+BlockMatrix --> QuantizedBlock
+BlockVector --> LinearAlgebraBackend : uses
+BlockMatrix --> LinearAlgebraBackend : uses
+SimulatedBackend ..|> LinearAlgebraBackend
+CpuBlasBackend ..|> LinearAlgebraBackend
+CudaBackend ..|> LinearAlgebraBackend
+MicrobenchmarkSuite --> LinearAlgebraBackend
+Float8_E4M3 --> Quantizer
+Float8_E8M0 --> Quantizer
+Float32 --> Quantizer
+
+note right of Quantizer
+Policies control scale/bias selection (max-abs, L2, percentile).
+Re-quantization heuristics plug into policy parameter.
+end note
+
+note right of BlockLayout
+AoS aids debugging and host SIMD; SoA aligns with GPU/coalesced access.
+Layout choice is transparent to tensor containers.
+end note
+
+note bottom of LinearAlgebraBackend
+Backends share API for dot/matvec/matmul.
+Simulated backend decodes to FP32,
+CPU BLAS bridges to cblas,
+CUDA backend dispatches to cuBLASLt FP8 kernels.
+end note
+
+@enduml
