@@ -14,6 +14,9 @@
 # import sys
 # sys.path.insert(0, os.path.abspath('.'))
 
+from sphinx.highlighting import lexers
+from pygments.lexers.special import TextLexer
+
 
 # -- Project information -----------------------------------------------------
 
@@ -56,6 +59,10 @@ html_theme = 'sphinx_rtd_theme'
 html_static_path = []
 
 myst_enable_extensions = [
-    "amsmath",  
-    "dollarmath",  
+    "amsmath",
+    "dollarmath",
 ]
+
+# Map the ``plantuml`` fence used in the docs to plain-text highlighting so Sphinx
+# does not warn about an unknown lexer when PlantUML is not available.
+lexers['plantuml'] = TextLexer()

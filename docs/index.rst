@@ -1,10 +1,26 @@
 DPHPC Block Floating Point Library
-==================================
+========================================
+
+This site captures the goals, architecture, and reference material for the DPHPC
+Block Floating Point project. Start with the high-level overview, then dive into
+the design notes and reference details for specific components.
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Overview
+
+   overview/overview
+   overview/project-goals
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
+   :caption: Architecture
 
-   block-floating-point.md
-   project-goals.md
-   structure-diagram.md
+   architecture/index
+   architecture/software-design
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Reference
+
+   reference/block-floating-point

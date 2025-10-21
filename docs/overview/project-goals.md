@@ -14,7 +14,7 @@ with a shared scaling factor. In the OCP MX
 [Specification](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf)
 types with blocks of lengh 32 are defined, which requires CUDA compute
 capability 10.0 for hardware support. 1D blocks of 128 or 2D blocks of 128x128
-elements enjoy hardware support from compute capability 9.0 onwards. 
+elements enjoy hardware support from compute capability 9.0 onwards.
 
 See [cuBLAS Docs 3.1.4](https://docs.nvidia.com/cuda/cublas/index.html#narrow-precision-data-types)
 for a more detailed overview of types supported in CuBLAS.

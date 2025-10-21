@@ -267,3 +267,4 @@ docs/latex
 TAGS
 docs/**.pdf
 .Trash-*/
+*.DS_Store
