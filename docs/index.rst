@@ -1,3 +1,6 @@
+DPHPC Block Floating Point Library
+==================================
+
 .. toctree::
    :maxdepth: 2
    :caption: Contents:
