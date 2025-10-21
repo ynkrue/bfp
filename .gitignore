@@ -265,3 +265,5 @@ docs/latex
 
 # tag files
 TAGS
+docs/**.pdf
+.Trash-*/
