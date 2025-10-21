@@ -30,6 +30,8 @@ author = 'Lukas Ammann, Djahan Lamei, Raphael Caixeta, Yannik Rüfenacht, Gian L
 extensions = [
     'sphinx.ext.autosectionlabel',
     'myst_parser',
+    'sphinxcontrib.plantuml',
+    'sphinx.ext.mathjax'
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -53,5 +55,7 @@ html_theme = 'sphinx_rtd_theme'
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = []
 
-myst_enable_extensions = []
-
+myst_enable_extensions = [
+    "amsmath",  
+    "dollarmath",  
+]
