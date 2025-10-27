@@ -31,7 +31,9 @@ as the primary reference when discussing architecture or planning work items.
   re-quantised.
 
 ## 3. Architecture Overview
-![Library overview](../diagrams/library_overview.png)
+```{plantuml} 
+!include ../diagrams/library_overview.puml
+```
 
 ### 3.1 Scalar and Metadata Layer
 - `Float8_E4M3`, `Float8_E8M0`, and `Uint8` wrappers expose bit-level
