@@ -56,7 +56,7 @@ html_theme = 'sphinx_rtd_theme'
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = []
+html_static_path = ['_static']
 
 myst_enable_extensions = [
     "amsmath",
@@ -66,3 +66,6 @@ myst_enable_extensions = [
 # Map the ``plantuml`` fence used in the docs to plain-text highlighting so Sphinx
 # does not warn about an unknown lexer when PlantUML is not available.
 lexers['plantuml'] = TextLexer()
+
+def setup(app):
+    app.add_css_file('custom.css')
