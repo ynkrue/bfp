@@ -24,3 +24,11 @@ the design notes and reference details for specific components.
    :caption: Reference
 
    reference/block-floating-point
+   benchmarking-ideas.md
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Project Management
+
+   project/timeline.md
+

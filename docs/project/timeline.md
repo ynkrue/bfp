@@ -1,4 +1,6 @@
-```plantuml
+# Timeline
+
+```{plantuml}
 @startgantt
 project starts 2025-10-13
 -- Planning --
