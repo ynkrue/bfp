@@ -99,6 +99,10 @@ target_sources("bfp-test" PUBLIC
 target_link_libraries("bfp-test" PUBLIC 
     ${TESTS_NAME}
 )
+# Ensure the test sees CUDA headers
+target_include_directories("bfp-test" PRIVATE
+    "${PROJECT_SOURCE_DIR}/cuda/include"
+)
 
 add_executable("bfp-bench")
 target_sources("bfp-bench" PUBLIC
