@@ -2,7 +2,7 @@
 #include "../Types.h"
 #include <bit>
 #include <climits>
-#include <cstding>
+#include <cstdint>
 
 
 struct alignas(1) Float8_E4M3 {
@@ -70,7 +70,7 @@ constexpr inline void Float8_E4M3::encode(float input) noexcept {
     }
     
     // shift sign by 24 to move from bit 31 to bit 7 and add it to result
-    this->value |= static_cast<uint8_t>(sign)>>24;
+    this->value |= static_cast<uint8_t>(sign>>24);
   }
 }
   
@@ -153,7 +153,7 @@ constexpr inline float operator/(Float8_E4M3 lhs, float rhs) noexcept {
   return static_cast<float>(lhs) / rhs;
 }
 constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, float rhs) noexcept {
-  lhs = static_cast<Float8_E4M3>(lhs + rhs); lhs;
+  lhs = static_cast<Float8_E4M3>(lhs + rhs); return lhs;
 }
 constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, float rhs) noexcept {
   lhs = static_cast<Float8_E4M3>(lhs - rhs); return lhs;
