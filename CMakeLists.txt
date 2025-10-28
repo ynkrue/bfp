@@ -1,9 +1,61 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(dphpc-bfp)
+project(block-float CXX)
 
 set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED true)
+
+find_package(BLAS REQUIRED)
+
+option(BFP_USE_CUDA "Enable CUDA support" ON)
+if (BFP_USE_CUDA)
+    enable_language(CUDA)
+    set(CMAKE_CUDA_ARCHITECTURES 90)
+    add_compile_definitions(BFP_CUDA_ENABLED=1)
+    set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
+endif()
+
+file(GLOB SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/**.cpp")
+file(GLOB HEAD CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/**.h")
+list(FILTER HEAD EXCLUDE REGEX ".*pch.h$")
+
+add_library(bfp STATIC )
+target_sources(bfp 
+    PRIVATE
+        ${SRC}
+    PUBLIC
+        ${HEAD}
+)
+target_include_directories(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/")
+target_precompile_headers(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/bfp/pch.h")
+set_target_properties(bfp PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
+target_link_libraries(bfp PUBLIC ${BLAS_LIBRARIES})
+
+if (BFP_USE_CUDA)
+    add_subdirectory(cuda)
+endif()
+
+add_subdirectory(test)
+
+# --- Doxygen ---
+find_package(Doxygen QUIET)
+
+if (DOXYGEN_FOUND)
+    message(STATUS "Doxygen found: ${DOXYGEN_EXECUTABLE}")
+
+    set(DOXYGEN_IN ${CMAKE_SOURCE_DIR}/Doxyfile.in)
+    set(DOXYGEN_OUT ${CMAKE_BINARY_DIR}/Doxyfile)
+
+    configure_file(${DOXYGEN_IN} ${DOXYGEN_OUT} @ONLY)
+
+    add_custom_target(doxygen
+        COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYGEN_OUT}
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+        COMMENT "Generating Doxygen documentation in ${DOXYGEN_OUTPUT_DIR}"
+        VERBATIM
+    )
+else()
+    message(STATUS "Doxygen not found — 'doxygen' target will not be available.")
+endif()
 
 find_program(PYTHON3 python3)
 
