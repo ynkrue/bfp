@@ -8,6 +8,8 @@ TEST(Hello, Hello)
     bfp::hello();
 }
 
+
+#ifdef BFP_CUDA_ENABLED
 TEST(VectorAddTest, Hello)
 {
     namespace cu = bfp::cu;
@@ -23,6 +25,7 @@ TEST(VectorAddTest, Hello)
     EXPECT_DOUBLE_EQ(c[1], 7.0);
     EXPECT_DOUBLE_EQ(c[2], 9.0);
 }
+#endif //BFP_CUDA_ENABLED
 
 int main(int argc, char** argv)
 {
