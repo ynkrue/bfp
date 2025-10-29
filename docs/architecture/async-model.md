@@ -146,4 +146,30 @@ This enables **asynchronous DAG execution** on the GPU, similar to event-driven 
 | `cublasHandle_t` | Library context bound to a specific stream             | Per-thread execution context                   |
 | `cublasRuntime`  | Issues high-level math operations                      | Domain-specific async runtime (on top of CUDA) |
 
+---
 
+## Async Execution Model Options for our Library
+### Option I: Follow the example of CUBLAS 
+The library provides a handle similar to CUBLAS that exposes a `cudaStream_t`
+and let's the user record events. Since our library should also work without
+CUDA this would mean that we need to re-implement the stream and event logic in
+using something like OpenMP tasks, or at least provide a dummy interface that
+runs synchronously. Note that this would still allow the user to get maximal
+performance in terms of interleaving operations.
+
+### Option II: Manage Multiple Streams for an Execution Graph
+If we want maximal performance without user input we would need to manage
+multiple streams and run independent operations on them, this has the potential
+for deadlocks and will be difficult to implement, especially since we would
+also need to implement a similar model on the CPU without CUDA. This would
+essentially boil down to a "task" based model in OpenMP. 
+
+What would make this approach so difficult is that we have to figure out what
+operations should be run on which stream, on the CPU side OpenMP would take
+care of this issue for us.
+
+### Option III: Hide Async Operations from the User
+The easiest option would be if we operate on a single `cudaStream_t` that is
+inaccessible to the user of the library. This would potentially waste a lot of
+performance but has the potential to make the implementation much easier since
+we only need to support a synchronous execution model on the CPU.
