@@ -12,7 +12,7 @@ nnoremap <leader><leader>C :execute "T cmake -B cmake-build-release -DCMAKE_BUIL
 nnoremap <leader><leader>B :T cmake --build cmake-build-release --target bfp bfp-test -j 8<CR>
 nnoremap <leader><leader>T :T cmake --build cmake-build-release --target bfp-test -j 8 && cmake-build-release/test/bfp-test<CR>
 
-command Bench :T cmake --build cmake-build-release --target catan-bench -j 12 && ./cmake-build-release/test/catan-bench<CR>
+command Bench :T cmake --build cmake-build-release --target bfp-bench -j 12 && ./cmake-build-release/test/bfp-bench<CR>
 
 lua<<EOF
 local dap = require('dap')
