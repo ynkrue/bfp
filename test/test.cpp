@@ -54,6 +54,12 @@ TEST(Scalar, FP8toFP32)
   Float8_E4M3 b4(a4);
   a4 = (float)b4;
   EXPECT_TRUE(std::isnan(a4)) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
+
+  
+  float a5 = 0.00006;
+  Float8_E4M3 b5(a5);
+  a5 = b5;
+  EXPECT_FLOAT_EQ(a5, 0.) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
 }
 
 TEST(Scalar, FP8Calculations)
