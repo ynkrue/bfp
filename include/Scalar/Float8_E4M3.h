@@ -114,29 +114,29 @@ constexpr inline float Float8_E4M3::decode(void) const noexcept{
 }
 
 // FP8 op FP8
-constexpr inline Float8_E4M3 operator+(Float8_E4M3 lhs, const Float8_E4M3& rhs) noexcept {
-  return Float8_E4M3(static_cast<float>(lhs) + static_cast<float>(rhs));
+constexpr inline float operator+(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept {
+  return static_cast<float>(lhs) + static_cast<float>(rhs);
 }
-constexpr inline Float8_E4M3 operator-(Float8_E4M3 lhs, const Float8_E4M3& rhs) noexcept {
-  return Float8_E4M3(static_cast<float>(lhs) - static_cast<float>(rhs));
+constexpr inline float operator-(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept {
+  return static_cast<float>(lhs) - static_cast<float>(rhs);
 }
-constexpr inline Float8_E4M3 operator*(Float8_E4M3 lhs, const Float8_E4M3& rhs) noexcept {
-  return Float8_E4M3(static_cast<float>(lhs) * static_cast<float>(rhs));
+constexpr inline Float8_E4M3 operator*(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept {
+  return static_cast<float>(lhs) * static_cast<float>(rhs);
 }
-constexpr inline Float8_E4M3 operator/(Float8_E4M3 lhs, const Float8_E4M3& rhs) noexcept {
-  return Float8_E4M3(static_cast<float>(lhs) / static_cast<float>(rhs));
+constexpr inline Float8_E4M3 operator/(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept {
+  return static_cast<float>(lhs) / static_cast<float>(rhs);
 }
-constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, const Float8_E4M3& rhs) noexcept {
-  lhs = lhs + rhs; return lhs;
+constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept {
+  lhs = Float8_E4M3(lhs + rhs); return lhs;
 }
-constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, const Float8_E4M3& rhs) noexcept {
-  lhs = lhs - rhs; return lhs;
+constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept {
+  lhs = Float8_E4M3(lhs - rhs); return lhs;
 }
-constexpr inline Float8_E4M3& operator*=(Float8_E4M3& lhs, const Float8_E4M3& rhs) noexcept {
-  lhs = lhs * rhs; return lhs;
+constexpr inline Float8_E4M3& operator*=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept {
+  lhs = Float8_E4M3(lhs * rhs); return lhs;
 }
-constexpr inline Float8_E4M3& operator/=(Float8_E4M3& lhs, const Float8_E4M3& rhs) noexcept {
-  lhs = lhs / rhs; return lhs;
+constexpr inline Float8_E4M3& operator/=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept {
+  lhs = Float8_E4M3(lhs / rhs); return lhs;
 }
 
 // FP8 op float
