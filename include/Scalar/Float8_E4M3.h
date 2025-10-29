@@ -131,11 +131,11 @@ constexpr inline float operator-(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
 {
     return static_cast<float>(lhs) - static_cast<float>(rhs);
 }
-constexpr inline Float8_E4M3 operator*(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
+constexpr inline float operator*(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
 {
     return static_cast<float>(lhs) * static_cast<float>(rhs);
 }
-constexpr inline Float8_E4M3 operator/(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
+constexpr inline float operator/(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
 {
     return static_cast<float>(lhs) / static_cast<float>(rhs);
 }
@@ -237,7 +237,7 @@ constexpr inline float& operator/=(float& lhs, Float8_E4M3 rhs) noexcept
 }
 
 // Iostream
-constexpr inline std::ostream& operator<<(std::ostream& out, const Float8_E4M3& value)
+inline std::ostream& operator<<(std::ostream& out, const Float8_E4M3& value)
 {
     out << (float)value;
     return out;
