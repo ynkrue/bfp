@@ -63,25 +63,35 @@ cudaStream_t <--> cudaStream_t : inter-stream sync\n(via cudaStreamWaitEvent)
 ## CUDA Streams, Events, and cuBLAS Summary (ChatGPT)
 
 ### cudaStream_t
-Each CUDA stream represents an **ordered queue of asynchronous operations** (e.g., kernel launches, memory copies, or host callbacks). Operations enqueued in the same stream are **executed sequentially** in issue order, while operations in different streams can **run concurrently** if hardware resources allow.
+Each CUDA stream represents an **ordered queue of asynchronous operations**
+(e.g., kernel launches, memory copies, or host callbacks). Operations enqueued
+in the same stream are **executed sequentially** in issue order, while
+operations in different streams can **run concurrently** if hardware resources
+allow.
 
 **Key points:**
-- Streams are created and destroyed explicitly (`cudaStreamCreate`, `cudaStreamDestroy`).
+- Streams are created and destroyed explicitly (`cudaStreamCreate`,
+  `cudaStreamDestroy`).
 - You can synchronize between streams using `cudaStreamWaitEvent`.
-- The default stream (`0`) is a special case that synchronizes with all others unless created with `cudaStreamNonBlocking`.
+- The default stream (`0`) is a special case that synchronizes with all others
+  unless created with `cudaStreamNonBlocking`.
 
 ---
 
 ### cudaEvent_t
-A CUDA event acts as a **synchronization marker** recorded into a stream. It is triggered once all preceding operations in that stream complete. Other streams (or the host) can then **wait** on that event.
+A CUDA event acts as a **synchronization marker** recorded into a stream. It is
+triggered once all preceding operations in that stream complete. Other streams
+(or the host) can then **wait** on that event.
 
 **Key points:**
 - Created via `cudaEventCreate` or `cudaEventCreateWithFlags`.
 - Recorded with `cudaEventRecord(event, stream)`.
 - Queried via `cudaEventQuery`.
-- Waited on using either `cudaEventSynchronize` (host) or `cudaStreamWaitEvent` (device-side inter-stream dependency).
+- Waited on using either `cudaEventSynchronize` (host) or `cudaStreamWaitEvent`
+  (device-side inter-stream dependency).
 
-Events allow fine-grained synchronization between asynchronous GPU tasks, similar to “futures” in CPU task models.
+Events allow fine-grained synchronization between asynchronous GPU tasks,
+similar to “futures” in CPU task models.
 
 ---
 
@@ -91,7 +101,9 @@ The CUDA runtime provides the high-level API to:
 - Initiate asynchronous memory copies (`cudaMemcpyAsync`),
 - Perform global synchronization (`cudaDeviceSynchronize`).
 
-All these calls take an optional **stream argument** to specify where the work is enqueued. The runtime itself doesn’t manage concurrency directly; it delegates it entirely to the **stream/event infrastructure**.
+All these calls take an optional **stream argument** to specify where the work
+is enqueued. The runtime itself doesn’t manage concurrency directly; it
+delegates it entirely to the **stream/event infrastructure**.
 
 ---
 
@@ -101,11 +113,13 @@ A cuBLAS handle encapsulates the state for all cuBLAS operations, including:
 - The math mode (tensor cores, precision rules),
 - Workspace and pointer mode settings.
 
-By default, the handle uses the **legacy null stream (0)**, but you can override this with:
+By default, the handle uses the **legacy null stream (0)**, but you can
+override this with:
 ```c
 cublasSetStream(handle, stream);
 ```
-After that, all cuBLAS calls via this handle enqueue their work asynchronously in the given stream.
+After that, all cuBLAS calls via this handle enqueue their work asynchronously
+in the given stream.
 
 ---
 
@@ -114,7 +128,8 @@ When you call:
 ```c
 cublasDgemm(handle, ...);
 ```
-cuBLAS enqueues one or more kernels into the **stream associated with the handle** asynchronously. You can:
+cuBLAS enqueues one or more kernels into the **stream associated with the
+handle** asynchronously. You can:
 - Record events after cuBLAS calls,
 - Wait for those events in other streams,
 - Or synchronize manually using `cudaStreamSynchronize`.
@@ -133,7 +148,8 @@ Example:
 cudaEventRecord(e, streamA);
 cudaStreamWaitEvent(streamB, e, 0);
 ```
-This enables **asynchronous DAG execution** on the GPU, similar to event-driven task dependencies in CPU frameworks.
+This enables **asynchronous DAG execution** on the GPU, similar to event-driven
+task dependencies in CPU frameworks.
 
 ---
 
