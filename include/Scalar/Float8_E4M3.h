@@ -101,13 +101,13 @@ constexpr inline float Float8_E4M3::decode(void) const noexcept
       // Denormalized, hardcode float values in a look up table
       switch (mant) {
       case 0: result = 0.0f; break;
-      case 1: result = 1.0f / 128.0f; break;
-      case 2: result = 2.0f / 128.0f; break;
-      case 3: result = 3.0f / 128.0f; break;
-      case 4: result = 4.0f / 128.0f; break;
-      case 5: result = 5.0f / 128.0f; break;
-      case 6: result = 6.0f / 128.0f; break;
-      case 7: result = 7.0f / 128.0f; break;
+      case 1: result = 1.0f / 512.0f; break;
+      case 2: result = 2.0f / 512.0f; break;
+      case 3: result = 3.0f / 512.0f; break;
+      case 4: result = 4.0f / 512.0f; break;
+      case 5: result = 5.0f / 512.0f; break;
+      case 6: result = 6.0f / 512.0f; break;
+      case 7: result = 7.0f / 512.0f; break;
       }
     }
     else{
