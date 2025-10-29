@@ -13,7 +13,7 @@ static void BM_Scalar_FP8_Encode(benchmark::State& state)
     for (auto _ : state)
     {
         b.encode(a);
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
     state.SetItemsProcessed(state.iterations());
@@ -26,7 +26,7 @@ static void BM_Scalar_FP8_Decode(benchmark::State& state)
     for (auto _ : state)
     {
         a = b.decode();
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
     state.SetItemsProcessed(state.iterations());
@@ -38,7 +38,7 @@ static void BM_Scalar_FP32_Add(benchmark::State& state)
     for (auto _ : state)
     {
         c = a + b;
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
         benchmark::DoNotOptimize(c);
     }
@@ -51,11 +51,11 @@ static void BM_Scalar_FP8_Add(benchmark::State& state)
     for (auto _ : state)
     {
         c = a + b;
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
         benchmark::DoNotOptimize(c);
     }
-        state.SetItemsProcessed(state.iterations());
+    state.SetItemsProcessed(state.iterations());
 }
 
 static void BM_Scalar_FP32_Add_Loop(benchmark::State& state)
@@ -64,29 +64,30 @@ static void BM_Scalar_FP32_Add_Loop(benchmark::State& state)
     float a = distrib(gen), b = distrib(gen), c = 0.0;
     for (auto _ : state)
     {
-      for (size_t i = 0; i < N; ++i){
-        c = a + b;
-	benchmark::DoNotOptimize(a);
-        benchmark::DoNotOptimize(b);
-        benchmark::DoNotOptimize(c);
-      }
+        for (size_t i = 0; i < N; ++i)
+        {
+            c = a + b;
+            benchmark::DoNotOptimize(a);
+            benchmark::DoNotOptimize(b);
+            benchmark::DoNotOptimize(c);
+        }
     }
     state.SetItemsProcessed(state.iterations() * N);
-    
 }
 
 static void BM_Scalar_FP8_Add_Loop(benchmark::State& state)
 {
-  constexpr unsigned N = 65536;
+    constexpr unsigned N = 65536;
     Float8_E4M3 a = distrib(gen), b = distrib(gen), c = 0.0;
     for (auto _ : state)
     {
-      for (size_t i = 0; i < N; ++i){
-        c = a + b;
-	benchmark::DoNotOptimize(a);
-        benchmark::DoNotOptimize(b);
-        benchmark::DoNotOptimize(c);
-      }
+        for (size_t i = 0; i < N; ++i)
+        {
+            c = a + b;
+            benchmark::DoNotOptimize(a);
+            benchmark::DoNotOptimize(b);
+            benchmark::DoNotOptimize(c);
+        }
     }
     state.SetItemsProcessed(state.iterations() * N);
 }
@@ -97,7 +98,7 @@ static void BM_Scalar_FP32_AssignAdd(benchmark::State& state)
     for (auto _ : state)
     {
         a += b;
-		benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
     state.SetItemsProcessed(state.iterations());
@@ -109,7 +110,7 @@ static void BM_Scalar_FP8_AssignAdd(benchmark::State& state)
     for (auto _ : state)
     {
         a += b;
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
     state.SetItemsProcessed(state.iterations());
@@ -121,7 +122,7 @@ static void BM_Scalar_FP32_Mult(benchmark::State& state)
     for (auto _ : state)
     {
         c = a * b;
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
         benchmark::DoNotOptimize(c);
     }
@@ -134,7 +135,7 @@ static void BM_Scalar_FP8_Mult(benchmark::State& state)
     for (auto _ : state)
     {
         c = a * b;
-	benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
         benchmark::DoNotOptimize(c);
     }
@@ -147,12 +148,11 @@ static void BM_Scalar_FP32_AssignMult(benchmark::State& state)
     float invB = 1.f / b;
     for (auto _ : state)
     {
-      a*=b;
-	a*=invB;
-	benchmark::DoNotOptimize(a);
+        a *= b;
+        a *= invB;
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
         benchmark::DoNotOptimize(invB);
-
     }
     state.SetItemsProcessed(state.iterations() * 2);
 }
@@ -163,9 +163,9 @@ static void BM_Scalar_FP8_AssignMult(benchmark::State& state)
     Float8_E4M3 invB = 1.f / b;
     for (auto _ : state)
     {
-              a*=b;
-	a*=invB;
-	benchmark::DoNotOptimize(a);
+        a *= b;
+        a *= invB;
+        benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
         benchmark::DoNotOptimize(invB);
     }

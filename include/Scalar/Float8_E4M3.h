@@ -86,40 +86,43 @@ constexpr inline void Float8_E4M3::encode(float input) noexcept
 constexpr inline float Float8_E4M3::decode(void) const noexcept
 {
 
-    // interpret value as bits and shift them to the front
-    const uint32_t valueBit = static_cast<uint32_t>(this->value) << 24;
+    // interpret value as bits and shift
+    const uint8_t valueBit = std::bit_cast<uint8_t>(this->value);
+    constexpr uint32_t exponentBiasAdjust = (127 - 7) << 23;
 
     // extract the sign bit
-    const uint32_t sign = valueBit & 0x80000000;
+    const uint8_t sign = valueBit & 0x80;
 
-    // extract the remaining bits
-    const uint32_t nosign = valueBit & 0x7FFFFFFF;
+    const uint8_t exp = valueBit & 0x78;
+    const uint8_t mant = valueBit & 0x07;
 
-    // find out how large the shift for renormalisation is if denormalised.
-    // if not denormalised shift will be 0
-    uint32_t renormShift = nosign != 0 ? __builtin_clz(nosign) : sizeof(uint32_t) * CHAR_BIT;
-    renormShift = renormShift > 4 ? renormShift - 4 : 0;
+    float result;
+    if(exp == 0){
+      // Denormalized, hardcode float values in a look up table
+      switch (mant) {
+      case 0: result = 0.0f; break;
+      case 1: result = 1.0f / 128.0f; break;
+      case 2: result = 2.0f / 128.0f; break;
+      case 3: result = 3.0f / 128.0f; break;
+      case 4: result = 4.0f / 128.0f; break;
+      case 5: result = 5.0f / 128.0f; break;
+      case 6: result = 6.0f / 128.0f; break;
+      case 7: result = 7.0f / 128.0f; break;
+      }
+    }
+    else{
+      if(exp == 0x78 && mant == 0x07) {
+	result = std::numeric_limits<float>::quiet_NaN();
+      }
+      else {
+	uint32_t valueLongBit = static_cast<uint32_t>(valueBit); 
+	result = std::bit_cast<float>((valueLongBit<<20)+exponentBiasAdjust);
+      }
+    }
 
-    // using int to overflow into bit 31 in case all mantissa and exponent bits are 0
-    // then use that to create a mask
-    const int32_t infNanMask = ((int32_t)(nosign + 0x01000000) >> 8) & 0x7F800000;
+    if(sign) { result = -result; }
 
-    // Create a Mask of 0xFFFFFFFF iff nonsign was zero and 0x00000000 else
-    const int32_t zeroMask = (int32_t)(nosign - 1) >> 31;
-
-    constexpr uint32_t exponentBiasAdjust = (127 - 7);
-
-    // do the following:
-    // - normalise number and move exponent and mantissa bits to the correct place
-    // - correct exponent bias from fp8 to fp32
-    // - appy infNanMask and zeroMask to handle special fp values
-
-    uint32_t result = sign |
-                      ((((nosign << renormShift >> 4) + ((exponentBiasAdjust - renormShift) << 23)) |
-                        infNanMask) &
-                       ~zeroMask);
-
-    return std::bit_cast<float>(result);
+    return result;
 }
 
 // FP8 op FP8
