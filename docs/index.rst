@@ -18,6 +18,7 @@ the design notes and reference details for specific components.
 
    architecture/index
    architecture/software-design
+   architecture/async-model.md
 
 .. toctree::
    :maxdepth: 1
