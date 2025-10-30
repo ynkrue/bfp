@@ -12,89 +12,86 @@ TEST(Hello, Hello)
 
 TEST(Scalar, FP32toFP8)
 {
-  float a = 1.7;
-  Float8_E4M3 b(a);
-  EXPECT_EQ(std::bit_cast<uint8_t>(b.value), 0x3e) << "Conversion Error, copy construct";
+    float a = 1.7;
+    Float8_E4M3 b(a);
+    EXPECT_EQ(std::bit_cast<uint8_t>(b.value), 0x3e) << "Conversion Error, copy construct";
 
-  float a2 = 4.2;
-  Float8_E4M3 b2 = a2;
-  EXPECT_EQ(std::bit_cast<uint8_t>(b2.value), 0x48) << "Conversion Error, assignment";
+    float a2 = 4.2;
+    Float8_E4M3 b2 = a2;
+    EXPECT_EQ(std::bit_cast<uint8_t>(b2.value), 0x48) << "Conversion Error, assignment";
 
-  float a3 = 0.012;
-  Float8_E4M3 b3(a3);
-  EXPECT_EQ(std::bit_cast<uint8_t>(b3.value), 0x06) << "Conversion Error, Denormalised";
+    float a3 = 0.012;
+    Float8_E4M3 b3(a3);
+    EXPECT_EQ(std::bit_cast<uint8_t>(b3.value), 0x06) << "Conversion Error, Denormalised";
 
-  float a4 = 732;
-  Float8_E4M3 b4(a4);
-  EXPECT_TRUE(b4.isnan()) << "Conversion Error, Should be NaN" << (int) std::bit_cast<uint8_t>(b4.value);
+    float a4 = 732;
+    Float8_E4M3 b4(a4);
+    EXPECT_TRUE(b4.isnan()) << "Conversion Error, Should be NaN" << (int)std::bit_cast<uint8_t>(b4.value);
 
-  float a5 = -448;
-  Float8_E4M3 b5(a5);
-  EXPECT_EQ(std::bit_cast<uint8_t>(b5.value), 0xFE) << "Largest Normal negative number";
+    float a5 = -448;
+    Float8_E4M3 b5(a5);
+    EXPECT_EQ(std::bit_cast<uint8_t>(b5.value), 0xFE) << "Largest Normal negative number";
 }
 
 TEST(Scalar, FP8toFP32)
 {
-  float a = 1.7;
-  Float8_E4M3 b(a);
-  a = (float)b;
-  EXPECT_FLOAT_EQ(a, 1.75) << "Error in cast. Prerequisite: FP32toFP8";
+    float a = 1.7;
+    Float8_E4M3 b(a);
+    a = (float)b;
+    EXPECT_FLOAT_EQ(a, 1.75) << "Error in cast. Prerequisite: FP32toFP8";
 
-  float a2 = 4.2;
-  Float8_E4M3 b2 = a2;
-  a2 = (float)b2;
-  EXPECT_FLOAT_EQ(a2, 4.) << "Error in cast. Prerequisite: FP32toFP8";
+    float a2 = 4.2;
+    Float8_E4M3 b2 = a2;
+    a2 = (float)b2;
+    EXPECT_FLOAT_EQ(a2, 4.) << "Error in cast. Prerequisite: FP32toFP8";
 
-  float a3 = 0.012;
-  Float8_E4M3 b3(a3);
-  a3 = (float)b3;
-  EXPECT_FLOAT_EQ(a3, 0.01171875) << "Conversion Error, Denormalised. Prerequisite: FP32toFP8";
+    float a3 = 0.012;
+    Float8_E4M3 b3(a3);
+    a3 = (float)b3;
+    EXPECT_FLOAT_EQ(a3, 0.01171875) << "Conversion Error, Denormalised. Prerequisite: FP32toFP8";
 
-  float a4 = 732;
-  Float8_E4M3 b4(a4);
-  a4 = (float)b4;
-  EXPECT_TRUE(std::isnan(a4)) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
+    float a4 = 732;
+    Float8_E4M3 b4(a4);
+    a4 = (float)b4;
+    EXPECT_TRUE(std::isnan(a4)) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
 
-  
-  float a5 = 0.00006;
-  Float8_E4M3 b5(a5);
-  a5 = b5;
-  EXPECT_FLOAT_EQ(a5, 0.) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
+    float a5 = 0.00006;
+    Float8_E4M3 b5(a5);
+    a5 = b5;
+    EXPECT_FLOAT_EQ(a5, 0.) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
 }
 
 TEST(Scalar, FP8Calculations)
 {
-  float a = 1.7;
-  Float8_E4M3 b(a);
-  a = 0.01;
-  b+=a;
-  a = (float)b;
-  EXPECT_FLOAT_EQ(a, 1.75) << "fp8+=fp32 adding tiny thing, Prerequisite: casting";
+    float a = 1.7;
+    Float8_E4M3 b(a);
+    a = 0.01;
+    b += a;
+    a = (float)b;
+    EXPECT_FLOAT_EQ(a, 1.75) << "fp8+=fp32 adding tiny thing, Prerequisite: casting";
 
-  float a2 = 1.7;
-  Float8_E4M3 b2(a2);
-  a2 = 0.12;
-  b2+=a2;
-  a2 = (float)b2;
-  EXPECT_FLOAT_EQ(a2, 1.875) << "fp8+=fp32 adding large enough thing, Prerequisite: casting";
+    float a2 = 1.7;
+    Float8_E4M3 b2(a2);
+    a2 = 0.12;
+    b2 += a2;
+    a2 = (float)b2;
+    EXPECT_FLOAT_EQ(a2, 1.875) << "fp8+=fp32 adding large enough thing, Prerequisite: casting";
 
-  float a3 = 0.1;
-  Float8_E4M3 b3(a3);
-  a3 = 1.7;
-  a3+=b3;
-  EXPECT_FLOAT_EQ(a3, 1.8015625) << "fp32+=fp8 adding, Prerequisite: casting";
+    float a3 = 0.1;
+    Float8_E4M3 b3(a3);
+    a3 = 1.7;
+    a3 += b3;
+    EXPECT_FLOAT_EQ(a3, 1.8015625) << "fp32+=fp8 adding, Prerequisite: casting";
 
-  float a4 = 1.7;
-  Float8_E4M3 b4(a4);
-  Float8_E4M3 c4;
-  c4 = b4+b4;
-  a4 = (float)c4;
-  EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
-
+    float a4 = 1.7;
+    Float8_E4M3 b4(a4);
+    Float8_E4M3 c4;
+    c4 = b4 + b4;
+    a4 = (float)c4;
+    EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
 
-
-#ifdef BFP_CUDA_ENABLED
+#if BFP_CUDA_ENABLED
 TEST(VectorAddTest, Hello)
 {
     namespace cu = bfp::cu;
@@ -110,7 +107,7 @@ TEST(VectorAddTest, Hello)
     EXPECT_DOUBLE_EQ(c[1], 7.0);
     EXPECT_DOUBLE_EQ(c[2], 9.0);
 }
-#endif //BFP_CUDA_ENABLED
+#endif // BFP_CUDA_ENABLED
 
 int main(int argc, char** argv)
 {
