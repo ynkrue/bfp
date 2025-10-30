@@ -12,6 +12,7 @@
 #define BFP_USED_BY_CUDA [[maybe_unused]]
 #endif
 
+/** Indicate unreachable code to the compiler for optimization */
 #if defined(__GNUC__) || defined(__clang__)
 #define BFP_UNREACHABLE() __builtin_unreachable()
 #elif defined(_MSC_VER)
@@ -22,6 +23,7 @@
 
 namespace bfp
 {
+    /** Memory types supported by `Memory<T>` */
     enum class MemoryType
     {
         HOST,
@@ -35,12 +37,28 @@ namespace bfp
         virtual ~MemoryError() = default;
     };
 
+    /**
+     * \brief A class that provides a unified interface for managing memory
+     *      across different memory types (e.g., host and device).
+     * \tparam T The type of elements stored in the memory.
+     * \details This class provides a C-style interface for memory management,
+     *      with support for *user managed* ownership semantics. It allows for
+     *      allocation, deallocation, copying, and resizing of memory blocks. It also
+     *      supports asynchronous operations when used with a `Handler` for CUDA
+     *      streams. A valid `Memory<T>` object always has a capacity of **at least 1**,
+     *      if the pointer stored is `nullptr` then the capacity is **always 0**.
+     */
     template<typename T>
     class Memory
     {
     public:
         using value_t = T;
 
+        /**
+         * Default Constructor
+         * \details Creates an empty `Memory<T>` that is not owned with
+         *      type `HOST`.
+         */
         Memory(): pointer(nullptr),
                   size(0),
                   owned(false),
@@ -49,8 +67,20 @@ namespace bfp
             assertInvariants();
         }
 
+        /**
+         * Copy Constructor (does **not** copy the data itself)
+         * \tparam S The type of elements stored in the other memory.
+         * \param other The other `Memory<S>` to **plainly copy** from.
+         * \details This constructor creates a new `Memory<T>` object that
+         *     shares the same underlying memory as the `other` object. The
+         *     ownership semantics are also copied, meaning that if the `other` object
+         *     owns the memory, the new object will also own it. Make sure to
+         *     set the ownership flags correctly to avoid double frees or memory leaks.
+         */
         template<typename S>
             requires(std::convertible_to<S*, T*>)
+        [[deprecated("This constructor doesn't really have a use without introducing errors.\n"
+                     "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
         Memory(const Memory<S>& other): pointer(other.ptr()),
                                         size(other.capacity()),
                                         owned(other.isOnwer()),
@@ -60,6 +90,15 @@ namespace bfp
             assertInvariants();
         }
 
+        /**
+         * Move Constructor
+         * \tparam S The type of elements stored in the other memory.
+         * \param other The other `Memory<S>` to move from.
+         * \details This constructor creates a new `Memory<T>` object by
+         *     transferring ownership of the underlying memory from the `other`
+         *     object to the new object. After the move, the `other` object is
+         *     reset to the null state with `reset()`.
+         */
         template<typename S>
             requires(std::convertible_to<S*, T*>)
         Memory(Memory<S>&& other) noexcept: pointer(other.ptr()),
@@ -71,8 +110,23 @@ namespace bfp
             other.reset();
         }
 
+        /**
+         * Copy Assignment Operator (does **not** copy the data itself)
+         * \tparam S The type of elements stored in the other memory.
+         * \param other The other `Memory<S>` to **plainly copy** from.
+         * \return A reference to the current `Memory<T>` object.
+         * \details This operator assigns the current `Memory<T>` object to
+         *     share the same underlying memory as the `other` object. The
+         *     ownership semantics are also copied, meaning that if the `other` object
+         *     owns the memory, the current object will also own it. Make sure to
+         *     set the ownership flags correctly to avoid double frees or memory leaks.
+         * \warning This doesn't free any previously owned memory, and will introduce
+         *     multiple owners of the same memory if other is owned.
+         */
         template<typename S>
             requires(std::convertible_to<S*, T*>)
+        [[deprecated("This operator doesn't really have a use without introducing errors.\n"
+                     "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
         Memory<T> operator=(const Memory<S>& other)
         {
             this->pointer = other.ptr();
@@ -84,10 +138,23 @@ namespace bfp
             return *this;
         }
 
+        /**
+         * Move Assignment Operator
+         * \tparam S The type of elements stored in the other memory.
+         * \param other The other `Memory<S>` to move from.
+         * \return A reference to the current `Memory<T>` object.
+         * \details This operator assigns the current `Memory<T>` object by
+         *     transferring ownership of the underlying memory from the `other`
+         *     object to the current object. After the move, the `other` object is
+         *     reset to the null state with `reset()`.
+         * \warning This doesn't free any previously owned memory.
+         */
         template<typename S>
             requires(std::convertible_to<S*, T*>)
         Memory<T> operator=(Memory<S>&& other) noexcept
         {
+            assert(!isOnwer() && "Move assignment operator does not free previously owned memory");
+
             this->pointer = other.ptr();
             this->size = other.capacity();
             this->owned = other.isOnwer();
@@ -99,6 +166,23 @@ namespace bfp
             return *this;
         }
 
+        /**
+         * \brief Create a `Memory<T>` that wraps an existing pointer.
+         * \param ptr_ The pointer to the existing memory.
+         * \param size The number of elements in the memory.
+         * \param own Whether the `Memory<T>` should take ownership of the memory.
+         * \param memType The type of memory (default is `HOST`).
+         * \return A `Memory<T>` object that wraps the existing pointer.
+         * \details This static method creates a `Memory<T>` object that wraps
+         *     an existing pointer. The `own` parameter determines whether the
+         *     `Memory<T>` object takes ownership of the memory, meaning it will
+         *     be responsible for freeing it when `free()` is called. If `own` is
+         *     set to `false`, the caller is responsible for managing the memory's
+         *     lifetime.
+         * \warning The inputs should be constistent with the invariants of `Memory<T>`,
+         *     i.e. if `ptr_` is `nullptr` then `size` should be `0`, and if `ptr_` is
+         *     not `nullptr` then `size` should be greater than `0`.
+         */
         static Memory<T> wrap(T* ptr_, size_t size, bool own, MemoryType memType = MemoryType::HOST)
         {
             Memory<T> mem;
@@ -111,11 +195,31 @@ namespace bfp
             return mem;
         }
 
+        /**
+         * \brief Create a null `Memory<T>` object.
+         * \param memType The type of memory (default is `HOST`).
+         * \return A null `Memory<T>` object.
+         * \details This static method creates a `Memory<T>` object that
+         *     represents a null memory block. The pointer is set to `nullptr`,
+         *     the size is set to `0`, and the ownership is set to `false`.
+         */
         static Memory<T> null(MemoryType memType = MemoryType::HOST) noexcept
         {
             return wrap(nullptr, 0, false, memType);
         }
 
+        /**
+         * \brief Allocate a new memory block.
+         * \param size The number of elements to allocate.
+         * \param memType The type of memory (default is `HOST`).
+         * \return A `Memory<T>` object that owns the newly allocated memory.
+         * \throws MemoryError if the `malloc` call fails, or a `CudaError` if
+         *    CUDA memory allocation fails.
+         * \details This static method allocates a new memory block of the
+         *    specified size and type. The returned `Memory<T>` object takes
+         *    ownership of the allocated memory, meaning it will be responsible
+         *    for freeing it when `free()` is called.
+         */
         static Memory<T> alloc(size_t size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
@@ -145,6 +249,23 @@ namespace bfp
             }
         }
 
+        /**
+         * \brief Allocate a new memory block asynchronously on the stream
+         *   managed by the provided `handler`.
+         * \param handler The `Handler` object managing the CUDA stream.
+         * \param size The number of elements to allocate.
+         * \param memType The type of memory (default is `HOST`).
+         * \return A `Memory<T>` object that owns the newly allocated memory.
+         * \throws MemoryError if the `malloc` call fails, or a `CudaError` if
+         *    CUDA memory allocation fails.
+         * \details This static method allocates a new memory block of the
+         *    specified size and type asynchronously using the provided `Handler`.
+         *    The returned `Memory<T>` object takes ownership of the allocated
+         *    memory, meaning it will be responsible for freeing it when `free()`
+         *    is called. If the memory type is `DEVICE`, the allocation is performed
+         *    on the CUDA stream managed by the `handler`, else it is allocated on the host
+         *    using a **synchronous** `malloc` call.
+         */
         static Memory<T> allocAsync(BFP_USED_BY_CUDA Handler& handler, size_t size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
@@ -175,6 +296,15 @@ namespace bfp
             BFP_UNREACHABLE();
         }
 
+        /**
+         * \brief Reallocates a **owned** memory block to a new size.
+         * \param newSize The new size of the memory block.
+         * \throws MemoryError if the `realloc` call fails, or a `CudaError` if
+         *    CUDA memory allocation fails.
+         * \details This method reallocates the memory block to the specified
+         *    new size. The current object must own the memory block. After
+         *    reallocation, the size of the memory block is updated to `newSize`.
+         */
         void realloc(size_t newSize)
             requires(!std::is_const_v<T>)
         {
@@ -210,6 +340,22 @@ namespace bfp
             this->size = newSize;
         }
 
+        /**
+         * \brief Reallocate a **owned** block asynchronously on the stream
+         *      managed by the provided `handler`.
+         * \param handler The `Handler` object managing the CUDA stream.
+         * \param newSize The new size of the memory block.
+         * \throws MemoryError if the `realloc` call fails, or a `CudaError` if
+         *      CUDA memory allocation fails.
+         * \details This method reallocates the memory block to the specified
+         *      new size asynchronously using the provided `Handler`. The current
+         *      object must own the memory block. After reallocation, the size of the
+         *      memory block is updated to `newSize`. If the memory type is `DEVICE`,
+         *      the reallocation is performed on the CUDA stream managed by the
+         *      `handler` using asynchronous CUDA `malloc`, `memcpy`, and `free` calls.
+         *      If the memory type is `HOST`, the reallocation is performed using a
+         *      **synchronous** `realloc` call.
+         */
         void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_t newSize)
             requires(!std::is_const_v<T>)
         {
@@ -247,8 +393,15 @@ namespace bfp
                 BFP_UNREACHABLE();
             }
             this->size = newSize;
+            assertInvariants();
         }
 
+        /**
+         * \brief Free the memory block if owned, else do nothing.
+         * \details This method frees the memory block if the current object
+         *     owns it. After freeing, the object is reset to the null state
+         *     using `reset()`.
+         */
         void free()
             requires(!std::is_const_v<T>)
         {
@@ -272,6 +425,17 @@ namespace bfp
             }
         }
 
+        /**
+         * \brief Free the memory block asynchronously on the stream
+         *      managed by the provided `handler`, if owned else do nothing.
+         *  \param handler The `Handler` object managing the CUDA stream.
+         *  \details This method frees the memory block asynchronously using
+         *      the provided `Handler` if the current object owns it. After freeing,
+         *      the object is reset to the null state using `reset()`. If the memory
+         *      type is `DEVICE`, the free operation is performed on the CUDA stream
+         *      managed by the `handler`. If the memory type is `HOST`, the free operation
+         *      is performed using a **synchronous** `free` call.
+         */
         void freeAsync(BFP_USED_BY_CUDA Handler& handler)
             requires(!std::is_const_v<T>)
         {
@@ -295,6 +459,7 @@ namespace bfp
             }
         }
 
+        /** \brief Reset the `Memory<T>` object to the null state. */
         void reset()
         {
             pointer = nullptr;
@@ -304,6 +469,17 @@ namespace bfp
             assertInvariants();
         }
 
+        /**
+         * \brief Copy the memory block to another `Memory<T>`.
+         * \param mem The destination `Memory<T>` to copy to (may have different type).
+         * \throws Assert if the destination memory does not have enough capacity, `CudaError` if
+         *    CUDA memory copy fails.
+         * \details This method **plainly copies** (by memcpy) the contents of the current memory block
+         *    to the specified destination `Memory<T>`. The destination memory **must have**
+         *    enough capacity to hold the data being copied. The copy operation handles
+         *    different memory types (e.g., host to device, device to host, device to device)
+         *    appropriately using the correct CUDA memory copy functions when necessary.
+         */
         void copyTo(const Memory<T>& mem) const
             requires(!std::is_const_v<T>)
         {
@@ -351,6 +527,21 @@ namespace bfp
             }
         }
 
+        /**
+         * \brief Copy the memory block to another `Memory<T>` asynchronously
+         *      on the stream managed by the provided `handler`.
+         * \param handler The `Handler` object managing the CUDA stream.
+         * \param mem The destination `Memory<T>` to copy to (may have different type).
+         * \throws Assert if the destination memory does not have enough capacity, `CudaError` if
+         *    CUDA memory copy fails.
+         * \details This method **plainly copies** (by memcpy) the contents of the current memory block
+         *    to the specified destination `Memory<T>` asynchronously using the provided `Handler`.
+         *    The destination memory **must have** enough capacity to hold the data being copied.
+         *    The copy operation handles different memory types (e.g., host to device, device to host,
+         *    device to device) appropriately using the correct CUDA memory copy functions when necessary.
+         *    Even for host to host copies, the operation is performed asynchronously on the CUDA stream
+         *    managed by the `handler` **if CUDA is enabled**, otherwise a synchronous `memcpy` is used.
+         */
         void copyToAsync(BFP_USED_BY_CUDA Handler& handler, const Memory<T>& mem) const
             requires(!std::is_const_v<T>)
         {
@@ -408,13 +599,35 @@ namespace bfp
             }
         }
 
+        /**
+         * \brief Transfer ownership of the memory to another `Memory<T>`.
+         * \param mem The destination `Memory<T>` to transfer ownership to.
+         * \throws Assert if the current `Memory<T>` does not own the memory.
+         * \details This method transfers ownership of the underlying memory
+         *   from the current `Memory<T>` object to the specified `mem` object.
+         *   After the transfer, the current object no longer owns the memory,
+         *   but still references it.
+         * \warning The caller must ensure that the `mem` object does not already
+         *   own another memory block to avoid memory leaks.
+         */
         void moveOwnershipTo(Memory<T>& mem)
         {
             assert(isOnwer());
+            assert(mem.isOnwer() == false);
             mem = wrap(pointer, capacity(), true, type);
             this->owned = false;
         }
 
+        /**
+         * \brief Drop ownership of the memory and return a new `Memory<T>`.
+         * \return A new `Memory<T>` object that takes ownership of the memory.
+         * \throws Assert if the current `Memory<T>` does not own the memory.
+         * \details This method creates a new `Memory<T>` object that takes
+         *   ownership of the underlying memory from the current object. After
+         *   the operation, the current object no longer owns the memory, but
+         *   still references it.
+         */
+        [[nodiscard]]
         Memory<T> dropOwnership()
         {
             Memory<T> mem;
@@ -422,6 +635,20 @@ namespace bfp
             return mem;
         }
 
+        /**
+         * \brief Create an alias `Memory<T>` that references a sub-region
+         *      of the current memory block.
+         * \param offset The offset (in elements) from the start of the current memory block.
+         * \param size The size (in elements) of the alias memory block. If set to -1uz,
+         *      the alias will extend to the end of the current memory block.
+         * \return A new `Memory<T>` object that references the specified sub-region.
+         * \throws Assert if the specified offset and size exceed the bounds of
+         *      the current memory block.
+         * \details This method creates a new `Memory<T>` object that references
+         *      a sub-region of the current memory block, starting from the specified
+         *      offset and extending for the specified size. The new object does not
+         *      own the memory.
+         */
         Memory<T> makeAlias(size_t offset = 0, size_t size = -1uz) const
         {
             if (size == -1uz)
@@ -430,16 +657,19 @@ namespace bfp
             return wrap(pointer + offset, size, false, type);
         }
 
+        /** \brief Check if the current `Memory<T>` owns the memory. */
         bool isOnwer() const noexcept
         {
             return owned;
         }
 
+        /** \brief Get the type of memory. */
         MemoryType memType() const noexcept
         {
             return type;
         }
 
+        /** \brief Check if the memory is accessible from the host. */
         bool isHostAccessible() const noexcept
         {
             switch (memType())
@@ -455,17 +685,25 @@ namespace bfp
             }
         }
 
+        /**
+         * \brief Indexing operator to access elements in the memory.
+         * \throws Assert if the memory is not host accessible from
+         *   the host, or if the index is out of bounds.
+         */
         T& operator[](size_t idx) const
         {
             assert(isHostAccessible());
+            assert(idx < size);
             return pointer[idx];
         }
 
+        /** \brief Get the raw pointer to the memory. */
         T* ptr() const noexcept
         {
             return pointer;
         }
 
+        /** \brief Implicit conversion to raw pointer. */
         template<typename S>
             requires(std::convertible_to<T*, S*>)
         operator S*() const noexcept
@@ -473,11 +711,13 @@ namespace bfp
             return pointer;
         }
 
+        /** \brief Get the capacity (in elements) of the memory block. */
         size_t capacity() const noexcept
         {
             return size;
         }
 
+        /** \brief Get the capacity (in bytes) of the memory block. */
         size_t capacityBytes() const noexcept
         {
             return sizeof(T) * size;
