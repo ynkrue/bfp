@@ -421,15 +421,11 @@ namespace bfp
             return mem;
         }
 
-        Memory<T> makeAlias(size_t offset, size_t size) const
+        Memory<T> makeAlias(size_t offset = 0, size_t size = -1uz) const
         {
-            assert(offset + size < capacity());
-            return wrap(pointer + offset, size, false, type);
-        }
-
-        Memory<const T> makeConstAlias(size_t offset, size_t size) const
-        {
-            assert(offset + size < capacity());
+            if (size == -1uz)
+                size = capacity() - offset;
+            assert(offset + size <= capacity());
             return wrap(pointer + offset, size, false, type);
         }
 
@@ -469,19 +465,9 @@ namespace bfp
             return pointer;
         }
 
-        operator T*() const noexcept
-        {
-            return pointer;
-        }
-
-        operator void*() const noexcept
-            requires(std::convertible_to<T*, void*>)
-        {
-            return pointer;
-        }
-
-        operator const void*() const noexcept
-            requires(std::convertible_to<T*, const void*>)
+        template<typename S>
+            requires(std::convertible_to<T*, S*>)
+        operator S*() const noexcept
         {
             return pointer;
         }
