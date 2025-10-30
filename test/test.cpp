@@ -5,6 +5,7 @@
 
 #include "Scalar/Float8_E4M3.h"
 #include "Tensor/BasicVector.h"
+#include "Tensor/BasicMatrix.h"
 
 TEST(Hello, Hello)
 {
@@ -114,6 +115,43 @@ TEST(Tensor, Vector)
     EXPECT_EQ(a3[1], -3) << "Error initaliser list";
     EXPECT_EQ(a3[2], 2) << "Error initaliser list";
     EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
+}
+TEST(Tensor, Matrix)
+{
+  Tensor::Matrix<3,1, double> a;
+    a.setZero();
+    EXPECT_DOUBLE_EQ(a[0][0], 0.) << "Error setZero";
+    EXPECT_DOUBLE_EQ(a[1][0], 0.) << "Error setZero";
+    EXPECT_DOUBLE_EQ(a[2][0], 0.) << "Error setZero";
+    EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a.rows(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a.cols(), 1) << "Error Wrong Size";
+
+    Tensor::Matrix<2,2, float> a2 = {{1.2f, 1.6f},{ -0.5f, 1.f}};
+    EXPECT_FLOAT_EQ(a2[0][0], 1.2f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[0][1], 1.6f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1][0], -0.5f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1][1], 1.f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1][0], a2(1,0)) << "Error not same [] and ()";
+    EXPECT_FLOAT_EQ(a2[1][1], a2(1,1)) << "Error  not same [] and ()"; 
+    EXPECT_EQ(a2.size(), 4) << "Error Wrong Size";
+
+    float raw[6] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
+
+    // Non-owning: pass pointer to Matrix
+    Tensor::Matrix<2,3,float,false> mat(raw);
+    // Check access via []
+    EXPECT_FLOAT_EQ(mat[0][0], 1.f);
+    EXPECT_FLOAT_EQ(mat[1][0], 2.f);
+    EXPECT_FLOAT_EQ(mat[0][1], 3.f);
+    EXPECT_FLOAT_EQ(mat[1][2], 6.f);
+    // Check size and shape
+    EXPECT_EQ(mat.size(), 6);
+    EXPECT_EQ(mat.rows(), 2);
+    EXPECT_EQ(mat.cols(), 3);
+    // Modify via matrix updates original array
+    mat[1][0] = 99.f;
+    EXPECT_FLOAT_EQ(raw[1], 99.f); // column-major: col=0,row=1 -> index 1
 }
 
 #ifdef BFP_CUDA_ENABLED
