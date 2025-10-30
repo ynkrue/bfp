@@ -35,7 +35,7 @@ namespace Tensor
         constexpr inline std::size_t size() const noexcept;
         constexpr inline std::size_t rows() const noexcept;
         constexpr inline std::size_t cols() const noexcept;
-	
+
         constexpr inline T& operator()(std::size_t row, std::size_t col) noexcept;
         constexpr inline const T& operator()(std::size_t row, std::size_t col) const noexcept;
 
@@ -74,26 +74,26 @@ namespace Tensor
     // --- Constructors ---
 
     template<int Rows, int Cols, typename T, bool Owning>
-    constexpr Matrix<Rows, Cols, T, Owning>::Matrix() noexcept
+    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix() noexcept
         requires(Owning)
     = default;
 
     template<int Rows, int Cols, typename T, bool Owning>
-    constexpr Matrix<Rows, Cols, T, Owning>::Matrix(T* external) noexcept
+    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(T* external) noexcept
         requires(!Owning)
         : storage(external)
     {
     }
 
     template<int Rows, int Cols, typename T, bool Owning>
-    constexpr Matrix<Rows, Cols, T, Owning>::Matrix(std::initializer_list<T> init) noexcept
+    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(std::initializer_list<T> init) noexcept
         requires(Owning)
     {
         std::copy(init.begin(), init.end(), storage);
     }
 
     template<int Rows, int Cols, typename T, bool Owning>
-    constexpr Matrix<Rows, Cols, T, Owning>::Matrix(std::initializer_list<std::initializer_list<T>> init) noexcept
+    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(std::initializer_list<std::initializer_list<T>> init) noexcept
         requires(Owning)
     {
         std::size_t row = 0;
@@ -111,7 +111,7 @@ namespace Tensor
 
     template<int Rows, int Cols, typename T, bool Owning>
     template<std::size_t N>
-    constexpr Matrix<Rows, Cols, T, Owning>::Matrix(const T (&arr)[N]) noexcept
+    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(const T (&arr)[N]) noexcept
         requires(Owning && N == Rows * Cols)
     {
         std::copy_n(arr, Rows * Cols, storage);
