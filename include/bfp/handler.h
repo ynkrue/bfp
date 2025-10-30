@@ -1,15 +1,15 @@
 #pragma once
 
 #include <functional>
-#include <utility>     // For std::move
-#include <type_traits> // For std::remove_pointer_t
+#include <utility>     
+#include <type_traits>
 
 #if BFP_CUDA_ENABLED
 #include <cuda.h>
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
-#include <exception> // For error reporting
-#include <memory>    // For std::shared_ptr
+#include <exception> 
+#include <memory>   
 #endif
 
 namespace bfp
@@ -48,6 +48,9 @@ namespace bfp
     }
 
 #if BFP_CUDA_ENABLED
+    /**
+     * Wraper for CUDA errors
+     */
     struct CudaError : public Error
     {
         cudaError_t cuError;
@@ -55,6 +58,9 @@ namespace bfp
         CudaError(cudaError_t err): cuError(err) {}
     };
 
+    /**
+     * Wraper for CUBLAS errors
+     */
     struct CublasError : public Error
     {
         cublasStatus_t cublasStatus;
@@ -65,7 +71,10 @@ namespace bfp
 }
 
 #if BFP_CUDA_ENABLED
-// --- CUDA/cuBLAS Error Checking Macros ---
+/**
+ * Evaluates `call` and throws a `bfp::CudaError` if the result
+ * is not `cudaSuccess`.
+ */
 #define BFP_CUDA_CHECK(call)                                                                            \
     do                                                                                                  \
     {                                                                                                   \
@@ -79,6 +88,10 @@ namespace bfp
         }                                                                                               \
     } while (0)
 
+/**
+ * Evaluates `call` and throws a `bfp::CublasError` if the result
+ * is not `CUBLAS_STATUS_SUCCESS`.
+ */
 #define BFP_CUBLAS_CHECK(call)                                                                   \
     do                                                                                           \
     {                                                                                            \
@@ -90,12 +103,13 @@ namespace bfp
                 status);                                                                         \
         }                                                                                        \
     } while (0)
-// --- End Error Checking ---
-
 #endif
 
 namespace bfp
 {
+    /**
+     * Wraper for `cudaError_t` status returned by `cudaEventQuery`.
+     */
     enum EventStatus
     {
 #if BFP_CUDA_ENABLED
@@ -107,6 +121,14 @@ namespace bfp
 #endif
     };
 
+    /**
+     * Concept for Event types.
+     * \details An Event type must provide:
+     * - A static factory method `createWithFlags(unsigned int flags)` that returns an instance of the Event.
+     * - A method `query()` that returns an `EventStatus`.
+     * - A method `wait()` that blocks until the event is complete.
+     * this matches the CUDA event interface.
+     */
     template<typename E>
     concept EventConcept = requires(E e) {
         { E::createWithFlags(std::declval<unsigned int>()) } -> std::same_as<E>;
@@ -114,6 +136,15 @@ namespace bfp
         { e.wait() } -> std::same_as<void>;
     };
 
+    /**
+     * Concept for Stream reference types.
+     * \details A StreamRef type must provide:
+     * - An associated Event type `Event_t` that satisfies the EventConcept.
+     * - A method template `launchHostFunc<Fn>(Fn&& f)` that launches a host function on the stream.
+     * - A method `waitOnEvent(Event_t e)` that makes the stream wait on the given event.
+     * - A method `record(Event_t e)` that records the event on the stream.
+     * this matches the CUDA stream interface, and is designed to hold a reference to a stream (not own it).
+     */
     template<typename S>
     concept StreamRefConcept = requires(S s) {
         requires EventConcept<typename S::Event_t>;
@@ -122,6 +153,15 @@ namespace bfp
         { s.record(std::declval<typename S::Event_t>()) } -> std::same_as<void>;
     };
 
+    /**
+     * Concept for Handler types.
+     * \details A Handler type must provide:
+     * - An associated StreamRef type `StreamRef_t` that satisfies the StreamRefConcept.
+     * - A method `setStream(StreamRef_t s)` that sets the stream for the handler.
+     * - A method `getStream()` that returns the current stream of the handler.
+     * this matches the CUBLAS handle interface (e.g., `cublasHandle_t`), and is
+     * designed to hold a reference to a stream and a `cublasHandle_t` (not own them).
+     */
     template<typename H>
     concept HandlerConcept = requires(H h) {
         requires StreamRefConcept<typename H::StreamRef_t>;
@@ -131,8 +171,10 @@ namespace bfp
 
     namespace details
     {
-        // --- Dummy Implementations (CPU) ---
-
+        /**
+         * Dummy implementations of Event, StreamRef, and Handler
+         * for non-CUDA builds.
+         */
         class DummyEvent
         {
         public:
@@ -145,6 +187,10 @@ namespace bfp
         };
         static_assert(EventConcept<DummyEvent>);
 
+        /**
+         * Dummy implementations of Event, StreamRef, and Handler
+         * for non-CUDA builds.
+         */
         class DummyStreamRef
         {
         public:
@@ -160,6 +206,10 @@ namespace bfp
         };
         static_assert(StreamRefConcept<DummyStreamRef>);
 
+        /**
+         * Dummy implementations of Event, StreamRef, and Handler
+         * for non-CUDA builds.
+         */
         class DummyHandle
         {
         private:
@@ -176,12 +226,16 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         namespace cu
         {
-            // --- CUDA Implementations ---
 
+            /**
+             * CUDA implementation of Event
+             * \details This class wraps a `cudaEvent_t` and provides
+             * the required interface for the EventConcept. It **owns** the
+             * underlying CUDA event and manages its lifetime using a `shared_ptr`.
+             */
             class Event
             {
             private:
-                // Custom deleter for CUDA event
                 struct CudaEventDeleter
                 {
                     void operator()(cudaEvent_t e) const
@@ -200,7 +254,9 @@ namespace bfp
                 explicit Event(cudaEvent_t e): event(e, CudaEventDeleter{}) {}
 
             public:
-                // Default constructor creates a standard event
+                /**
+                 * Default constructor creates an event with default flags
+                 */
                 Event()
                 {
                     cudaEvent_t e;
@@ -208,7 +264,11 @@ namespace bfp
                     event = EventPtr(e, CudaEventDeleter{});
                 }
 
-                // Factory as required by concept
+                /**
+                 * Factory method to create an event with specific flags
+                 * \param flags CUDA event creation flags
+                 * \return Event instance wrapping the created CUDA event
+                 */
                 static Event createWithFlags(unsigned int flags)
                 {
                     cudaEvent_t e;
@@ -216,7 +276,10 @@ namespace bfp
                     return Event(e);
                 }
 
-                // Copy/Move are handled by shared_ptr
+                /**
+                 * Query the status of the event
+                 * \return EventStatus indicating if the event is complete or not
+                 */
                 EventStatus query() const
                 {
                     if (!event)
@@ -228,6 +291,9 @@ namespace bfp
                     return EventStatus::SUCCESS;
                 }
 
+                /**
+                 * Wait for the event to complete
+                 */
                 void wait() const
                 {
                     if (event)
@@ -236,11 +302,18 @@ namespace bfp
                     }
                 }
 
-                // Conversion to raw CUDA type as required by concept
+                /** Conversion to raw CUDA type as required by concept */
                 operator cudaEvent_t() const { return event.get(); }
             };
             static_assert(EventConcept<Event>);
 
+            /**
+             * CUDA implementation of StreamRef
+             * \details This class wraps a `cudaStream_t` and provides
+             * the required interface for the StreamRefConcept. It **does not own** the
+             * underlying CUDA stream; it is the user's responsibility to manage
+             * the stream's lifetime.
+             */
             class StreamRef
             {
             private:
@@ -257,22 +330,22 @@ namespace bfp
             public:
                 using Event_t = cu::Event;
 
+                /** Factory method to get CUDAs default stream */
                 static StreamRef defaultStream()
                 {
                     return StreamRef{0}; // default stream in CUDA
                 }
 
+                /** Constructor from existing `cudaStream_t` */
                 explicit StreamRef(cudaStream_t s): stream(s) {}
 
-                // Default constructor creates a new stream
-                StreamRef()
-                {
-                    BFP_CUDA_CHECK(cudaStreamCreate(&stream));
-                }
-
-                // Copy/Move are handled by shared_ptr
-
-                template<typename Fn> // T is dummy param to match concept
+                /**
+                 * Launch a host function on the stream, equivalent to
+                 * `cudaLaunchHostFunc`.
+                 * \tparam Fn Type of the function object
+                 * \param f Function object to launch
+                 */
+                template<typename Fn>
                 void launchHostFunc(Fn&& f)
                 {
                     // We must heap-allocate the function object to pass it through C-API
@@ -280,17 +353,25 @@ namespace bfp
                     BFP_CUDA_CHECK(cudaLaunchHostFunc(stream, hostFuncCallback, func_ptr));
                 }
 
+                /**
+                 * Make the stream wait on the given event
+                 * \param e Event to wait on. This can be an event from another stream.
+                 */
                 void waitOnEvent(Event_t e)
                 { // Pass by value (copies shared_ptr)
                     BFP_CUDA_CHECK(cudaStreamWaitEvent(stream, e, 0));
                 }
 
+                /**
+                 * Record the event on the stream, wrapping `cudaEventRecord`.
+                 * \param e Event to record
+                 */
                 void record(Event_t e)
                 { // Pass by value
                     BFP_CUDA_CHECK(cudaEventRecord(e, stream));
                 }
 
-                // Conversion to raw CUDA type as required by concept
+                /** Conversion to raw CUDA type as required by concept. */
                 operator cudaStream_t() const { return stream; }
             };
             static_assert(StreamRefConcept<StreamRef>);
@@ -313,26 +394,44 @@ namespace bfp
             public:
                 using StreamRef_t = cu::StreamRef;
 
-                // Default constructor: user must set handles
+                /**
+                 * Default constructor
+                 * \details Creates a Handler with null cublas handle and CUDAs default stream.
+                 */
                 Handler() = default;
 
-                // Convenience constructor
+                /**
+                 * Constructor from existing cublas handle and optional stream.
+                 * \param h Existing cublas handle
+                 * \param s Stream to associate with the handle (default: CUDAs default stream)
+                 */
                 Handler(cublasHandle_t h, StreamRef_t s = StreamRef_t::defaultStream())
                     : cublas_handle(h), stream(std::move(s))
                 {
                     sync_handles();
                 }
 
+                /**
+                 * Set the stream for the handler, updating the cublas handle accordingly
+                 * \param s Stream to set.
+                 */
                 void setStream(StreamRef_t s)
                 {
                     stream = std::move(s);
                     sync_handles();
                 }
 
-                StreamRef_t getStream() { return stream; } // Returns a copy of the wrapper
+                /** Get the current stream of the handler. */
+                StreamRef_t getStream() { return stream; } 
 
+                /** Get the underlying cublas handle. */
                 cublasHandle_t getCublasHandle() { return cublas_handle; }
 
+                /**
+                 * Set the cublas handle for the handler, updating the stream in the
+                 * handle accordingly.
+                 * \param h cublas handle 
+                 */
                 void setCublasHandle(cublasHandle_t h)
                 {
                     cublas_handle = h;
