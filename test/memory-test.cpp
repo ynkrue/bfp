@@ -47,7 +47,7 @@ TEST_F(MemoryTest, DISABLED_DocsNonExample1)
     buff1.free(); // double free of ptr1
 }
 
-#ifdef BFP_CUDA_ENABLED
+#if BFP_CUDA_ENABLED
 TEST_F(MemoryTest, DeviceAllocFree)
 {
     Memory<float> mem = Memory<float>::alloc(10, MemoryType::DEVICE);

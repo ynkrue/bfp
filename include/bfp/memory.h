@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstring>
 
+/** Handle -Wunused-parameter warning when CUDA is disabled */
 #if BFP_CUDA_ENABLED
 #define BFP_USED_BY_CUDA
 #else

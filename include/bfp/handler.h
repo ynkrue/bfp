@@ -1,15 +1,15 @@
 #pragma once
 
 #include <functional>
-#include <utility>     
+#include <utility>
 #include <type_traits>
 
 #if BFP_CUDA_ENABLED
 #include <cuda.h>
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
-#include <exception> 
-#include <memory>   
+#include <exception>
+#include <memory>
 #endif
 
 namespace bfp
@@ -422,7 +422,7 @@ namespace bfp
                 }
 
                 /** Get the current stream of the handler. */
-                StreamRef_t getStream() { return stream; } 
+                StreamRef_t getStream() { return stream; }
 
                 /** Get the underlying cublas handle. */
                 cublasHandle_t getCublasHandle() { return cublas_handle; }
@@ -430,7 +430,7 @@ namespace bfp
                 /**
                  * Set the cublas handle for the handler, updating the stream in the
                  * handle accordingly.
-                 * \param h cublas handle 
+                 * \param h cublas handle
                  */
                 void setCublasHandle(cublasHandle_t h)
                 {
@@ -451,7 +451,7 @@ namespace bfp
     using Handler = details::cu::Handler;
 #else
     using Event = details::DummyEvent;
-    using Stream = details::DummyStream;
+    using Stream = details::DummyStreamRef;
     using Handler = details::DummyHandle;
 #endif
 
