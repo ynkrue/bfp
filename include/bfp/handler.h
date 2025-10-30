@@ -1,16 +1,16 @@
 #pragma once
 
 #include <functional>
-#include <memory>      // For std::shared_ptr
 #include <utility>     // For std::move
 #include <type_traits> // For std::remove_pointer_t
 
-#ifdef BFP_CUDA_ENABLED
+#if BFP_CUDA_ENABLED
 #include <cuda.h>
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
-#include <cstdio>  // For error reporting
-#include <cstdlib> // For std::abort
+#include <exception>  // For error reporting
+#include <memory>      // For std::shared_ptr
+#endif
 
 namespace bfp
 {
@@ -47,6 +47,7 @@ namespace bfp
         return err;
     }
 
+#if BFP_CUDA_ENABLED
     struct CudaError : public Error
     {
         cudaError_t cuError;
@@ -60,8 +61,10 @@ namespace bfp
         virtual ~CublasError() = default;
         CublasError(cublasStatus_t status): cublasStatus(status) {}
     };
+#endif
 }
 
+#if BFP_CUDA_ENABLED
 // --- CUDA/cuBLAS Error Checking Macros ---
 #define BFP_CUDA_CHECK(call)                                                                            \
     do                                                                                                  \
@@ -95,7 +98,7 @@ namespace bfp
 {
     enum EventStatus
     {
-#ifdef BFP_CUDA_ENABLED
+#if BFP_CUDA_ENABLED
         NOT_READY = CUDA_ERROR_NOT_READY,
         SUCCESS = CUDA_SUCCESS
 #else
@@ -170,7 +173,7 @@ namespace bfp
         };
         static_assert(HandlerConcept<DummyHandle>);
 
-#ifdef BFP_CUDA_ENABLED
+#if BFP_CUDA_ENABLED
         namespace cu
         {
             // --- CUDA Implementations ---
@@ -354,7 +357,7 @@ namespace bfp
 
     // --- Top-Level Type Aliases ---
 
-#ifdef BFP_CUDA_ENABLED
+#if BFP_CUDA_ENABLED
     using Event = details::cu::Event;
     using Stream = details::cu::Stream;
     using Handle = details::cu::Handle;
