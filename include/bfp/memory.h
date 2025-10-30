@@ -503,6 +503,11 @@ namespace bfp
             {
                 assert(size > 0);
             }
+
+            if (pointer == nullptr)
+            {
+                assert(size == 0);
+            }
         }
 
         T* pointer;
