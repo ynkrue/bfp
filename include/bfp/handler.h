@@ -8,8 +8,8 @@
 #include <cuda.h>
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
-#include <exception>  // For error reporting
-#include <memory>      // For std::shared_ptr
+#include <exception> // For error reporting
+#include <memory>    // For std::shared_ptr
 #endif
 
 namespace bfp
@@ -116,17 +116,17 @@ namespace bfp
 
     template<typename S>
     concept StreamConcept = requires(S s) {
-        requires EventConcept<typename S::Event>;
+        requires EventConcept<typename S::Event_t>;
         { s.template launchHostFunc<std::function<void()>>(std::declval<std::function<void()>>) } -> std::same_as<void>;
-        { s.waitOnEvent(std::declval<typename S::Event>()) } -> std::same_as<void>;
-        { s.record(std::declval<typename S::Event>()) } -> std::same_as<void>;
+        { s.waitOnEvent(std::declval<typename S::Event_t>()) } -> std::same_as<void>;
+        { s.record(std::declval<typename S::Event_t>()) } -> std::same_as<void>;
     };
 
     template<typename H>
     concept HandlerConcept = requires(H h) {
-        requires StreamConcept<typename H::Stream>;
-        { h.setStream(std::declval<typename H::Stream>()) } -> std::same_as<void>;
-        { h.getStream() } -> std::same_as<typename H::Stream>;
+        requires StreamConcept<typename H::Stream_t>;
+        { h.setStream(std::declval<typename H::Stream_t>()) } -> std::same_as<void>;
+        { h.getStream() } -> std::same_as<typename H::Stream_t>;
     };
 
     namespace details
@@ -148,15 +148,15 @@ namespace bfp
         class DummyStream
         {
         public:
-            using Event = DummyEvent;
+            using Event_t = DummyEvent;
 
             template<typename T> // T is a dummy param to match the concept
             void launchHostFunc(std::function<void()> f)
             {
                 f(); // Just execute synchronously
             }
-            void waitOnEvent(Event /*e*/) { /* Do nothing */ }
-            void record(Event /*e*/) { /* Do nothing */ }
+            void waitOnEvent(Event_t /*e*/) { /* Do nothing */ }
+            void record(Event_t /*e*/) { /* Do nothing */ }
         };
         static_assert(StreamConcept<DummyStream>);
 
@@ -166,10 +166,10 @@ namespace bfp
             DummyStream stream{};
 
         public:
-            using Stream = DummyStream;
+            using Stream_t = DummyStream;
 
-            void setStream(Stream s) { stream = std::move(s); }
-            Stream getStream() { return stream; }
+            void setStream(Stream_t s) { stream = std::move(s); }
+            Stream_t getStream() { return stream; }
         };
         static_assert(HandlerConcept<DummyHandle>);
 
@@ -271,7 +271,7 @@ namespace bfp
                 }
 
             public:
-                using Event = cu::Event;
+                using Event_t = cu::Event;
 
                 // Default constructor creates a new stream
                 Stream()
@@ -291,12 +291,12 @@ namespace bfp
                     BFP_CUDA_CHECK(cudaLaunchHostFunc(stream.get(), hostFuncCallback, func_ptr));
                 }
 
-                void waitOnEvent(Event e)
+                void waitOnEvent(Event_t e)
                 { // Pass by value (copies shared_ptr)
                     BFP_CUDA_CHECK(cudaStreamWaitEvent(stream.get(), e, 0));
                 }
 
-                void record(Event e)
+                void record(Event_t e)
                 { // Pass by value
                     BFP_CUDA_CHECK(cudaEventRecord(e, stream.get()));
                 }
@@ -322,25 +322,25 @@ namespace bfp
                 }
 
             public:
-                using Stream = cu::Stream;
+                using Stream_t = cu::Stream;
 
                 // Default constructor: user must set handles
                 Handle() = default;
 
                 // Convenience constructor
-                Handle(cublasHandle_t h, Stream s)
+                Handle(cublasHandle_t h, Stream_t s)
                     : cublas_handle(h), stream(std::move(s))
                 {
                     sync_handles();
                 }
 
-                void setStream(Stream s)
+                void setStream(Stream_t s)
                 {
                     stream = std::move(s);
                     sync_handles();
                 }
 
-                Stream getStream() { return stream; } // Returns a copy of the wrapper
+                Stream_t getStream() { return stream; } // Returns a copy of the wrapper
 
                 cublasHandle_t getCublasHandle() { return cublas_handle; }
 
