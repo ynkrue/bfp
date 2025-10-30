@@ -49,21 +49,21 @@ constexpr inline void Float8_E4M3::encode(float input) noexcept
 
     // TODO: Maybe give compiler hits that normal numbers is the most likely branch
 
-    if (inputBit >= fp8Max)
+    if (inputBit >= fp8Max) [[unlikely]]
     {
         // NaN - all exponent and mantissa bits set to 1
         this->value = 0x7f;
     }
     else
     {
-        if (inputBit < fp8Small)
+        if (inputBit < fp8Small) [[unlikely]]
         {
             // Denormalised, input number is smaller than the smallest fp8 normal number
             inputBit =
                 std::bit_cast<uint32_t>(input + std::bit_cast<float>(denormMask));
             this->value = static_cast<uint8_t>(inputBit - denormMask);
         }
-        else
+        else [[likely]]
         {
             // Normal
             // Reencode exponent range so that the last 4 bits of
@@ -97,7 +97,7 @@ constexpr inline float Float8_E4M3::decode(void) const noexcept
     const uint8_t mant = valueBit & 0x07;
 
     float result;
-    if(exp == 0){
+    if(exp == 0) [[unlikely]] {
       // Denormalized, hardcode float values in a look up table
       switch (mant) {
       case 0: result = 0.0f; break;
@@ -110,11 +110,11 @@ constexpr inline float Float8_E4M3::decode(void) const noexcept
       case 7: result = 7.0f / 512.0f; break;
       }
     }
-    else{
-      if(exp == 0x78 && mant == 0x07) {
+    else [[likely]] {
+      if (exp == 0x78 && mant == 0x07) [[unlikely]] {
 	result = std::numeric_limits<float>::quiet_NaN();
       }
-      else {
+      else [[likely]] {
 	uint32_t valueLongBit = static_cast<uint32_t>(valueBit); 
 	result = std::bit_cast<float>((valueLongBit<<20)+exponentBiasAdjust);
       }
