@@ -12,27 +12,80 @@
 #include <cstdio>  // For error reporting
 #include <cstdlib> // For std::abort
 
+namespace bfp
+{
+    /**
+     * Base class for all errors.
+     * \details Use the makeError<T> function to create errors
+     */
+    class Error : public std::exception
+    {
+    public:
+        std::string errorMessage = "Unknown error";
+
+        virtual ~Error() = default;
+        const char* what() const noexcept override
+        {
+            return errorMessage.c_str();
+        }
+    };
+
+    /**
+     * Create an error of type T with a given message
+     * \tparam T Type of error to create, must be derived from Error.
+     * \tparam Args Types of arguments to pass to the constructor of T.
+     * \param message Error message.
+     * \param args Arguments to pass to the constructor of T.
+     * \return Instance of T with the given message.
+     */
+    template<typename T, typename... Args>
+    T makeError(const std::string& message, Args... args)
+        requires(std::is_base_of_v<Error, T>)
+    {
+        T err(std::forward<Args>(args)...);
+        err.errorMessage = message;
+        return err;
+    }
+
+    struct CudaError : public Error
+    {
+        cudaError_t cuError;
+        virtual ~CudaError() = default;
+        CudaError(cudaError_t err): cuError(err) {}
+    };
+
+    struct CublasError : public Error
+    {
+        cublasStatus_t cublasStatus;
+        virtual ~CublasError() = default;
+        CublasError(cublasStatus_t status): cublasStatus(status) {}
+    };
+}
+
 // --- CUDA/cuBLAS Error Checking Macros ---
-#define BFP_CUDA_CHECK(call)                                                                                \
-    do                                                                                                      \
-    {                                                                                                       \
-        cudaError_t err = (call);                                                                           \
-        if (err != cudaSuccess)                                                                             \
-        {                                                                                                   \
-            fprintf(stderr, "BFP CUDA Error at %s:%d - %s\n", __FILE__, __LINE__, cudaGetErrorString(err)); \
-            std::abort();                                                                                   \
-        }                                                                                                   \
+#define BFP_CUDA_CHECK(call)                                                                            \
+    do                                                                                                  \
+    {                                                                                                   \
+        cudaError_t err = (call);                                                                       \
+        if (err != cudaSuccess)                                                                         \
+        {                                                                                               \
+            throw bfp::makeError<bfp::CudaError>(                                                       \
+                "BFP CUDA Error at " + std::string(__FILE__) + ":" + std::to_string(__LINE__) + " - " + \
+                    std::string(cudaGetErrorString(err)),                                               \
+                err);                                                                                   \
+        }                                                                                               \
     } while (0)
 
-#define BFP_CUBLAS_CHECK(call)                                                                      \
-    do                                                                                              \
-    {                                                                                               \
-        cublasStatus_t status = (call);                                                             \
-        if (status != CUBLAS_STATUS_SUCCESS)                                                        \
-        {                                                                                           \
-            fprintf(stderr, "BFP cuBLAS Error at %s:%d - Status %d\n", __FILE__, __LINE__, status); \
-            std::abort();                                                                           \
-        }                                                                                           \
+#define BFP_CUBLAS_CHECK(call)                                                                   \
+    do                                                                                           \
+    {                                                                                            \
+        cublasStatus_t status = (call);                                                          \
+        if (status != CUBLAS_STATUS_SUCCESS)                                                     \
+        {                                                                                        \
+            throw bfp::makeError<bfp::CublasError>(                                              \
+                "BFP cuBLAS Error at " + std::string(__FILE__) + ":" + std::to_string(__LINE__), \
+                status);                                                                         \
+        }                                                                                        \
     } while (0)
 // --- End Error Checking ---
 
@@ -161,7 +214,6 @@ namespace bfp
                 }
 
                 // Copy/Move are handled by shared_ptr
-
                 EventStatus query() const
                 {
                     if (!event)
