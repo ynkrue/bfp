@@ -5,6 +5,20 @@
 #include <cassert>
 #include <cstring>
 
+#if BFP_CUDA_ENABLED
+#define BFP_USED_BY_CUDA
+#else
+#define BFP_USED_BY_CUDA [[maybe_unused]]
+#endif
+
+#if defined(__GNUC__) || defined(__clang__)
+#define BFP_UNREACHABLE() __builtin_unreachable()
+#elif defined(_MSC_VER)
+#define BFP_UNREACHABLE() __assume(false)
+#else
+#define BFP_UNREACHABLE() std::unreachable()
+#endif
+
 namespace bfp
 {
     enum class MemoryType
@@ -47,10 +61,10 @@ namespace bfp
 
         template<typename S>
             requires(std::convertible_to<S*, T*>)
-        Memory(Memory<S>&& other): pointer(other.ptr()),
-                                   size(other.capacity()),
-                                   owned(other.isOnwer()),
-                                   type(other.memType())
+        Memory(Memory<S>&& other) noexcept: pointer(other.ptr()),
+                                            size(other.capacity()),
+                                            owned(other.isOnwer()),
+                                            type(other.memType())
         {
             assertInvariants();
             other.reset();
@@ -71,7 +85,7 @@ namespace bfp
 
         template<typename S>
             requires(std::convertible_to<S*, T*>)
-        Memory<T> operator=(Memory<S>&& other)
+        Memory<T> operator=(Memory<S>&& other) noexcept
         {
             this->pointer = other.ptr();
             this->size = other.capacity();
@@ -84,10 +98,10 @@ namespace bfp
             return *this;
         }
 
-        static Memory<T> wrap(T* ptr, size_t size, bool own, MemoryType memType = MemoryType::HOST)
+        static Memory<T> wrap(T* ptr_, size_t size, bool own, MemoryType memType = MemoryType::HOST)
         {
             Memory<T> mem;
-            mem.pointer = ptr;
+            mem.pointer = ptr_;
             mem.size = size;
             mem.owned = own;
             mem.type = memType;
@@ -96,7 +110,7 @@ namespace bfp
             return mem;
         }
 
-        static Memory<T> null(MemoryType memType = MemoryType::HOST)
+        static Memory<T> null(MemoryType memType = MemoryType::HOST) noexcept
         {
             return wrap(nullptr, 0, false, memType);
         }
@@ -107,34 +121,45 @@ namespace bfp
             {
             case MemoryType::HOST:
             {
-                T* ptr = (T*)malloc(size * sizeof(T));
-                if (!ptr)
+                // due to a bug in GCC it will give you a -Wmaybe-uninitialized
+                // warning for the clearly initialized newPtr.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+                T* newPtr = static_cast<T*>(malloc(size * sizeof(T)));
+                if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
-                return wrap(ptr, size, true, memType);
+                return Memory<T>::wrap(newPtr, size, true, memType);
+#pragma GCC diagnostic pop
             }
 #if BFP_CUDA_ENABLED
             case MemoryType::DEVICE:
             {
-                __device__ T* ptr;
-                BFP_CUDA_CHECK(cudaMalloc(&ptr, size * sizeof(T)));
-                return wrap(ptr, size, true, memType);
+                __device__ T* newPtr = nullptr;
+                BFP_CUDA_CHECK(cudaMalloc(&newPtr, size * sizeof(T)));
+                return wrap(newPtr, size, true, memType);
             }
 #endif
             default:
-                std::unreachable();
+                BFP_UNREACHABLE();
             }
         }
 
-        static Memory<T> allocAsync(Handler& handler, size_t size, MemoryType memType = MemoryType::HOST)
+        static Memory<T> allocAsync(BFP_USED_BY_CUDA Handler& handler, size_t size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
             {
             case MemoryType::HOST:
             {
-                T* ptr = (T*)malloc(size * sizeof(T));
-                if (!ptr)
+                // due to a bug in GCC it will give you a -Wmaybe-uninitialized
+                // warning for the clearly initialized newPtr.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+                T* newPtr = static_cast<T*>(malloc(size * sizeof(T)));
+                if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
-                return wrap(ptr, size, true, memType);
+                return wrap(newPtr, size, true, memType);
+
+#pragma GCC diagnostic pop
             }
 #if BFP_CUDA_ENABLED
             case MemoryType::DEVICE:
@@ -145,9 +170,8 @@ namespace bfp
                 return wrap(ptr, size, true, memType);
             }
 #endif
-            default:
-                std::unreachable();
             }
+            BFP_UNREACHABLE();
         }
 
         void realloc(size_t newSize)
@@ -180,12 +204,12 @@ namespace bfp
             }
 #endif
             default:
-                std::unreachable();
+                BFP_UNREACHABLE();
             }
             this->size = newSize;
         }
 
-        void reallocAsync(Handler& handler, size_t newSize)
+        void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_t newSize)
             requires(!std::is_const_v<T>)
         {
             assert(newSize > 0 || pointer == nullptr);
@@ -217,9 +241,9 @@ namespace bfp
                 pointer = newMem;
                 break;
             }
-            default:
-                std::unreachable();
 #endif
+            default:
+                BFP_UNREACHABLE();
             }
             this->size = newSize;
         }
@@ -241,13 +265,13 @@ namespace bfp
                     break;
 #endif
                 default:
-                    std::unreachable();
+                    BFP_UNREACHABLE();
                 }
                 reset();
             }
         }
 
-        void freeAsync(Handler& handler)
+        void freeAsync(BFP_USED_BY_CUDA Handler& handler)
             requires(!std::is_const_v<T>)
         {
             if (owned)
@@ -264,7 +288,7 @@ namespace bfp
                     break;
 #endif
                 default:
-                    std::unreachable();
+                    BFP_UNREACHABLE();
                 }
                 reset();
             }
@@ -299,7 +323,7 @@ namespace bfp
                     break;
 #endif
                 default:
-                    std::unreachable();
+                    BFP_UNREACHABLE();
                 }
                 break;
 #if BFP_CUDA_ENABLED
@@ -317,16 +341,16 @@ namespace bfp
                                    cudaMemcpyDeviceToDevice));
                     break;
                 default:
-                    std::unreachable();
+                    BFP_UNREACHABLE();
                 }
                 break;
 #endif
             default:
-                std::unreachable();
+                BFP_UNREACHABLE();
             }
         }
 
-        void copyToAsync(Handler& handler, const Memory<T>& mem) const
+        void copyToAsync(BFP_USED_BY_CUDA Handler& handler, const Memory<T>& mem) const
             requires(!std::is_const_v<T>)
         {
             assert(mem.capacity() >= capacity());
@@ -354,7 +378,7 @@ namespace bfp
                     break;
 #endif
                 default:
-                    std::unreachable();
+                    BFP_UNREACHABLE();
                 }
                 break;
 #if BFP_CUDA_ENABLED
@@ -374,12 +398,12 @@ namespace bfp
                                         handler.getStream()));
                     break;
                 default:
-                    std::unreachable();
+                    BFP_UNREACHABLE();
                 }
                 break;
 #endif
             default:
-                std::unreachable();
+                BFP_UNREACHABLE();
             }
         }
 
@@ -409,17 +433,17 @@ namespace bfp
             return wrap(pointer + offset, size, false, type);
         }
 
-        bool isOnwer() const
+        bool isOnwer() const noexcept
         {
             return owned;
         }
 
-        MemoryType memType() const
+        MemoryType memType() const noexcept
         {
             return type;
         }
 
-        bool isHostAccessible() const
+        bool isHostAccessible() const noexcept
         {
             switch (memType())
             {
@@ -430,7 +454,7 @@ namespace bfp
                 return false;
 #endif
             default:
-                std::unreachable();
+                BFP_UNREACHABLE();
             }
         }
 
@@ -440,34 +464,34 @@ namespace bfp
             return pointer[idx];
         }
 
-        T* ptr() const
+        T* ptr() const noexcept
         {
             return pointer;
         }
 
-        operator T*() const
+        operator T*() const noexcept
         {
             return pointer;
         }
 
-        operator void*() const
+        operator void*() const noexcept
             requires(std::convertible_to<T*, void*>)
         {
             return pointer;
         }
 
-        operator const void*() const
+        operator const void*() const noexcept
             requires(std::convertible_to<T*, const void*>)
         {
             return pointer;
         }
 
-        size_t capacity() const
+        size_t capacity() const noexcept
         {
             return size;
         }
 
-        size_t capacityBytes() const
+        size_t capacityBytes() const noexcept
         {
             return sizeof(T) * size;
         }
