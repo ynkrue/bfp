@@ -107,13 +107,13 @@ namespace bfp
         class DummyHandle
         {
         private:
-            DummyStream stream_{};
+            DummyStream stream{};
 
         public:
             using Stream = DummyStream;
 
-            void setStream(Stream s) { stream_ = std::move(s); }
-            Stream getStream() { return stream_; }
+            void setStream(Stream s) { stream = std::move(s); }
+            Stream getStream() { return stream; }
         };
         static_assert(HandlerConcept<DummyHandle>);
 
@@ -137,11 +137,11 @@ namespace bfp
                     }
                 };
                 using EventPtr = std::shared_ptr<std::remove_pointer_t<cudaEvent_t>>;
-                EventPtr event_;
+                EventPtr event;
 
                 // Private constructor for shared_ptr
-                explicit Event(EventPtr e): event_(std::move(e)) {}
-                explicit Event(cudaEvent_t e): event_(e, CudaEventDeleter{}) {}
+                explicit Event(EventPtr e): event(std::move(e)) {}
+                explicit Event(cudaEvent_t e): event(e, CudaEventDeleter{}) {}
 
             public:
                 // Default constructor creates a standard event
@@ -149,7 +149,7 @@ namespace bfp
                 {
                     cudaEvent_t e;
                     BFP_CUDA_CHECK(cudaEventCreateWithFlags(&e, cudaEventDisableTiming));
-                    event_ = EventPtr(e, CudaEventDeleter{});
+                    event = EventPtr(e, CudaEventDeleter{});
                 }
 
                 // Factory as required by concept
@@ -164,9 +164,9 @@ namespace bfp
 
                 EventStatus query() const
                 {
-                    if (!event_)
+                    if (!event)
                         return EventStatus::SUCCESS; // A null event is "complete"
-                    cudaError_t status = cudaEventQuery(event_.get());
+                    cudaError_t status = cudaEventQuery(event.get());
                     if (status == cudaErrorNotReady)
                         return EventStatus::NOT_READY;
                     BFP_CUDA_CHECK(status); // Check for other errors
@@ -175,14 +175,14 @@ namespace bfp
 
                 void wait() const
                 {
-                    if (event_)
+                    if (event)
                     {
-                        BFP_CUDA_CHECK(cudaEventSynchronize(event_.get()));
+                        BFP_CUDA_CHECK(cudaEventSynchronize(event.get()));
                     }
                 }
 
                 // Conversion to raw CUDA type as required by concept
-                operator cudaEvent_t() const { return event_.get(); }
+                operator cudaEvent_t() const { return event.get(); }
             };
             static_assert(EventConcept<Event>);
 
@@ -201,11 +201,11 @@ namespace bfp
                     }
                 };
                 using StreamPtr = std::shared_ptr<std::remove_pointer_t<cudaStream_t>>;
-                StreamPtr stream_;
+                StreamPtr stream;
 
                 // Private constructor for shared_ptr
-                explicit Stream(StreamPtr s): stream_(std::move(s)) {}
-                explicit Stream(cudaStream_t s): stream_(s, CudaStreamDeleter{}) {}
+                explicit Stream(StreamPtr s): stream(std::move(s)) {}
+                explicit Stream(cudaStream_t s): stream(s, CudaStreamDeleter{}) {}
 
                 // C-style callback for cudaLaunchHostFunc
                 static void CUDART_CB hostFuncCallback(void* userData)
@@ -223,7 +223,7 @@ namespace bfp
                 {
                     cudaStream_t s;
                     BFP_CUDA_CHECK(cudaStreamCreate(&s));
-                    stream_ = StreamPtr(s, CudaStreamDeleter{});
+                    stream = StreamPtr(s, CudaStreamDeleter{});
                 }
 
                 // Copy/Move are handled by shared_ptr
@@ -233,36 +233,36 @@ namespace bfp
                 {
                     // We must heap-allocate the function object to pass it through C-API
                     auto* func_ptr = new std::function<void()>(f);
-                    BFP_CUDA_CHECK(cudaLaunchHostFunc(stream_.get(), hostFuncCallback, func_ptr));
+                    BFP_CUDA_CHECK(cudaLaunchHostFunc(stream.get(), hostFuncCallback, func_ptr));
                 }
 
                 void waitOnEvent(Event e)
                 { // Pass by value (copies shared_ptr)
-                    BFP_CUDA_CHECK(cudaStreamWaitEvent(stream_.get(), e, 0));
+                    BFP_CUDA_CHECK(cudaStreamWaitEvent(stream.get(), e, 0));
                 }
 
                 void record(Event e)
                 { // Pass by value
-                    BFP_CUDA_CHECK(cudaEventRecord(e, stream_.get()));
+                    BFP_CUDA_CHECK(cudaEventRecord(e, stream.get()));
                 }
 
                 // Conversion to raw CUDA type as required by concept
-                operator cudaStream_t() const { return stream_.get(); }
+                operator cudaStream_t() const { return stream.get(); }
             };
             static_assert(StreamConcept<Stream>);
 
             class Handle
             {
             private:
-                cublasHandle_t cublas_handle_{nullptr};
-                Stream stream_{}; // Owns a stream wrapper
+                cublasHandle_t cublas_handle{nullptr};
+                Stream stream{}; // Owns a stream wrapper
 
                 // Helper to sync cublas handle and stream
                 void sync_handles()
                 {
-                    if (cublas_handle_ && stream_)
+                    if (cublas_handle && stream)
                     {
-                        BFP_CUBLAS_CHECK(cublasSetStream(cublas_handle_, stream_));
+                        BFP_CUBLAS_CHECK(cublasSetStream(cublas_handle, stream));
                     }
                 }
 
@@ -274,24 +274,24 @@ namespace bfp
 
                 // Convenience constructor
                 Handle(cublasHandle_t h, Stream s)
-                    : cublas_handle_(h), stream_(std::move(s))
+                    : cublas_handle(h), stream(std::move(s))
                 {
                     sync_handles();
                 }
 
                 void setStream(Stream s)
                 {
-                    stream_ = std::move(s);
+                    stream = std::move(s);
                     sync_handles();
                 }
 
-                Stream getStream() { return stream_; } // Returns a copy of the wrapper
+                Stream getStream() { return stream; } // Returns a copy of the wrapper
 
-                cublasHandle_t getCublasHandle() { return cublas_handle_; }
+                cublasHandle_t getCublasHandle() { return cublas_handle; }
 
                 void setCublasHandle(cublasHandle_t h)
                 {
-                    cublas_handle_ = h;
+                    cublas_handle = h;
                     sync_handles();
                 }
             };
@@ -307,8 +307,6 @@ namespace bfp
     using Stream = details::cu::Stream;
     using Handle = details::cu::Handle;
 #else
-    // Note: Your original header had a typo, aliasing to DummyHandle.
-    // It should be DummyEvent, DummyStream, and DummyHandle.
     using Event = details::DummyEvent;
     using Stream = details::DummyStream;
     using Handle = details::DummyHandle;
