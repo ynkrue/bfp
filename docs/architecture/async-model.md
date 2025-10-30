@@ -198,3 +198,10 @@ implementations for `cudaStream_t` and `cudaEvent_t`. If CUDA is disabled the
 implementation falls back to the `details::Dummy*` versions that don't do
 anything, which as far as I understand is also valid behavior for the CUDA
 versions.
+
+| `bfp` type     | CUDA type                                 |
+|----------------|-------------------------------------------|
+| `bfp::Event`   | wraps `cudaEvent_t`                       |
+| `bfp::Stream`  | wraps `cudaStream_t`                      |
+| `bfp::Handler` | wraps `cublasHandle_t` and `cudaStream_t` |
+
