@@ -306,7 +306,7 @@ namespace bfp
             };
             static_assert(StreamConcept<Stream>);
 
-            class Handle
+            class Handler
             {
             private:
                 cublasHandle_t cublas_handle{nullptr};
@@ -325,10 +325,10 @@ namespace bfp
                 using Stream_t = cu::Stream;
 
                 // Default constructor: user must set handles
-                Handle() = default;
+                Handler() = default;
 
                 // Convenience constructor
-                Handle(cublasHandle_t h, Stream_t s)
+                Handler(cublasHandle_t h, Stream_t s)
                     : cublas_handle(h), stream(std::move(s))
                 {
                     sync_handles();
@@ -350,7 +350,7 @@ namespace bfp
                     sync_handles();
                 }
             };
-            static_assert(HandlerConcept<Handle>);
+            static_assert(HandlerConcept<Handler>);
         }
 #endif
     } // namespace details
@@ -360,16 +360,16 @@ namespace bfp
 #if BFP_CUDA_ENABLED
     using Event = details::cu::Event;
     using Stream = details::cu::Stream;
-    using Handle = details::cu::Handle;
+    using Handler = details::cu::Handler;
 #else
     using Event = details::DummyEvent;
     using Stream = details::DummyStream;
-    using Handle = details::DummyHandle;
+    using Handler = details::DummyHandle;
 #endif
 
     // Final checks on the top-level aliases
     static_assert(EventConcept<Event>);
     static_assert(StreamConcept<Stream>);
-    static_assert(HandlerConcept<Handle>);
+    static_assert(HandlerConcept<Handler>);
 
 } // namespace bfp

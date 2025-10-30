@@ -1,7 +1,7 @@
 #pragma once
 #include "../Types.h"
 #include <bit>
-#include <climits>
+#include <limits>
 #include <cstdint>
 
 struct alignas(1) Float8_E4M3
