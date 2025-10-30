@@ -173,7 +173,7 @@ using something like OpenMP tasks, or at least provide a dummy interface that
 runs synchronously. Note that this would still allow the user to get maximal
 performance in terms of interleaving operations.
 
-### Option II: Manage Multiple Streams for an Execution Graph
+### <s>Option II: Manage Multiple Streams for an Execution Graph</s>
 If we want maximal performance without user input we would need to manage
 multiple streams and run independent operations on them, this has the potential
 for deadlocks and will be difficult to implement, especially since we would
@@ -184,8 +184,23 @@ What would make this approach so difficult is that we have to figure out what
 operations should be run on which stream, on the CPU side OpenMP would take
 care of this issue for us.
 
-### Option III: Hide Async Operations from the User
+### <s>Option III: Hide Async Operations from the User</s>
 The easiest option would be if we operate on a single `cudaStream_t` that is
 inaccessible to the user of the library. This would potentially waste a lot of
 performance but has the potential to make the implementation much easier since
 we only need to support a synchronous execution model on the CPU.
+
+## Handler
+Following option I, wrappers for the CUDAs `cudaEvent_t`, `cudaStream_t` and
+`cublasHandle_t` are provided in the `handler.h` file. The semantics of the
+version `details::cu::*` is equivalent to the CUDA versions with shared pointer
+implementations for `cudaStream_t` and `cudaEvent_t`. If CUDA is disabled the
+implementation falls back to the `details::Dummy*` versions that don't do
+anything, which as far as I understand is also valid behavior for the CUDA
+versions.
+
+| `bfp` type     | CUDA type                                 |
+|----------------|-------------------------------------------|
+| `bfp::Event`   | wraps `cudaEvent_t`                       |
+| `bfp::Stream`  | wraps `cudaStream_t`                      |
+| `bfp::Handler` | wraps `cublasHandle_t` and `cudaStream_t` |
