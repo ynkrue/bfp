@@ -93,6 +93,7 @@ TEST(Scalar, FP8Calculations)
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
 
+
 TEST(Tensor, Vector)
 {
   Tensor::Vector<3, double> a;
@@ -184,7 +185,8 @@ TEST(Tensor, Matrix)
     EXPECT_FLOAT_EQ(raw[1], 99.f); // column-major: col=0,row=1 -> index 1
 }
 
-#ifdef BFP_CUDA_ENABLED
+
+#if BFP_CUDA_ENABLED
 TEST(VectorAddTest, Hello)
 {
     namespace cu = bfp::cu;

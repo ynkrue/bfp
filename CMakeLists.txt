@@ -12,6 +12,8 @@ if (BFP_USE_CUDA)
     set(CMAKE_CUDA_ARCHITECTURES 90)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
+else()
+    add_compile_definitions(BFP_CUDA_ENABLED=0)
 endif()
 
 file(GLOB SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/**.cpp")
