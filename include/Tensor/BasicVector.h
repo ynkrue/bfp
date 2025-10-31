@@ -58,10 +58,6 @@ namespace Tensor
         // ===== Functions =====
         constexpr void setZero() noexcept;
         constexpr void setValue(const T& value) noexcept;
-
-        // ===== Memory access =====
-        bfp::Memory<T>& getMemory() noexcept;
-        const bfp::Memory<T>& getMemory() const noexcept;
     };
 
     // ===== Constructors =====
@@ -202,12 +198,5 @@ namespace Tensor
 
     template<int Length, typename T>
     constexpr void Vector<Length, T>::setValue(const T& value) noexcept { std::fill_n(data(), Length, value); }
-
-    // ===== Memory access =====
-    template<int Length, typename T>
-    bfp::Memory<T>& Vector<Length, T>::getMemory() noexcept { return storage; }
-
-    template<int Length, typename T>
-    const bfp::Memory<T>& Vector<Length, T>::getMemory() const noexcept { return storage; }
 
 }

@@ -60,9 +60,6 @@ namespace Tensor
         constexpr void setZero() noexcept;
         constexpr void setValue(const T& value) noexcept;
 
-        // ===== Memory access =====
-        bfp::Memory<T>& getMemory() noexcept;
-        const bfp::Memory<T>& getMemory() const noexcept;
     };
 
     // --- Constructors ---
@@ -239,11 +236,5 @@ namespace Tensor
         std::fill_n(storage.ptr(), Rows * Cols, value);
     }
 
-    // --- Memory access ---
-    template<int Rows, int Cols, typename T>
-    bfp::Memory<T>& Matrix<Rows, Cols, T>::getMemory() noexcept { return storage; }
-
-    template<int Rows, int Cols, typename T>
-    const bfp::Memory<T>& Matrix<Rows, Cols, T>::getMemory() const noexcept { return storage; }
 
 }
