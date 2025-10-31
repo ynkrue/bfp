@@ -210,7 +210,7 @@ namespace bfp
          * Dummy implementations of Event, StreamRef, and Handler
          * for non-CUDA builds.
          */
-        class DummyHandle
+        class DummyHandler
         {
         private:
             DummyStreamRef stream{};
@@ -221,7 +221,7 @@ namespace bfp
             void setStream(StreamRef_t s) { stream = std::move(s); }
             StreamRef_t getStream() { return stream; }
         };
-        static_assert(HandlerConcept<DummyHandle>);
+        static_assert(HandlerConcept<DummyHandler>);
 
 #if BFP_CUDA_ENABLED
         namespace cu
@@ -452,7 +452,7 @@ namespace bfp
 #else
     using Event = details::DummyEvent;
     using Stream = details::DummyStreamRef;
-    using Handler = details::DummyHandle;
+    using Handler = details::DummyHandler;
 #endif
 
     // Final checks on the top-level aliases
