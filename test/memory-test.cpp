@@ -34,18 +34,18 @@ TEST_F(MemoryTest, DocsExample1)
     buff1.free(); // frees ptr1
 }
 
-TEST_F(MemoryTest, DISABLED_DocsNonExample1)
-{
-    Memory<float> buff1 = Memory<float>::alloc(10); // ptr1
-    Memory<float> buff2 = Memory<float>::alloc(12); // ptr2
-
-    buff2 = buff1; // Memory leak we can't free ptr2 anymore
-
-    // Now there are 2 owners of ptr1
-
-    buff2.free();
-    buff1.free(); // double free of ptr1
-}
+// TEST_F(MemoryTest, DocsNonExample1)
+// {
+//     Memory<float> buff1 = Memory<float>::alloc(10); // ptr1
+//     Memory<float> buff2 = Memory<float>::alloc(12); // ptr2
+//
+//     buff2 = buff1; // Memory leak we can't free ptr2 anymore
+//
+//     // Now there are 2 owners of ptr1
+//
+//     buff2.free();
+//     buff1.free(); // double free of ptr1
+// }
 
 #if BFP_CUDA_ENABLED
 TEST_F(MemoryTest, DeviceAllocFree)

@@ -1,8 +1,6 @@
 #pragma once
 
 #include "bfp/memory.h"
-#include "bfp/kernel/kernel-base.h"
-#include "bfp/kernel/cblas-kernel.h"
 #include <complex>
 
 namespace bfp
@@ -28,7 +26,7 @@ namespace bfp
               stride(1),
               numElems(other.size())
         {
-            CBlasOps<T>::copy(size(), other.data(), other.getStride(), data(), getStride());
+            // CBlasOps<T>::copy(size(), other.data(), other.getStride(), data(), getStride());
         }
 
         Vector(Vector<T>&& other) noexcept: mem(std::move(other.mem)),
