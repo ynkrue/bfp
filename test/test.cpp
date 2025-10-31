@@ -116,6 +116,36 @@ TEST(Tensor, Vector)
     EXPECT_EQ(a3[2], 2) << "Error initaliser list";
     EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
 }
+
+TEST(Tensor, VectorFloat32Dot)
+{
+    // Float vectors (dot product works)
+    Tensor::Vector<3, float> v1 = {1.0f, 2.0f, 3.0f};
+    Tensor::Vector<3, float> v2 = {4.0f, 5.0f, 6.0f};
+
+    float result = v1.dot(v2);
+
+    // Dot product: 1*4 + 2*5 + 3*6 = 32
+    EXPECT_FLOAT_EQ(result, 32.0f) << "Dot product calculation error";
+
+    // Another test with negative and zero values
+    Tensor::Vector<3, float> v3 = {0.0f, -1.0f, 2.0f};
+    Tensor::Vector<3, float> v4 = {3.0f, 1.0f, -2.0f};
+
+    float result2 = v3.dot(v4);
+    // 0*3 + (-1)*1 + 2*(-2) = -1 - 4 = -5
+    EXPECT_FLOAT_EQ(result2, -5.0f) << "Dot product calculation error with negative values";
+
+    // Optional: test owning + non-owning combination
+    float raw[3] = {2.0f, -1.0f, 3.0f};
+    Tensor::Vector<3, float, false> v5(raw);
+    Tensor::Vector<3, float> v6 = {1.0f, 2.0f, 3.0f};
+
+    float result3 = v5.dot(v6);
+    // 2*1 + (-1)*2 + 3*3 = 2 -2 +9 = 9
+    EXPECT_FLOAT_EQ(result3, 9.0f) << "Dot product error with non-owning vector";
+}
+
 TEST(Tensor, Matrix)
 {
   Tensor::Matrix<3,1, double> a;
