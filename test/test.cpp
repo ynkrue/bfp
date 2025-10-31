@@ -139,7 +139,7 @@ TEST(Tensor, VectorFloat32Dot)
 
     // Optional: test owning + non-owning combination
     float raw[3] = {2.0f, -1.0f, 3.0f};
-    Tensor::Vector<3, float, false> v5(raw);
+    Tensor::Vector<3, float> v5(raw);
     Tensor::Vector<3, float> v6 = {1.0f, 2.0f, 3.0f};
 
     float result3 = v5.dot(v6);
