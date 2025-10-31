@@ -112,10 +112,28 @@ TEST(Tensor, Vector)
     int b3[3]; b3[0] = 1; b3[1]=-3; b3[2]=2;
 
     Tensor::Vector<3,int> a3(b3);
-    EXPECT_EQ(a3[0], 1) << "Error initaliser list";
-    EXPECT_EQ(a3[1], -3) << "Error initaliser list";
-    EXPECT_EQ(a3[2], 2) << "Error initaliser list";
-    EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a3[0], 1) << "Error existing memory";
+    EXPECT_EQ(a3[1], -3) << "Error existing memory";
+    EXPECT_EQ(a3[2], 2) << "Error existing memory";
+    EXPECT_EQ(a3.size(), 3) << "Error Wrong Size";
+
+    Tensor::Vector<3,int> a4 = a3;
+    EXPECT_EQ(a4[0], 1) << "Error initaliser list";
+    EXPECT_EQ(a4[1], -3) << "Error initaliser list";
+    EXPECT_EQ(a4[2], 2) << "Error initaliser list";
+    EXPECT_EQ(a4.size(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a3.data(), a4.data()) << "Reference Copy failed";
+    EXPECT_FALSE(a4.getMemory().isOwner()) << "Owned when should not";
+
+    // TODO what should happen here? b4 is not the owner of the memory
+    // Tensor::Vector<3,int> a5 = std::move(b4);
+
+    Tensor::Vector<3,float> a5 = std::move(a2);
+    EXPECT_EQ(a5[0], 1.2f) << "Error move";
+    EXPECT_EQ(a5[1], 1.6f) << "Error move";
+    EXPECT_EQ(a5[2], -0.5f) << "Error move";
+    EXPECT_EQ(a5.size(), 3) << "Error Wrong Size";
+    EXPECT_TRUE(a5.getMemory().isOwner()) << "Owned when should not";
 }
 
 TEST(Tensor, VectorFloat32Dot)
@@ -170,7 +188,7 @@ TEST(Tensor, Matrix)
     float raw[6] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
 
     // Non-owning: pass pointer to Matrix
-    Tensor::Matrix<2,3,float,false> mat(raw);
+    Tensor::Matrix<2,3,float> mat(raw);
     // Check access via []
     EXPECT_FLOAT_EQ(mat[0][0], 1.f);
     EXPECT_FLOAT_EQ(mat[1][0], 2.f);

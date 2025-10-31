@@ -658,7 +658,7 @@ namespace bfp
         }
 
         /** \brief Check if the current `Memory<T>` owns the memory. */
-        bool isOnwer() const noexcept
+        bool isOwner() const noexcept
         {
             return owned;
         }

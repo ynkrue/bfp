@@ -9,35 +9,41 @@ namespace Tensor
 
     // Carefull: Matrix is in collum major and not usual row major like c++ usually is.
 
-    template<int Rows, int Cols, typename T = float, bool Owning = true>
+    template<int Rows, int Cols, typename T = float>
     class Matrix
     {
-        std::conditional_t<Owning, T[Rows * Cols], T*> storage;
+        bfp::Memory<T> storage;
 
     public:
         // ===== Constructors =====
-        constexpr inline Matrix() noexcept
-            requires(Owning);
-        constexpr inline Matrix(T* external) noexcept
-            requires(!Owning);
-        constexpr inline Matrix(std::initializer_list<T> init) noexcept
-            requires(Owning);
-        constexpr inline Matrix(std::initializer_list<std::initializer_list<T>> init) noexcept
-            requires(Owning);
-
+        constexpr Matrix();                                                             // alloc new memory
+        constexpr Matrix(T* external, bfp::MemoryType memType = bfp::MemoryType::HOST); // alias
+        constexpr Matrix(std::initializer_list<T> init);                                // alloc + copy
+        constexpr Matrix(std::initializer_list<std::initializer_list<T>> init);         // alloc + copy col-major
         template<std::size_t N>
-        constexpr inline Matrix(const T (&arr)[N]) noexcept
-            requires(Owning && N == Rows * Cols);
+        constexpr Matrix(const T (&arr)[N]);                  // alloc + copy
+        explicit constexpr Matrix(const bfp::Memory<T>& mem); // alias (non-owning)
+        explicit constexpr Matrix(bfp::Memory<T>&& mem);      // move (owning)
+
+        // Copy other vector (shallow, alias)
+        constexpr Matrix(const Matrix& other);
+        constexpr Matrix& operator=(const Matrix& other);
+
+        // Move semantics
+        constexpr Matrix(Matrix&& other) noexcept;
+        constexpr Matrix& operator=(Matrix&& other) noexcept;
+
+        ~Matrix();
 
         // ===== Accessors =====
-        constexpr inline T* data() noexcept;
-        constexpr inline const T* data() const noexcept;
-        constexpr inline std::size_t size() const noexcept;
-        constexpr inline std::size_t rows() const noexcept;
-        constexpr inline std::size_t cols() const noexcept;
+        constexpr T* data() noexcept;
+        constexpr const T* data() const noexcept;
+        constexpr std::size_t size() const noexcept;
+        constexpr std::size_t rows() const noexcept;
+        constexpr std::size_t cols() const noexcept;
 
-        constexpr inline T& operator()(std::size_t row, std::size_t col) noexcept;
-        constexpr inline const T& operator()(std::size_t row, std::size_t col) const noexcept;
+        constexpr T& operator()(std::size_t row, std::size_t col) noexcept;
+        constexpr const T& operator()(std::size_t row, std::size_t col) const noexcept;
 
         // ===== [][] row-style access =====
         struct RowProxy
@@ -47,54 +53,43 @@ namespace Tensor
             constexpr T& operator[](std::size_t col) noexcept;
             constexpr const T& operator[](std::size_t col) const noexcept;
         };
-
-        constexpr inline RowProxy operator[](std::size_t row) noexcept;
-        constexpr inline const RowProxy operator[](std::size_t row) const noexcept;
+        constexpr RowProxy operator[](std::size_t row) noexcept;
+        constexpr const RowProxy operator[](std::size_t row) const noexcept;
 
         // ===== Functions =====
-        constexpr inline void setZero() noexcept;
-        constexpr inline void setValue(const T& value) noexcept;
+        constexpr void setZero() noexcept;
+        constexpr void setValue(const T& value) noexcept;
+
+        // ===== Memory access =====
+        bfp::Memory<T>& getMemory() noexcept;
+        const bfp::Memory<T>& getMemory() const noexcept;
     };
 
-    // ===== Deduction guides =====
-    template<int Rows, int Cols, typename T>
-    Matrix(std::initializer_list<T>) -> Matrix<Rows, Cols, T, true>;
-
-    template<int Rows, int Cols, typename T>
-    Matrix(std::initializer_list<std::initializer_list<T>>) -> Matrix<Rows, Cols, T, true>;
-
-    template<int Rows, int Cols, typename T>
-    Matrix(T*) -> Matrix<Rows, Cols, T, false>;
-
-    template<int Rows, int Cols, typename T, std::size_t N>
-    Matrix(const T (&)[N]) -> Matrix<Rows, Cols, T, true>;
-
-    // ===================== Definitions =====================
-
     // --- Constructors ---
-
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix() noexcept
-        requires(Owning)
-    = default;
-
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(T* external) noexcept
-        requires(!Owning)
-        : storage(external)
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix()
+        : storage(bfp::Memory<T>::alloc(Rows * Cols, bfp::MemoryType::HOST))
     {
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(std::initializer_list<T> init) noexcept
-        requires(Owning)
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(T* external, bfp::MemoryType memType)
+        : storage(bfp::Memory<T>::wrap(external, Rows * Cols, false, memType))
     {
-        std::copy(init.begin(), init.end(), storage);
+        assert(external != nullptr);
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(std::initializer_list<std::initializer_list<T>> init) noexcept
-        requires(Owning)
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(std::initializer_list<T> init)
+        : Matrix()
+    {
+        assert(init.size() == static_cast<size_t>(Rows * Cols));
+        std::copy(init.begin(), init.end(), storage.ptr());
+    }
+
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(std::initializer_list<std::initializer_list<T>> init)
+        : Matrix()
     {
         std::size_t row = 0;
         for (auto& r : init)
@@ -102,92 +97,153 @@ namespace Tensor
             std::size_t col = 0;
             for (auto val : r)
             {
-                storage[col * Rows + row] = val;
+                storage[col * Rows + row] = val; // column-major
                 ++col;
             }
             ++row;
         }
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
+    template<int Rows, int Cols, typename T>
     template<std::size_t N>
-    constexpr inline Matrix<Rows, Cols, T, Owning>::Matrix(const T (&arr)[N]) noexcept
-        requires(Owning && N == Rows * Cols)
+    constexpr Matrix<Rows, Cols, T>::Matrix(const T (&arr)[N])
+        : Matrix()
     {
-        std::copy_n(arr, Rows * Cols, storage);
+        static_assert(N == static_cast<size_t>(Rows * Cols), "Array length must match Matrix size");
+        std::copy_n(arr, Rows * Cols, storage.ptr());
     }
 
+    // Alias (non-owning)
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(const bfp::Memory<T>& mem)
+        : storage(mem.makeAlias(0, Rows * Cols))
+    {
+        assert(mem.capacity() == static_cast<size_t>(Rows * Cols));
+    }
+
+      // Copy constructor
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(const Matrix& other)
+        : storage(other.storage.makeAlias(0, static_cast<size_t>(Rows*Cols))) // alias memory
+    {
+    }
+
+    template<int Rows, int Cols, typename T>
+    constexpr  Matrix<Rows, Cols, T>& Matrix<Rows, Cols, T>::operator=(const Matrix& other)
+    {
+        if (this != &other)
+        {
+            storage.free();                                                    // free owned memory if any
+            storage = other.storage.makeAlias(0, static_cast<size_t>(Rows*Cols)); // alias memory
+        }
+        return *this;
+    }
+
+    // Move (owning)
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(bfp::Memory<T>&& mem)
+        : storage(std::move(mem))
+    {
+        assert(storage.capacity() == static_cast<size_t>(Rows * Cols));
+    }
+
+    // Move constructor
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>::Matrix(Matrix&& other) noexcept
+        : storage(std::move(other.storage))
+    {
+        other.storage = bfp::Memory<T>::null(other.storage.memType());
+    }
+
+    // Move assignment
+    template<int Rows, int Cols, typename T>
+    constexpr Matrix<Rows, Cols, T>& Matrix<Rows, Cols, T>::operator=(Matrix&& other) noexcept
+    {
+        if (this != &other)
+        {
+            storage.free();
+            storage = std::move(other.storage);
+            other.storage = bfp::Memory<T>::null(other.storage.memType());
+        }
+        return *this;
+    }
+
+    // Destructor
+    template<int Rows, int Cols, typename T>
+    Matrix<Rows, Cols, T>::~Matrix() { storage.free(); }
+
     // --- Accessors ---
+    template<int Rows, int Cols, typename T>
+    constexpr T* Matrix<Rows, Cols, T>::data() noexcept { return storage.ptr(); }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline T* Matrix<Rows, Cols, T, Owning>::data() noexcept { return storage; }
+    template<int Rows, int Cols, typename T>
+    constexpr const T* Matrix<Rows, Cols, T>::data() const noexcept { return storage.ptr(); }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline const T* Matrix<Rows, Cols, T, Owning>::data() const noexcept { return storage; }
+    template<int Rows, int Cols, typename T>
+    constexpr std::size_t Matrix<Rows, Cols, T>::size() const noexcept { return Rows * Cols; }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline std::size_t Matrix<Rows, Cols, T, Owning>::size() const noexcept { return Rows * Cols; }
+    template<int Rows, int Cols, typename T>
+    constexpr std::size_t Matrix<Rows, Cols, T>::rows() const noexcept { return Rows; }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline std::size_t Matrix<Rows, Cols, T, Owning>::rows() const noexcept { return Rows; }
+    template<int Rows, int Cols, typename T>
+    constexpr std::size_t Matrix<Rows, Cols, T>::cols() const noexcept { return Cols; }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline std::size_t Matrix<Rows, Cols, T, Owning>::cols() const noexcept { return Cols; }
-
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline T& Matrix<Rows, Cols, T, Owning>::operator()(std::size_t row, std::size_t col) noexcept
+    // --- Element access ---
+    template<int Rows, int Cols, typename T>
+    constexpr T& Matrix<Rows, Cols, T>::operator()(std::size_t row, std::size_t col) noexcept
     {
         return storage[col * Rows + row];
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline const T& Matrix<Rows, Cols, T, Owning>::operator()(std::size_t row, std::size_t col) const noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr const T& Matrix<Rows, Cols, T>::operator()(std::size_t row, std::size_t col) const noexcept
     {
         return storage[col * Rows + row];
     }
 
     // --- RowProxy ---
-
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline T& Matrix<Rows, Cols, T, Owning>::RowProxy::operator[](std::size_t col) noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr T& Matrix<Rows, Cols, T>::RowProxy::operator[](std::size_t col) noexcept
     {
         return storage[col * Rows + row];
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline const T& Matrix<Rows, Cols, T, Owning>::RowProxy::operator[](std::size_t col) const noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr const T& Matrix<Rows, Cols, T>::RowProxy::operator[](std::size_t col) const noexcept
     {
         return storage[col * Rows + row];
     }
 
-    // --- Row access operators ---
-
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline typename Matrix<Rows, Cols, T, Owning>::RowProxy
-    Matrix<Rows, Cols, T, Owning>::operator[](std::size_t row) noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr typename Matrix<Rows, Cols, T>::RowProxy Matrix<Rows, Cols, T>::operator[](std::size_t row) noexcept
     {
-        return RowProxy{storage, row};
+        return RowProxy{storage.ptr(), row};
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline const typename Matrix<Rows, Cols, T, Owning>::RowProxy
-    Matrix<Rows, Cols, T, Owning>::operator[](std::size_t row) const noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr const typename Matrix<Rows, Cols, T>::RowProxy Matrix<Rows, Cols, T>::operator[](std::size_t row) const noexcept
     {
-        return RowProxy{storage, row};
+        return RowProxy{storage.ptr(), row};
     }
 
     // --- Functions ---
-
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline void Matrix<Rows, Cols, T, Owning>::setZero() noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr void Matrix<Rows, Cols, T>::setZero() noexcept
     {
-        std::fill_n(data(), Rows * Cols, T{});
+        std::fill_n(storage.ptr(), Rows * Cols, T{});
     }
 
-    template<int Rows, int Cols, typename T, bool Owning>
-    constexpr inline void Matrix<Rows, Cols, T, Owning>::setValue(const T& value) noexcept
+    template<int Rows, int Cols, typename T>
+    constexpr void Matrix<Rows, Cols, T>::setValue(const T& value) noexcept
     {
-        std::fill_n(data(), Rows * Cols, value);
+        std::fill_n(storage.ptr(), Rows * Cols, value);
     }
+
+    // --- Memory access ---
+    template<int Rows, int Cols, typename T>
+    bfp::Memory<T>& Matrix<Rows, Cols, T>::getMemory() noexcept { return storage; }
+
+    template<int Rows, int Cols, typename T>
+    const bfp::Memory<T>& Matrix<Rows, Cols, T>::getMemory() const noexcept { return storage; }
 
 }

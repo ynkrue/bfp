@@ -24,10 +24,15 @@ namespace Tensor
         constexpr Vector();                                                             // allocate new memory
         constexpr Vector(T* external, bfp::MemoryType memType = bfp::MemoryType::HOST); // alias
         constexpr Vector(std::initializer_list<T> init);                                // alloc + copy
+
         template<std::size_t N>
         constexpr Vector(const T (&arr)[N]);                  // alloc + copy
         explicit constexpr Vector(const bfp::Memory<T>& mem); // alias (non-owning)
         explicit constexpr Vector(bfp::Memory<T>&& mem);      // move (owning)
+
+        // Copy other vector (shallow, alias)
+        constexpr Vector(const Vector& other); 
+        constexpr Vector& operator=(const Vector& other); 
 
         // Move semantics
         constexpr Vector(Vector&& other) noexcept;
@@ -104,6 +109,24 @@ namespace Tensor
         : storage(std::move(mem))
     {
         assert(storage.capacity() == static_cast<size_t>(Length));
+    }
+
+    // Copy constructor
+    template<int Length, typename T>
+    constexpr Vector<Length, T>::Vector(const Vector& other)
+        : storage(other.storage.makeAlias(0, static_cast<size_t>(Length))) // alias memory
+    {
+    }
+
+    template<int Length, typename T>
+    constexpr Vector<Length, T>& Vector<Length, T>::operator=(const Vector& other)
+    {
+        if (this != &other)
+        {
+            storage.free();                                                    // free owned memory if any
+            storage = other.storage.makeAlias(0, static_cast<size_t>(Length)); // alias memory
+        }
+        return *this;
     }
 
     // Move constructor

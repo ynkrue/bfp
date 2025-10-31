@@ -16,7 +16,7 @@ TEST_F(MemoryTest, AllocFree)
 
     EXPECT_EQ(mem.capacity(), 10);
     EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
-    EXPECT_TRUE(mem.isOnwer());
+    EXPECT_TRUE(mem.isOwner());
     EXPECT_EQ(mem.memType(), MemoryType::HOST);
 
     mem.free();
