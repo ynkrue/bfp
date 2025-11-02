@@ -7,6 +7,7 @@
 #include "Tensor/BasicVector.h"
 #include "Tensor/BasicMatrix.h"
 #include "Tensor/BlockVector.h"
+#include "Tensor/BlockMatrix.h"
 
 TEST(Hello, Hello)
 {
@@ -208,12 +209,26 @@ TEST(Tensor, BlockVector)
        a({1.25f,0.f,1.f,2.f},
 	 {2.f,3.f},
 	 {7.f,1.3f});
-    EXPECT_FLOAT_EQ(a.at(0), 9.5) << "Error initalizer list";
-    EXPECT_FLOAT_EQ(a.at(1), 7.) << "Error initalizer list";
-    EXPECT_FLOAT_EQ(a.at(2), 4.3) << "Error initalizer list";
-    EXPECT_FLOAT_EQ(a.at(3), 7.3) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(0), 9.5) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(1), 7.) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(2), 4.3) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(3), 7.3) << "Error initalizer list";
     EXPECT_EQ(a.size(), 4) << "Error Wrong Size";
 }
+
+TEST(Tensor, BlockMatrix)
+{
+  Tensor::BlockMatrix<2,2,1,Float8_E4M3,double, double>
+       a({1.25f,0.f,1.f,2.f},
+	 {2.f,3.f,0.f,0.f},
+	 {7.f,1.3f,0.f,0.f});
+  EXPECT_FLOAT_EQ(a(0,0), 9.5) << "Error initalizer list";
+  EXPECT_FLOAT_EQ(a(1,0), 1.3) << "Error initalizer list";
+  EXPECT_FLOAT_EQ(a(0,1), 0.) << "Error initalizer list";
+  EXPECT_FLOAT_EQ(a(1,1), 0.) << "Error initalizer list";
+    EXPECT_EQ(a.size(), 4) << "Error Wrong Size";
+}
+
 
 #if BFP_CUDA_ENABLED
 TEST(VectorAddTest, Hello)

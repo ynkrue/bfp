@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include <vector>
 #include <memory>
 
@@ -57,7 +56,7 @@ namespace Tensor
         constexpr std::size_t blockCount() const noexcept; // Length / BlockSize
 
         // ===== Value access =====
-        constexpr const float at(std::size_t i) const noexcept;
+        constexpr const float operator()(std::size_t i) const noexcept;
     };
 
     // ===== Constructors =====
@@ -242,7 +241,7 @@ namespace Tensor
 
     // ===== Value access =====
     template<int Length, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr const float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::at(std::size_t i) const noexcept
+    constexpr const float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::operator()(std::size_t i) const noexcept
     {
         return static_cast<float>(storageElement[i]) * static_cast<float>(storageScale[i / BlockSize]) + static_cast<float>(storageBias[i / BlockSize]);
     }
