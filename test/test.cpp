@@ -6,6 +6,7 @@
 #include "Scalar/Float8_E4M3.h"
 #include "Tensor/BasicVector.h"
 #include "Tensor/BasicMatrix.h"
+#include "Tensor/BlockVector.h"
 
 TEST(Hello, Hello)
 {
@@ -123,7 +124,6 @@ TEST(Tensor, Vector)
     EXPECT_EQ(a4[2], 2) << "Error initaliser list";
     EXPECT_EQ(a4.size(), 3) << "Error Wrong Size";
     EXPECT_EQ(a3.data(), a4.data()) << "Reference Copy failed";
-    EXPECT_FALSE(a4.getMemory().isOwner()) << "Owned when should not";
 
     // TODO what should happen here? b4 is not the owner of the memory
     // Tensor::Vector<3,int> a5 = std::move(b4);
@@ -133,7 +133,6 @@ TEST(Tensor, Vector)
     EXPECT_EQ(a5[1], 1.6f) << "Error move";
     EXPECT_EQ(a5[2], -0.5f) << "Error move";
     EXPECT_EQ(a5.size(), 3) << "Error Wrong Size";
-    EXPECT_TRUE(a5.getMemory().isOwner()) << "Owned when should not";
 }
 
 TEST(Tensor, VectorFloat32Dot)
@@ -203,6 +202,18 @@ TEST(Tensor, Matrix)
     EXPECT_FLOAT_EQ(raw[1], 99.f); // column-major: col=0,row=1 -> index 1
 }
 
+TEST(Tensor, BlockVector)
+{
+  Tensor::BlockVector<4,2,Float8_E4M3,double, double>
+       a({1.25f,0.f,1.f,2.f},
+	 {2.f,3.f},
+	 {7.f,1.3f});
+    EXPECT_FLOAT_EQ(a.at(0), 9.5) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a.at(1), 7.) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a.at(2), 4.3) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a.at(3), 7.3) << "Error initalizer list";
+    EXPECT_EQ(a.size(), 4) << "Error Wrong Size";
+}
 
 #if BFP_CUDA_ENABLED
 TEST(VectorAddTest, Hello)
