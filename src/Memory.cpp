@@ -1,7 +1,9 @@
-#include "bfp/memory.h"
+#include <bfp/memory.h>
 
 namespace bfp
 {
+    using bfp::scalar::Float8_E4M3;
+	
     template class Memory<double>;
     template class Memory<float>;
     template class Memory<size_t>;

@@ -6,7 +6,7 @@
 #include <cassert> // For assert()
 #include <complex> // For std::complex
 
-namespace bfp
+namespace bfp::kernel
 {
     /**
      * @brief Helper to map the abstract KernelMatOp to the CBLAS enum.
@@ -393,4 +393,4 @@ namespace bfp
         }
     };
 
-} // namespace bfp
+} // namespace bfp::kernel

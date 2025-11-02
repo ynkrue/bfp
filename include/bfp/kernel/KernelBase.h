@@ -1,6 +1,6 @@
 #pragma once
 
-namespace bfp
+namespace bfp::kernel
 {
     enum class KernelMatOp
     {

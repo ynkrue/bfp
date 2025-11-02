@@ -1,7 +1,9 @@
 #include <benchmark/benchmark.h>
 #include <random>
 
-#include "Scalar/Float8_E4M3.h"
+#include <bfp/scalar/Float8_E4M3.h>
+
+using bfp::scalar::Float8_E4M3;
 
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);
