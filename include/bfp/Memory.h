@@ -1,9 +1,14 @@
 #pragma once
 
-#include "bfp/handler.h"
-#include "Scalar/Float8_E4M3.h"
+#include <bfp/Handler.h>
+#include <bfp/scalar/Float8_E4M3.h>
+
 #include <cassert>
+#include <concepts>
+#include <cstdlib>
 #include <cstring>
+#include <type_traits>
+#include <utility>
 
 /** Handle -Wunused-parameter warning when CUDA is disabled */
 #if BFP_CUDA_ENABLED

@@ -1,4 +1,4 @@
-#include <bfp/memory.h>
+#include <bfp/Memory.h>
 
 namespace bfp
 {
