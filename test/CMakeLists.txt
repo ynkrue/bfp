@@ -68,8 +68,8 @@ endif()
 file(GLOB_RECURSE TEST_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 file(GLOB_RECURSE TEST_HEAD CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 list(FILTER TEST_HEAD EXCLUDE REGEX ".*pch.h$")
-list(REMOVE_ITEM TEST_SRC "${CMAKE_CURRENT_SOURCE_DIR}/test.cpp")
-list(REMOVE_ITEM TEST_SRC "${CMAKE_CURRENT_SOURCE_DIR}/bench.cpp")
+list(REMOVE_ITEM TEST_SRC "${CMAKE_CURRENT_SOURCE_DIR}/Test.cpp")
+list(REMOVE_ITEM TEST_SRC "${CMAKE_CURRENT_SOURCE_DIR}/Bench.cpp")
 
 set(TESTS_NAME "lib${PROJECT_NAME}-test")
 add_library(${TESTS_NAME} INTERFACE)
@@ -94,7 +94,7 @@ target_include_directories(${TESTS_NAME} INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable("bfp-test")
 target_sources("bfp-test" PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/test.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Test.cpp"
 )
 target_link_libraries("bfp-test" PUBLIC 
     ${TESTS_NAME}
@@ -106,7 +106,7 @@ target_include_directories("bfp-test" PRIVATE
 
 add_executable("bfp-bench")
 target_sources("bfp-bench" PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/bench.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Bench.cpp"
 )
 target_link_libraries("bfp-bench" PUBLIC 
     ${TESTS_NAME}
