@@ -55,4 +55,3 @@ call has to be issued to the correct stream, only the user of the instance has
 this information.
 
 ### Helper Functions
-
