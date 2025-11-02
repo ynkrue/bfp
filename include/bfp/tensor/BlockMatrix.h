@@ -5,6 +5,7 @@
 #include <bfp/Types.h>
 
 #include <cstring>
+#include <cstddef>
 #include <utility>
 
 namespace bfp::tensor
@@ -34,8 +35,8 @@ namespace bfp::tensor
          * \param blockCols Columns per block.
          * \param memType Memory placement.
          */
-        BlockMatrix(index_t rows, index_t cols,
-                    index_t blockRows, index_t blockCols,
+        BlockMatrix(bfp::index_t rows, bfp::index_t cols,
+                    bfp::index_t blockRows, bfp::index_t blockCols,
                     bfp::MemoryType memType = bfp::MemoryType::HOST)
         {
             allocate(rows, cols, blockRows, blockCols, memType);
@@ -76,8 +77,8 @@ namespace bfp::tensor
          * \param blockCols Columns per block.
          * \param memType Memory placement.
          */
-        void allocate(index_t rows, index_t cols,
-                       index_t blockRows, index_t blockCols,
+        void allocate(bfp::index_t rows, bfp::index_t cols,
+                       bfp::index_t blockRows, bfp::index_t blockCols,
                        bfp::MemoryType memType = bfp::MemoryType::HOST)
         {
             release();
@@ -90,12 +91,14 @@ namespace bfp::tensor
             colBlockCount_ = cols_ / blockCols_;
 
             // TODO: support padding for shapes that are not block aligned.
-            const index_t blockSize = blockRows_ * blockCols_;
+            const bfp::index_t blockSize = blockRows_ * blockCols_;
             if (blockSize == 0 || rowBlockCount_ == 0 || colBlockCount_ == 0)
             {
                 return;
             }
-            data_.allocate(rowBlockCount_ * colBlockCount_, blockSize, memType);
+            const auto blockCount = static_cast<std::size_t>(rowBlockCount_) * static_cast<std::size_t>(colBlockCount_);
+            const auto blockSizeElements = static_cast<std::size_t>(blockSize);
+            data_.allocate(blockCount, blockSizeElements, memType);
         }
 
         /// Release all buffers and reset metadata.
@@ -110,21 +113,21 @@ namespace bfp::tensor
             colBlockCount_ = 0;
         }
 
-        [[nodiscard]] index_t rows() const noexcept { return rows_; }
-        [[nodiscard]] index_t cols() const noexcept { return cols_; }
-        [[nodiscard]] index_t block_rows() const noexcept { return blockRows_; }
-        [[nodiscard]] index_t block_cols() const noexcept { return blockCols_; }
-        [[nodiscard]] index_t row_blocks() const noexcept { return rowBlockCount_; }
-        [[nodiscard]] index_t col_blocks() const noexcept { return colBlockCount_; }
+        [[nodiscard]] bfp::index_t rows() const noexcept { return rows_; }
+        [[nodiscard]] bfp::index_t cols() const noexcept { return cols_; }
+        [[nodiscard]] bfp::index_t block_rows() const noexcept { return blockRows_; }
+        [[nodiscard]] bfp::index_t block_cols() const noexcept { return blockCols_; }
+        [[nodiscard]] bfp::index_t row_blocks() const noexcept { return rowBlockCount_; }
+        [[nodiscard]] bfp::index_t col_blocks() const noexcept { return colBlockCount_; }
 
         /**
          * \brief Obtain a mutable view onto the requested block.
          * \param rowBlock Zero-based block row index.
          * \param colBlock Zero-based block column index.
          */
-        [[nodiscard]] storage::BlockView<ElementT> block(index_t rowBlock, index_t colBlock) noexcept
+        [[nodiscard]] bfp::storage::BlockView<ElementT> block(bfp::index_t rowBlock, bfp::index_t colBlock) noexcept
         {
-            return data_.view(linearIndex(rowBlock, colBlock));
+            return data_.view(static_cast<std::size_t>(linearIndex(rowBlock, colBlock)));
         }
 
         /**
@@ -149,9 +152,9 @@ namespace bfp::tensor
          * \param rowBlock Zero-based block row index.
          * \param colBlock Zero-based block column index.
          */
-        [[nodiscard]] storage::ConstBlockView<ElementT> block(index_t rowBlock, index_t colBlock) const noexcept
+        [[nodiscard]] bfp::storage::ConstBlockView<ElementT> block(bfp::index_t rowBlock, bfp::index_t colBlock) const noexcept
         {
-            return data_.view(linearIndex(rowBlock, colBlock));
+            return data_.view(static_cast<std::size_t>(linearIndex(rowBlock, colBlock)));
         }
 
         void requantize([[maybe_unused]] const quantization::QuantPolicy& policy)
@@ -170,8 +173,9 @@ namespace bfp::tensor
         {
             allocate(other.rows_, other.cols_, other.blockRows_, other.blockCols_, other.data_.values().memType());
 
-            const auto blockCount = other.rowBlockCount_ * other.colBlockCount_;
-            const auto bytes = blockCount * other.blockRows_ * other.blockCols_ * sizeof(ElementT);
+            const auto blockCount = static_cast<std::size_t>(other.rowBlockCount_) * static_cast<std::size_t>(other.colBlockCount_);
+            const auto blockSizeElements = static_cast<std::size_t>(other.blockRows_) * static_cast<std::size_t>(other.blockCols_);
+            const auto bytes = blockCount * blockSizeElements * sizeof(ElementT);
             if (bytes > 0)
             {
                 // TODO: handle device-resident tensors without host memcpy.
@@ -203,18 +207,17 @@ namespace bfp::tensor
             other.colBlockCount_ = 0;
         }
 
-        [[nodiscard]] index_t linearIndex(index_t rowBlock, index_t colBlock) const noexcept
+        [[nodiscard]] bfp::index_t linearIndex(bfp::index_t rowBlock, bfp::index_t colBlock) const noexcept
         {
             return rowBlock * colBlockCount_ + colBlock;
         }
 
-        index_t rows_ = 0;
-        index_t cols_ = 0;
-        index_t blockRows_ = 0;
-        index_t blockCols_ = 0;
-        index_t rowBlockCount_ = 0;
-        index_t colBlockCount_ = 0;
-        storage::TensorData<ElementT> data_;
+        bfp::index_t rows_ = 0;
+        bfp::index_t cols_ = 0;
+        bfp::index_t blockRows_ = 0;
+        bfp::index_t blockCols_ = 0;
+        bfp::index_t rowBlockCount_ = 0;
+        bfp::index_t colBlockCount_ = 0;
+        bfp::storage::TensorData<ElementT> data_;
     };
 }
-

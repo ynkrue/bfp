@@ -3,7 +3,7 @@
 
 #include <bfp/scalar/Float8_E4M3.h>
 
-using bfp::scalar::Float8_E4M3;
+using Float8_E4M3 = bfp::scalar::Float8_E4M3;
 
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);

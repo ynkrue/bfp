@@ -8,16 +8,10 @@
 #include <numeric>
 #include <vector>
 
-namespace
-{
-using bfp::MemoryType;
-using bfp::index_t;
-}
-
 TEST(TensorDataTest, AllocateAndView)
 {
     bfp::storage::TensorData<float> data;
-    data.allocate(3, 4, MemoryType::HOST);
+    data.allocate(3, 4, bfp::MemoryType::HOST);
 
     ASSERT_EQ(data.blocks(), 3);
     ASSERT_EQ(data.block_size(), 4);
@@ -39,10 +33,10 @@ TEST(TensorDataTest, AllocateAndView)
 
 TEST(BlockVectorTest, CopyAndMoveSemantics)
 {
-    constexpr index_t length = 8;
-    constexpr index_t blockSize = 4;
+    constexpr bfp::index_t length = 8;
+    constexpr bfp::index_t blockSize = 4;
 
-    bfp::tensor::BlockVector<float> vec(length, blockSize, MemoryType::HOST);
+    bfp::tensor::BlockVector<float> vec(length, blockSize, bfp::MemoryType::HOST);
 
     auto block0 = vec.block(0);
     auto block1 = vec.block(1);
@@ -71,10 +65,10 @@ TEST(BlockVectorTest, CopyAndMoveSemantics)
 
 TEST(BlockVectorTest, AliasSharesStorage)
 {
-    constexpr index_t length = 8;
-    constexpr index_t blockSize = 4;
+    constexpr bfp::index_t length = 8;
+    constexpr bfp::index_t blockSize = 4;
 
-    bfp::tensor::BlockVector<float> vec(length, blockSize, MemoryType::HOST);
+    bfp::tensor::BlockVector<float> vec(length, blockSize, bfp::MemoryType::HOST);
     auto alias = vec.alias();
 
     auto vecBlock = vec.block(0);
@@ -90,12 +84,12 @@ TEST(BlockVectorTest, AliasSharesStorage)
 
 TEST(BlockMatrixTest, AllocateBlocks)
 {
-    constexpr index_t rows = 8;
-    constexpr index_t cols = 8;
-    constexpr index_t blockRows = 4;
-    constexpr index_t blockCols = 4;
+    constexpr bfp::index_t rows = 8;
+    constexpr bfp::index_t cols = 8;
+    constexpr bfp::index_t blockRows = 4;
+    constexpr bfp::index_t blockCols = 4;
 
-    bfp::tensor::BlockMatrix<float> mat(rows, cols, blockRows, blockCols, MemoryType::HOST);
+    bfp::tensor::BlockMatrix<float> mat(rows, cols, blockRows, blockCols, bfp::MemoryType::HOST);
 
     ASSERT_EQ(mat.row_blocks(), 2);
     ASSERT_EQ(mat.col_blocks(), 2);
@@ -113,12 +107,12 @@ TEST(BlockMatrixTest, AllocateBlocks)
 
 TEST(BlockMatrixTest, AliasSharesStorage)
 {
-    constexpr index_t rows = 8;
-    constexpr index_t cols = 8;
-    constexpr index_t blockRows = 4;
-    constexpr index_t blockCols = 4;
+    constexpr bfp::index_t rows = 8;
+    constexpr bfp::index_t cols = 8;
+    constexpr bfp::index_t blockRows = 4;
+    constexpr bfp::index_t blockCols = 4;
 
-    bfp::tensor::BlockMatrix<float> mat(rows, cols, blockRows, blockCols, MemoryType::HOST);
+    bfp::tensor::BlockMatrix<float> mat(rows, cols, blockRows, blockCols, bfp::MemoryType::HOST);
     auto alias = mat.alias();
 
     auto matBlock = mat.block(0, 0);
@@ -131,4 +125,3 @@ TEST(BlockMatrixTest, AliasSharesStorage)
     *matBlock.bias = -0.75f;
     EXPECT_FLOAT_EQ(*aliasBlock.bias, -0.75f);
 }
-

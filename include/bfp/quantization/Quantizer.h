@@ -8,21 +8,20 @@
 namespace bfp::quantization
 {
     template<typename ElementT>
-    void encode(std::span<const float>, storage::BlockView<ElementT>)
+    void encode(std::span<const float>, bfp::storage::BlockView<ElementT>)
     {
         // TODO: implement block encoding once quantisation math is available.
     }
 
     template<typename ElementT>
-    void decode(storage::ConstBlockView<ElementT>, std::span<float>)
+    void decode(bfp::storage::ConstBlockView<ElementT>, std::span<float>)
     {
         // TODO: implement block decoding once quantisation math is available.
     }
 
     template<typename ElementT>
-    void requantize(storage::BlockView<ElementT>, const QuantPolicy&)
+    void requantize(bfp::storage::BlockView<ElementT>, const QuantPolicy&)
     {
         // TODO: implement block requantisation once quantisation math is available.
     }
 }
-

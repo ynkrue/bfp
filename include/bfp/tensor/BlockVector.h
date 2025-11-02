@@ -5,6 +5,7 @@
 #include <bfp/Types.h>
 
 #include <cstring>
+#include <cstddef>
 #include <utility>
 
 namespace bfp::tensor
@@ -31,7 +32,7 @@ namespace bfp::tensor
          * \param blockSize Elements per block (must divide \p length).
          * \param memType Memory placement of the backing storage.
          */
-        BlockVector(index_t length, index_t blockSize, bfp::MemoryType memType = bfp::MemoryType::HOST)
+        BlockVector(bfp::index_t length, bfp::index_t blockSize, bfp::MemoryType memType = bfp::MemoryType::HOST)
         {
             allocate(length, blockSize, memType);
         }
@@ -69,7 +70,7 @@ namespace bfp::tensor
          * \param blockSize Elements per block.
          * \param memType Target memory placement.
          */
-        void allocate(index_t length, index_t blockSize, bfp::MemoryType memType = bfp::MemoryType::HOST)
+        void allocate(bfp::index_t length, bfp::index_t blockSize, bfp::MemoryType memType = bfp::MemoryType::HOST)
         {
             release();
             length_ = length;
@@ -79,7 +80,9 @@ namespace bfp::tensor
             {
                 return;
             }
-            data_.allocate(length_ / blockSize_, blockSize_, memType);
+            const auto blockCount = static_cast<std::size_t>(length_) / static_cast<std::size_t>(blockSize_);
+            const auto blockSizeElements = static_cast<std::size_t>(blockSize_);
+            data_.allocate(blockCount, blockSizeElements, memType);
         }
 
         /// Release all buffers and reset metadata.
@@ -90,17 +93,17 @@ namespace bfp::tensor
             blockSize_ = 0;
         }
 
-        [[nodiscard]] index_t length() const noexcept { return length_; }
-        [[nodiscard]] index_t block_size() const noexcept { return blockSize_; }
-        [[nodiscard]] index_t blocks() const noexcept { return data_.blocks(); }
+        [[nodiscard]] bfp::index_t length() const noexcept { return length_; }
+        [[nodiscard]] bfp::index_t block_size() const noexcept { return blockSize_; }
+        [[nodiscard]] bfp::index_t blocks() const noexcept { return static_cast<bfp::index_t>(data_.blocks()); }
 
         /**
          * \brief Obtain a mutable view onto a block.
          * \param blockId Zero-based block index.
          */
-        [[nodiscard]] storage::BlockView<ElementT> block(index_t blockId) noexcept
+        [[nodiscard]] bfp::storage::BlockView<ElementT> block(bfp::index_t blockId) noexcept
         {
-            return data_.view(blockId);
+            return data_.view(static_cast<std::size_t>(blockId));
         }
 
         /**
@@ -120,9 +123,9 @@ namespace bfp::tensor
          * \brief Obtain a read-only view onto a block.
          * \param blockId Zero-based block index.
          */
-        [[nodiscard]] storage::ConstBlockView<ElementT> block(index_t blockId) const noexcept
+        [[nodiscard]] bfp::storage::ConstBlockView<ElementT> block(bfp::index_t blockId) const noexcept
         {
-            return data_.view(blockId);
+            return data_.view(static_cast<std::size_t>(blockId));
         }
 
         void requantize([[maybe_unused]] const quantization::QuantPolicy& policy)
@@ -135,17 +138,19 @@ namespace bfp::tensor
         {
             allocate(other.length_, other.blockSize_, other.data_.values().memType());
 
-            const auto bytes = other.blocks() * other.blockSize_ * sizeof(ElementT);
+            const auto blockCount = static_cast<std::size_t>(other.data_.blocks());
+            const auto blockSizeElements = static_cast<std::size_t>(other.blockSize_);
+            const auto bytes = blockCount * blockSizeElements * sizeof(ElementT);
             if (bytes > 0)
             {
                 // TODO: handle device-resident tensors without host memcpy.
                 std::memcpy(data_.values().ptr(), other.data_.values().ptr(), bytes);
             }
 
-            if (other.blocks() > 0)
+            if (blockCount > 0)
             {
-                std::memcpy(data_.scales().ptr(), other.data_.scales().ptr(), other.blocks() * sizeof(bfp::scalar::scale_t));
-                std::memcpy(data_.biases().ptr(), other.data_.biases().ptr(), other.blocks() * sizeof(bfp::scalar::bias_t));
+                std::memcpy(data_.scales().ptr(), other.data_.scales().ptr(), blockCount * sizeof(bfp::scalar::scale_t));
+                std::memcpy(data_.biases().ptr(), other.data_.biases().ptr(), blockCount * sizeof(bfp::scalar::bias_t));
             }
         }
 
@@ -159,9 +164,8 @@ namespace bfp::tensor
             other.blockSize_ = 0;
         }
 
-        index_t length_ = 0;
-        index_t blockSize_ = 0;
-        storage::TensorData<ElementT> data_;
+        bfp::index_t length_ = 0;
+        bfp::index_t blockSize_ = 0;
+        bfp::storage::TensorData<ElementT> data_;
     };
 }
-

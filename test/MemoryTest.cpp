@@ -1,31 +1,29 @@
 #include <bfp/Memory.h>
 
-using namespace bfp;
-
 class MemoryTest : public testing::Test
 {
 public:
-    Handler handler{};
+    bfp::Handler handler{};
 };
 
 TEST_F(MemoryTest, AllocFree)
 {
-    Memory<float> mem = Memory<float>::alloc(10, MemoryType::HOST);
+    auto mem = bfp::Memory<float>::alloc(10, bfp::MemoryType::HOST);
 
-    static_assert(std::same_as<Memory<float>::value_t, float>);
+    static_assert(std::same_as<bfp::Memory<float>::value_t, float>);
 
     EXPECT_EQ(mem.capacity(), 10);
     EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
     EXPECT_TRUE(mem.isOnwer());
-    EXPECT_EQ(mem.memType(), MemoryType::HOST);
+    EXPECT_EQ(mem.memType(), bfp::MemoryType::HOST);
 
     mem.free();
 }
 
 TEST_F(MemoryTest, DocsExample1)
 {
-    Memory<float> buff1 = Memory<float>::alloc(10); // ptr1
-    Memory<float> buff2 = Memory<float>::alloc(12); // ptr2
+    auto buff1 = bfp::Memory<float>::alloc(10); // ptr1
+    auto buff2 = bfp::Memory<float>::alloc(12); // ptr2
 
     buff2.free();              // free ptr2
     buff2 = buff1.makeAlias(); // buff1 still owns ptr1
@@ -50,14 +48,14 @@ TEST_F(MemoryTest, DocsExample1)
 #if BFP_CUDA_ENABLED
 TEST_F(MemoryTest, DeviceAllocFree)
 {
-    Memory<float> mem = Memory<float>::alloc(10, MemoryType::DEVICE);
+    auto mem = bfp::Memory<float>::alloc(10, bfp::MemoryType::DEVICE);
 
-    static_assert(std::same_as<Memory<float>::value_t, float>);
+    static_assert(std::same_as<bfp::Memory<float>::value_t, float>);
 
     EXPECT_EQ(mem.capacity(), 10);
     EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
     EXPECT_TRUE(mem.isOnwer());
-    EXPECT_EQ(mem.memType(), MemoryType::DEVICE);
+    EXPECT_EQ(mem.memType(), bfp::MemoryType::DEVICE);
 
     mem.free();
 }

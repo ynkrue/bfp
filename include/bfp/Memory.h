@@ -1,12 +1,15 @@
 #pragma once
 
 #include <bfp/Handler.h>
+#include <bfp/Types.h>
 #include <bfp/scalar/Float8_E4M3.h>
 
 #include <cassert>
 #include <concepts>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -58,6 +61,7 @@ namespace bfp
     {
     public:
         using value_t = T;
+        using size_type = bfp::size_t;
 
         /**
          * Default Constructor
@@ -191,7 +195,7 @@ namespace bfp
          *     i.e. if `ptr_` is `nullptr` then `size` should be `0`, and if `ptr_` is
          *     not `nullptr` then `size` should be greater than `0`.
          */
-        static Memory<T> wrap(T* ptr_, size_t size, bool own, MemoryType memType = MemoryType::HOST)
+        static Memory<T> wrap(T* ptr_, size_type size, bool own, MemoryType memType = MemoryType::HOST)
         {
             Memory<T> mem;
             mem.pointer = ptr_;
@@ -228,7 +232,7 @@ namespace bfp
          *    ownership of the allocated memory, meaning it will be responsible
          *    for freeing it when `free()` is called.
          */
-        static Memory<T> alloc(size_t size, MemoryType memType = MemoryType::HOST)
+        static Memory<T> alloc(size_type size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
             {
@@ -238,7 +242,8 @@ namespace bfp
                 // warning for the clearly initialized newPtr.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-                T* newPtr = static_cast<T*>(malloc(size * sizeof(T)));
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                T* newPtr = static_cast<T*>(malloc(bytes));
                 if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
                 return Memory<T>::wrap(newPtr, size, true, memType);
@@ -248,7 +253,8 @@ namespace bfp
             case MemoryType::DEVICE:
             {
                 __device__ T* newPtr = nullptr;
-                BFP_CUDA_CHECK(cudaMalloc(&newPtr, size * sizeof(T)));
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                BFP_CUDA_CHECK(cudaMalloc(&newPtr, bytes));
                 return wrap(newPtr, size, true, memType);
             }
 #endif
@@ -274,7 +280,7 @@ namespace bfp
          *    on the CUDA stream managed by the `handler`, else it is allocated on the host
          *    using a **synchronous** `malloc` call.
          */
-        static Memory<T> allocAsync(BFP_USED_BY_CUDA Handler& handler, size_t size, MemoryType memType = MemoryType::HOST)
+        static Memory<T> allocAsync(BFP_USED_BY_CUDA Handler& handler, size_type size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
             {
@@ -284,7 +290,8 @@ namespace bfp
                 // warning for the clearly initialized newPtr.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-                T* newPtr = static_cast<T*>(malloc(size * sizeof(T)));
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                T* newPtr = static_cast<T*>(malloc(bytes));
                 if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
                 return wrap(newPtr, size, true, memType);
@@ -295,7 +302,8 @@ namespace bfp
             case MemoryType::DEVICE:
             {
                 __device__ T* ptr;
-                BFP_CUDA_CHECK(cudaMallocAsync(&ptr, size * sizeof(T),
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                BFP_CUDA_CHECK(cudaMallocAsync(&ptr, bytes,
                                                handler.getStream()));
                 return wrap(ptr, size, true, memType);
             }
@@ -313,7 +321,7 @@ namespace bfp
          *    new size. The current object must own the memory block. After
          *    reallocation, the size of the memory block is updated to `newSize`.
          */
-        void realloc(size_t newSize)
+        void realloc(size_type newSize)
             requires(!std::is_const_v<T>)
         {
             assertInvariants();
@@ -322,7 +330,8 @@ namespace bfp
             {
             case MemoryType::HOST:
             {
-                T* newMem = (T*)::realloc(pointer, sizeof(T) * newSize);
+                const auto bytes = static_cast<std::size_t>(newSize) * sizeof(T);
+                T* newMem = static_cast<T*>(::realloc(pointer, bytes));
                 if (!newMem)
                     throw makeError<MemoryError>("realloc failed");
                 pointer = newMem;
@@ -333,7 +342,7 @@ namespace bfp
             {
                 __device__ T* newMem;
                 BFP_CUDA_CHECK(
-                    cudaMalloc(&newMem, sizeof(T) * newSize));
+                    cudaMalloc(&newMem, static_cast<std::size_t>(newSize) * sizeof(T)));
                 BFP_CUDA_CHECK(
                     cudaMemcpy(newMem, pointer, capacityBytes(),
                                cudaMemcpyDeviceToDevice));
@@ -364,7 +373,7 @@ namespace bfp
          *      If the memory type is `HOST`, the reallocation is performed using a
          *      **synchronous** `realloc` call.
          */
-        void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_t newSize)
+        void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_type newSize)
             requires(!std::is_const_v<T>)
         {
             assert(newSize > 0 || pointer == nullptr);
@@ -373,7 +382,8 @@ namespace bfp
             {
             case MemoryType::HOST:
             {
-                T* newMem = (T*)::realloc(pointer, sizeof(T) * newSize);
+                const auto bytes = static_cast<std::size_t>(newSize) * sizeof(T);
+                T* newMem = static_cast<T*>(::realloc(pointer, bytes));
                 if (!newMem)
                     throw makeError<MemoryError>("realloc failed");
                 pointer = newMem;
@@ -384,7 +394,7 @@ namespace bfp
             {
                 __device__ T* newMem;
                 BFP_CUDA_CHECK(
-                    cudaMallocAsync(&newMem, sizeof(T) * newSize,
+                    cudaMallocAsync(&newMem, static_cast<std::size_t>(newSize) * sizeof(T),
                                     handler.getStream()));
                 BFP_CUDA_CHECK(
                     cudaMemcpyAsync(newMem, pointer, capacityBytes(),
@@ -657,10 +667,13 @@ namespace bfp
          *      offset and extending for the specified size. The new object does not
          *      own the memory.
          */
-        Memory<T> makeAlias(size_t offset = 0, size_t size = -1uz) const
+        Memory<T> makeAlias(size_type offset = 0,
+                            size_type size = std::numeric_limits<size_type>::max()) const
         {
-            if (size == -1uz)
+            if (size == std::numeric_limits<size_type>::max())
+            {
                 size = capacity() - offset;
+            }
             assert(offset + size <= capacity());
             return wrap(pointer + offset, size, false, type);
         }
@@ -698,7 +711,7 @@ namespace bfp
          * \throws Assert if the memory is not host accessible from
          *   the host, or if the index is out of bounds.
          */
-        T& operator[](size_t idx) const
+        T& operator[](size_type idx) const
         {
             assert(isHostAccessible());
             assert(idx < size);
@@ -720,15 +733,15 @@ namespace bfp
         }
 
         /** \brief Get the capacity (in elements) of the memory block. */
-        size_t capacity() const noexcept
+        size_type capacity() const noexcept
         {
             return size;
         }
 
         /** \brief Get the capacity (in bytes) of the memory block. */
-        size_t capacityBytes() const noexcept
+        std::size_t capacityBytes() const noexcept
         {
-            return sizeof(T) * size;
+            return sizeof(T) * static_cast<std::size_t>(size);
         }
 
     private:
@@ -746,7 +759,7 @@ namespace bfp
         }
 
         T* pointer;
-        size_t size;
+        size_type size;
         bool owned;
         MemoryType type;
     };
@@ -754,11 +767,11 @@ namespace bfp
     // Declare common types for faster compilation
     extern template class Memory<double>;
     extern template class Memory<float>;
-    extern template class Memory<size_t>;
-    extern template class Memory<Float8_E4M3>;
+    extern template class Memory<bfp::size_t>;
+    extern template class Memory<bfp::scalar::Float8_E4M3>;
 
     extern template class Memory<const double>;
     extern template class Memory<const float>;
-    extern template class Memory<const size_t>;
-    extern template class Memory<const Float8_E4M3>;
+    extern template class Memory<const bfp::size_t>;
+    extern template class Memory<const bfp::scalar::Float8_E4M3>;
 }

@@ -1,7 +1,7 @@
 #include <bfp/Types.h>
 #include <bfp/scalar/Float8_E4M3.h>
 
-using bfp::scalar::Float8_E4M3;
+using Float8_E4M3 = bfp::scalar::Float8_E4M3;
 
 TEST(Scalar, FP32toFP8)
 {
@@ -83,4 +83,3 @@ TEST(Scalar, FP8Calculations)
     a4 = (float)c4;
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
-
