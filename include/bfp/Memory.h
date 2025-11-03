@@ -102,11 +102,23 @@ namespace bfp
             other.reset();
         }
 
-        /** 
+        /**
          * This operator doesn't really have a use without introducing errors.\n
          * Use Memory<T>::makeAlias to create aliasing Memory objects
          */
         Memory<T>& operator=(const Memory<T>& other) = delete;
+
+        /**
+         * Destructor
+         * \throws Assert if the `Memory<T>` is an owner and the memory
+         *     is not null, indicating a memory leak, since a free resets
+         *     the memory to null.
+         */
+        ~Memory()
+        {
+            if (isOwner())
+                assert(isNull() && "memory leak, owner didn't free it's memory");
+        }
 
         /**
          * Move Assignment Operator
