@@ -3,6 +3,8 @@
 #include <vector>
 #include <memory>
 
+#include <cblas.h>
+
 #include "Tensor/BasicVector.h"
 
 namespace Tensor
@@ -251,12 +253,12 @@ namespace Tensor
     template<typename Element_U, typename Scale_U, typename Bias_U>
     constexpr float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::dot(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept
     {
-        // TODO: dequantisize and then call cblas dot
+      // TODO: dequantisize and then call cblas dot
       // TODO: calculate bias seperately
       float a[Length], b[Length];
       for(int i = 0; i<Length; ++i){
 	a[i] = operator()(i);
-	b[i] = other(i);
+	b[i] = other.operator()(i);
       }
       return cblas_sdot(Length, a, 1, b, 1);
    }
