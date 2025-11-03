@@ -1,5 +1,108 @@
 #include "bfp/Memory.h"
 
+#include <gmock/gmock.h>
+
+using namespace testing;
+using namespace bfp;
+
+/**
+ * @brief Checks if a bfp::Memory<T> object is the owner of its pointer.
+ */
+MATCHER(IsOwner, "")
+{
+    // 'arg' is the bfp::Memory object being tested
+    *result_listener << (arg.isOwner() ? "is an owner" : "is not an owner (alias)");
+    return arg.isOwner();
+}
+
+/**
+ * @brief Checks if a bfp::Memory<T> object is *not* the owner (i.e., it's an alias).
+ */
+MATCHER(IsNotOwner, "")
+{
+    *result_listener << (arg.isOwner() ? "is an owner" : "is not an owner (alias)");
+    return !arg.isOwner();
+}
+
+/**
+ * @brief Checks if a bfp::Memory<T> object has a specific capacity
+ * and a consistent pointer state.
+ *
+ * Enforces the rules:
+ * - capacity > 0 implies ptr != nullptr
+ * - capacity == 0 implies ptr == nullptr
+ *
+ * @param expected_capacity The capacity to check for.
+ */
+MATCHER_P(HasCapacity, expected_capacity, "")
+{
+    // Check 1: Capacity must match
+    if (arg.capacity() != static_cast<size_t>(expected_capacity))
+    {
+        *result_listener << "has capacity " << arg.capacity()
+                         << " (expected " << expected_capacity << ")";
+        return false;
+    }
+
+    // Check 2: Pointer consistency
+    if (expected_capacity > 0)
+    {
+        // We expect capacity > 0, so ptr must NOT be null
+        if (arg.ptr() == nullptr)
+        {
+            *result_listener << "has capacity " << expected_capacity
+                             << ", but ptr is null (expected non-null)";
+            return false;
+        }
+    }
+    else
+    {
+        // We expect capacity == 0, so ptr MUST be null
+        if (arg.ptr() != nullptr)
+        {
+            *result_listener << "has capacity 0, but ptr is " << arg.ptr()
+                             << " (expected null)";
+            return false;
+        }
+    }
+
+    // On success, provide a clear message (which is helpful for Not() matchers)
+    *result_listener << "has capacity " << expected_capacity
+                     << " and a " << (expected_capacity > 0 ? "non-null" : "null")
+                     << " pointer";
+    return true;
+}
+
+/**
+ * @brief Checks if a bfp::Memory<T> object points to nullptr AND has capacity 0.
+ *
+ * This is useful for checking objects that have been nulled,
+ * without respect to their ownership status.
+ */
+MATCHER(MemIsNull, "")
+{
+    bool isNull = (arg.ptr() == nullptr) && (arg.capacity() == 0);
+
+    if (!isNull)
+    {
+        *result_listener << "is not null (ptr=" << arg.ptr()
+                         << ", capacity=" << arg.capacity() << ")";
+    }
+    return isNull;
+}
+
+MATCHER(MemNotNull, "")
+{
+    bool isNonNull = (arg.ptr() != nullptr) && (arg.capacity() > 0);
+
+    if (!isNonNull)
+    {
+        *result_listener << "is null or has zero capacity (ptr=" << arg.ptr()
+                         << ", capacity=" << arg.capacity() << ")";
+    }
+    return isNonNull;
+}
+
 class MemoryTest : public testing::Test
 {
 public:
@@ -12,12 +115,29 @@ TEST_F(MemoryTest, AllocFree)
 
     static_assert(std::same_as<bfp::Memory<float>::value_t, float>);
 
+    EXPECT_THAT(mem, AllOf(HasCapacity(10), IsOwner()));
+    EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
+    EXPECT_EQ(mem.memType(), bfp::MemoryType::HOST);
+
+    mem.free();
+}
+
+TEST_F(MemoryTest, AllocFreeAsync)
+{
+    auto mem = bfp::Memory<float>::allocAsync(handler, 10, bfp::MemoryType::HOST);
+
+    static_assert(std::same_as<bfp::Memory<float>::value_t, float>);
+
     EXPECT_EQ(mem.capacity(), 10);
     EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
     EXPECT_TRUE(mem.isOwner());
     EXPECT_EQ(mem.memType(), bfp::MemoryType::HOST);
 
-    mem.free();
+    Event freeFinished{};
+    mem.freeAsync(handler);
+    handler.getStream().record(freeFinished);
+
+    freeFinished.wait();
 }
 
 TEST_F(MemoryTest, DocsExample1)
@@ -30,6 +150,73 @@ TEST_F(MemoryTest, DocsExample1)
 
     buff2.free(); // nop since buff2 only references ptr1
     buff1.free(); // frees ptr1
+}
+
+class TestBase
+{
+};
+
+class TestDerived : public TestBase
+{
+};
+
+TEST_F(MemoryTest, MoveToBaseClassPointer)
+{
+    Memory<TestDerived> mem1 = Memory<TestDerived>::alloc(10);
+    Memory<TestBase> mem2(std::move(mem1));
+
+    EXPECT_THAT(mem1, AllOf(MemIsNull(), IsNotOwner()));
+    EXPECT_THAT(mem2, AllOf(HasCapacity(10), IsOwner()));
+
+    mem1.free();
+    mem2.free();
+}
+
+TEST_F(MemoryTest, MoveOpToBaseClassPointer)
+{
+    Memory<TestBase> memOwner = Memory<TestDerived>::alloc(3);
+    Memory<TestDerived> mem1 = Memory<TestDerived>::alloc(10);
+    Memory<TestBase> mem2 = memOwner.makeAlias();
+
+    EXPECT_TRUE(memOwner.isOwner());
+    EXPECT_TRUE(mem1.isOwner());
+    EXPECT_FALSE(mem2.isOwner());
+
+    mem2 = std::move(mem1);
+
+    EXPECT_THAT(mem1, AllOf(IsNotOwner(), MemIsNull()));
+    EXPECT_THAT(mem2, AllOf(IsOwner(), HasCapacity(10)));
+    EXPECT_THAT(memOwner, AllOf(IsOwner(), HasCapacity(3)));
+
+    mem2.free();
+    mem1.free();
+    memOwner.free();
+}
+
+TEST_F(MemoryTest, Null)
+{
+    Memory<int> nullMem = Memory<int>::null();
+    EXPECT_THAT(nullMem, AllOf(IsNotOwner(), MemIsNull()));
+}
+
+TEST_F(MemoryTest, CopyTo)
+{
+    Memory<double> source = Memory<double>::alloc(1024);
+    for (size_t i = 0; i < source.capacity(); i++)
+    {
+        source[i] = static_cast<double>(i) / source.capacity();
+    }
+
+    Memory<double> dest = Memory<double>::alloc(1024);
+    source.copyTo(dest);
+
+    for (size_t i = 0; i < dest.capacity(); i++)
+    {
+        EXPECT_EQ(source[i], dest[i]);
+    }
+
+    dest.free();
+    source.free();
 }
 
 #if BFP_CUDA_ENABLED
@@ -45,5 +232,23 @@ TEST_F(MemoryTest, DeviceAllocFree)
     EXPECT_EQ(mem.memType(), bfp::MemoryType::DEVICE);
 
     mem.free();
+}
+
+TEST_F(MemoryTest, DeviceAllocFreeAsync)
+{
+    auto mem = bfp::Memory<float>::allocAsync(handler, 10, bfp::MemoryType::DEVICE);
+
+    static_assert(std::same_as<bfp::Memory<float>::value_t, float>);
+
+    EXPECT_EQ(mem.capacity(), 10);
+    EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
+    EXPECT_TRUE(mem.isOwner());
+    EXPECT_EQ(mem.memType(), bfp::MemoryType::DEVICE);
+
+    Event freeFinished{};
+    mem.freeAsync(handler);
+    handler.getStream().record(freeFinished);
+
+    freeFinished.wait();
 }
 #endif
