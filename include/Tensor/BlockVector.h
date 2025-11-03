@@ -55,6 +55,13 @@ namespace Tensor
         constexpr std::size_t size() const noexcept;       // total elements
         constexpr std::size_t blockCount() const noexcept; // Length / BlockSize
 
+        // ===== Dot product =====
+        template<typename Element_U, typename Scale_U, typename Bias_U>
+        constexpr float dot(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept;
+
+        template<typename Element_U, typename Scale_U, typename Bias_U>
+        constexpr float dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept;
+
         // ===== Value access =====
         constexpr const float operator()(std::size_t i) const noexcept;
     };
@@ -237,6 +244,39 @@ namespace Tensor
     constexpr std::size_t BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::blockCount() const noexcept
     {
         return static_cast<std::size_t>(Length / BlockSize);
+    }
+
+    // ===== Dot products =====
+    template<int Length, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<typename Element_U, typename Scale_U, typename Bias_U>
+    constexpr float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::dot(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept
+    {
+        // TODO: dequantisize and then call cblas dot
+      // TODO: calculate bias seperately
+      float a[Length], b[Length];
+      for(int i = 0; i<Length; ++i){
+	a[i] = operator()(i);
+	b[i] = other(i);
+      }
+      return cblas_sdot(Length, a, 1, b, 1);
+   }
+
+    template<int Length, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<typename Element_U, typename Scale_U, typename Bias_U>
+    constexpr float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept
+    {
+        float result = 0.;
+        for (int i = 0; i < Length / BlockSize; ++i)
+        {
+            float blockResult = 0;
+            for (int j = i * BlockSize; j < (i + 1) * BlockSize; ++j)
+            {
+                blockResult += static_cast<float>(elements()[j]) * static_cast<float>(other.elements()[j]);
+            }
+            result += blockResult * storageScale[i] * other.storageScale[i];
+            result += BlockSize * storageBias[i] * other.storageBias[i];
+        }
+        return result;
     }
 
     // ===== Value access =====
