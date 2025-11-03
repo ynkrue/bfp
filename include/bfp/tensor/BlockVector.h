@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cblas.h>
+
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicVector.h"
 

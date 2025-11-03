@@ -1,7 +1,9 @@
 #pragma once
 
-#include "bfp/Memory.h"
 #include <cblas.h>
+
+#include "bfp/Memory.h"
+
 
 namespace bfp
 {

@@ -6,7 +6,6 @@
 
 namespace bfp
 {
-
     struct alignas(1) Float8_E4M3
     {
     public:
@@ -57,7 +56,7 @@ namespace bfp
             // NaN - all exponent and mantissa bits set to 1
             this->value = 0x7f;
         }
-        else [[likely]]
+        else
         {
             if (inputBit < fp8Small) [[unlikely]]
             {
