@@ -18,6 +18,7 @@ RUN apt-get update \
     libopenblas-dev \
     xclip \
     gdb \
+    plantuml \
     && rm -rf /var/lib/apt/lists/*
 
 # Remove any existing user using this UID

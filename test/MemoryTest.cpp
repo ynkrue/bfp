@@ -475,7 +475,7 @@ TEST_F(MemoryTest, DeviceAllocFreeAsync)
     EXPECT_THAT(mem, AllOf(MemIsNull(), IsNotOwner()));
 }
 
-TEST(MemoryTest, DeviceFreeNonOwnedMemoryResetsMem)
+TEST_F(MemoryTest, DeviceFreeNonOwnedMemoryResetsMem)
 {
     bfp::Handler handler{};
     auto buff1 = bfp::Memory<float>::alloc(10, bfp::MemoryType::DEVICE);
