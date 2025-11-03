@@ -10,4 +10,3 @@ namespace bfp::quantization
         bfp::scalar::bias_t bias = 0.0F;
     };
 }
-

@@ -2,10 +2,11 @@
 
 #include "bfp/Types.h"
 
-namespace bfp::quantization {
-    
-    enum QuantPolicy {
+namespace bfp::quantization
+{
+
+    enum QuantPolicy
+    {
         /*...*/
     };
 }
-

@@ -3,7 +3,6 @@
 #include "bfp/Memory.h"
 #include <cblas.h>
 
-
 namespace bfp
 {
 
@@ -30,8 +29,8 @@ namespace bfp
         explicit constexpr Vector(bfp::Memory<T>&& mem);      // move (owning)
 
         // Copy other vector (shallow, alias)
-        constexpr Vector(const Vector& other); 
-        constexpr Vector& operator=(const Vector& other); 
+        constexpr Vector(const Vector& other);
+        constexpr Vector& operator=(const Vector& other);
 
         // Move semantics
         constexpr Vector(Vector&& other) noexcept;

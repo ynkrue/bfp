@@ -100,30 +100,54 @@ namespace bfp
         const uint8_t mant = valueBit & 0x07;
 
         float result;
-        if(exp == 0){
-        // Denormalized, hardcode float values in a look up table
-        switch (mant) {
-        case 0: result = 0.0f; break;
-        case 1: result = 1.0f / 512.0f; break;
-        case 2: result = 2.0f / 512.0f; break;
-        case 3: result = 3.0f / 512.0f; break;
-        case 4: result = 4.0f / 512.0f; break;
-        case 5: result = 5.0f / 512.0f; break;
-        case 6: result = 6.0f / 512.0f; break;
-        case 7: result = 7.0f / 512.0f; break;
+        if (exp == 0)
+        {
+            // Denormalized, hardcode float values in a look up table
+            switch (mant)
+            {
+            case 0:
+                result = 0.0f;
+                break;
+            case 1:
+                result = 1.0f / 512.0f;
+                break;
+            case 2:
+                result = 2.0f / 512.0f;
+                break;
+            case 3:
+                result = 3.0f / 512.0f;
+                break;
+            case 4:
+                result = 4.0f / 512.0f;
+                break;
+            case 5:
+                result = 5.0f / 512.0f;
+                break;
+            case 6:
+                result = 6.0f / 512.0f;
+                break;
+            case 7:
+                result = 7.0f / 512.0f;
+                break;
+            }
         }
-        }
-        else{
-        if(exp == 0x78 && mant == 0x07) {
-        result = std::numeric_limits<float>::quiet_NaN();
-        }
-        else {
-        uint32_t valueLongBit = static_cast<uint32_t>(valueBit); 
-        result = std::bit_cast<float>((valueLongBit<<20)+exponentBiasAdjust);
-        }
+        else
+        {
+            if (exp == 0x78 && mant == 0x07)
+            {
+                result = std::numeric_limits<float>::quiet_NaN();
+            }
+            else
+            {
+                uint32_t valueLongBit = static_cast<uint32_t>(valueBit);
+                result = std::bit_cast<float>((valueLongBit << 20) + exponentBiasAdjust);
+            }
         }
 
-        if(sign) { result = -result; }
+        if (sign)
+        {
+            result = -result;
+        }
 
         return result;
     }

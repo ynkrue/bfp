@@ -115,7 +115,7 @@ namespace bfp::storage
          */
         [[nodiscard]] BlockView<T> view(std::size_t block_id) noexcept
         {
-        return {block_span(block_id), scales_.ptr() + block_id, biases_.ptr() + block_id};
+            return {block_span(block_id), scales_.ptr() + block_id, biases_.ptr() + block_id};
         }
 
         /**
@@ -175,4 +175,3 @@ namespace bfp::storage
         std::size_t block_size_ = 0;
     };
 }
-

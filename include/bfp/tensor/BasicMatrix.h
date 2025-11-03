@@ -59,7 +59,6 @@ namespace bfp
         // ===== Functions =====
         constexpr void setZero() noexcept;
         constexpr void setValue(const T& value) noexcept;
-
     };
 
     // --- Constructors ---
@@ -118,20 +117,20 @@ namespace bfp
         assert(mem.capacity() == static_cast<size_t>(Rows * Cols));
     }
 
-      // Copy constructor
+    // Copy constructor
     template<int Rows, int Cols, typename T>
     constexpr Matrix<Rows, Cols, T>::Matrix(const Matrix& other)
-        : storage(other.storage.makeAlias(0, static_cast<size_t>(Rows*Cols))) // alias memory
+        : storage(other.storage.makeAlias(0, static_cast<size_t>(Rows * Cols))) // alias memory
     {
     }
 
     template<int Rows, int Cols, typename T>
-    constexpr  Matrix<Rows, Cols, T>& Matrix<Rows, Cols, T>::operator=(const Matrix& other)
+    constexpr Matrix<Rows, Cols, T>& Matrix<Rows, Cols, T>::operator=(const Matrix& other)
     {
         if (this != &other)
         {
-            storage.free();                                                    // free owned memory if any
-            storage = other.storage.makeAlias(0, static_cast<size_t>(Rows*Cols)); // alias memory
+            storage.free();                                                         // free owned memory if any
+            storage = other.storage.makeAlias(0, static_cast<size_t>(Rows * Cols)); // alias memory
         }
         return *this;
     }
@@ -235,6 +234,5 @@ namespace bfp
     {
         std::fill_n(storage.ptr(), Rows * Cols, value);
     }
-
 
 }

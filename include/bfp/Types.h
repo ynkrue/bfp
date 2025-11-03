@@ -36,5 +36,3 @@ namespace bfp
         using DenseMatrix_t = std::vector<std::vector<float>>;
     }
 }
-    
-

@@ -4,22 +4,24 @@
 #include "Tensor/BlockMatrix.h"
 #include "Backend/LinearAlgebraBackend.h"
 #include "Quantization/Quantizer.h"
-#include <vector> 
-//blas headers
+#include <vector>
+// blas headers
 
-namespace Backend {
+namespace Backend
+{
 
-    class CpuBlasBackend : public LinearAlgebraBackend {
+    class CpuBlasBackend : public LinearAlgebraBackend
+    {
 
-        //this does not mean anything yet
+        // this does not mean anything yet
         cblas::Context handle;
         Quantization::Quantizer</*...*/> quantizer;
 
-        DenseMatrix_t upload(const Tensor::BlockMatrix& A) {/*...*/}
-        DenseMatrix_t run_gemm(const DenseMatrix_t& A, const DenseMatrix_t& B) {/*...*/}
+        DenseMatrix_t upload(const Tensor::BlockMatrix& A) { /*...*/ }
+        DenseMatrix_t run_gemm(const DenseMatrix_t& A, const DenseMatrix_t& B) { /*...*/ }
 
     public:
-        CpuBlasBackend() {/*...*/}
+        CpuBlasBackend() { /*...*/ }
         virtual ~CpuBlasBackend() override = default;
 
         // disallow copying etc.
@@ -28,8 +30,8 @@ namespace Backend {
         CpuBlasBackend(CpuBlasBackend&&) = delete;
         CpuBlasBackend& operator=(CpuBlasBackend&&) = delete;
 
-        float dot(Tensor::BlockVector& a, Tensor::BlockVector& b) override {/*...*/};
-        void matvec(Tensor::BlockMatrix& A, Tensor::BlockVector& b, Tensor::BlockVector& res) override {/*...*/};
-        void matmul(Tensor::BlockMatrix& A, Tensor::BlockMatrix& B, Tensor::BlockMatrix& res) override {/*...*/};
+        float dot(Tensor::BlockVector& a, Tensor::BlockVector& b) override { /*...*/ };
+        void matvec(Tensor::BlockMatrix& A, Tensor::BlockVector& b, Tensor::BlockVector& res) override { /*...*/ };
+        void matmul(Tensor::BlockMatrix& A, Tensor::BlockMatrix& B, Tensor::BlockMatrix& res) override { /*...*/ };
     };
 }

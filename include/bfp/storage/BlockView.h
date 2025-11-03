@@ -22,4 +22,3 @@ namespace bfp::storage
         const bfp::scalar::bias_t* bias = nullptr;
     };
 }
-

@@ -8,28 +8,30 @@
 #include <span>
 #include <vector>
 
-namespace Backend {
- 
-    class SimulatedBackend : public LinearAlgebraBackend{
+namespace Backend
+{
+
+    class SimulatedBackend : public LinearAlgebraBackend
+    {
 
         std::vector<float> scratch_buffer;
         Quantization::Quantizer</*...*/> quantizer;
 
-        std::span<float> decode_to_fp32(const Storage::QuantizedBlock& block) {/*...*/}
-        void accumulate_fp32(std::span<float>& lhs, std::span<float> rhs) {/*...*/}
+        std::span<float> decode_to_fp32(const Storage::QuantizedBlock& block) { /*...*/ }
+        void accumulate_fp32(std::span<float>& lhs, std::span<float> rhs) { /*...*/ }
 
-        public:
-        SimulatedBackend() {/*...*/}
+    public:
+        SimulatedBackend() { /*...*/ }
         virtual ~SimulatedBackend() override = default;
-        
-        //dissalow copying etc.
+
+        // dissalow copying etc.
         SimulatedBackend(const SimulatedBackend&) = delete;
         SimulatedBackend& operator=(const SimulatedBackend&) = delete;
         SimulatedBackend(SimulatedBackend&&) = delete;
         SimulatedBackend& operator=(SimulatedBackend&&) = delete;
 
-        float dot(Tensor::BlockVector& a, Tensor::BlockVector& b) override {/*...*/};
-        void matvec(Tensor::BlockMatrix& A, Tensor::BlockVector& b, Tensor::BlockVector& res) override {/*...*/};
-        void matmul(Tensor::BlockMatrix& A, Tensor::BlockMatrix& B, Tensor::BlockMatrix& res) override {/*...*/};
+        float dot(Tensor::BlockVector& a, Tensor::BlockVector& b) override { /*...*/ };
+        void matvec(Tensor::BlockMatrix& A, Tensor::BlockVector& b, Tensor::BlockVector& res) override { /*...*/ };
+        void matmul(Tensor::BlockMatrix& A, Tensor::BlockMatrix& B, Tensor::BlockMatrix& res) override { /*...*/ };
     };
 }

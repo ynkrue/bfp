@@ -147,7 +147,7 @@ namespace bfp
         //     assertInvariants();
         //     return *this;
         // }
-        
+
         Memory<T>& operator=(const Memory<T>& other) = delete;
 
         /**

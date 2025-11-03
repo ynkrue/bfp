@@ -19,17 +19,17 @@ namespace bfp::kernel
     {
         switch (op)
         {
-            case KernelMatOp::N:
-                return CblasNoTrans;
-            case KernelMatOp::T:
-                return CblasTrans;
-            case KernelMatOp::C: // HERMITAN
-                return CblasConjTrans;
-            case KernelMatOp::CONJG:
-            default:
-                // CONJG is noted as "not supported" in the base class.
-                assert(false && "Unsupported KernelMatOp::CONJG or invalid value.");
-                return CblasNoTrans;
+        case KernelMatOp::N:
+            return CblasNoTrans;
+        case KernelMatOp::T:
+            return CblasTrans;
+        case KernelMatOp::C: // HERMITAN
+            return CblasConjTrans;
+        case KernelMatOp::CONJG:
+        default:
+            // CONJG is noted as "not supported" in the base class.
+            assert(false && "Unsupported KernelMatOp::CONJG or invalid value.");
+            return CblasNoTrans;
         }
     }
 
@@ -221,7 +221,7 @@ namespace bfp::kernel
         {
             // CBLAS complex functions take void* for complex scalar args
             cblas_cscal(n, reinterpret_cast<const void*>(alpha),
-                         reinterpret_cast<void*>(x), incx);
+                        reinterpret_cast<void*>(x), incx);
         }
 
         virtual void axpy(int n,
@@ -313,7 +313,7 @@ namespace bfp::kernel
                            std::complex<double>* x, int incx) override
         {
             cblas_zscal(n, reinterpret_cast<const void*>(alpha),
-                         reinterpret_cast<void*>(x), incx);
+                        reinterpret_cast<void*>(x), incx);
         }
 
         virtual void axpy(int n,
