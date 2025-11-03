@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include <bfp/Hello.h>
-#include <bfp/cu/Hello.h>
+#include "bfp/Hello.h"
+#include "bfp/cu/Hello.h"
 
 TEST(Hello, Hello)
 {

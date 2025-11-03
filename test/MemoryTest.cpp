@@ -1,4 +1,4 @@
-#include <bfp/Memory.h>
+#include "bfp/Memory.h"
 
 class MemoryTest : public testing::Test
 {
@@ -14,7 +14,7 @@ TEST_F(MemoryTest, AllocFree)
 
     EXPECT_EQ(mem.capacity(), 10);
     EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
-    EXPECT_TRUE(mem.isOnwer());
+    EXPECT_TRUE(mem.isOwner());
     EXPECT_EQ(mem.memType(), bfp::MemoryType::HOST);
 
     mem.free();
@@ -54,7 +54,7 @@ TEST_F(MemoryTest, DeviceAllocFree)
 
     EXPECT_EQ(mem.capacity(), 10);
     EXPECT_EQ(mem.capacityBytes(), 10 * sizeof(float));
-    EXPECT_TRUE(mem.isOnwer());
+    EXPECT_TRUE(mem.isOwner());
     EXPECT_EQ(mem.memType(), bfp::MemoryType::DEVICE);
 
     mem.free();

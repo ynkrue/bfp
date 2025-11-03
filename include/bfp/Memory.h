@@ -1,8 +1,8 @@
 #pragma once
 
-#include <bfp/Handler.h>
-#include <bfp/Types.h>
-#include <bfp/scalar/Float8_E4M3.h>
+#include "bfp/Handler.h"
+#include "bfp/Types.h"
+#include "bfp/scalar/Float8_E4M3.h"
 
 #include <cassert>
 #include <concepts>
@@ -92,7 +92,7 @@ namespace bfp
         //              "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
         // Memory(const Memory<S>& other): pointer(other.ptr()),
         //                                 size(other.capacity()),
-        //                                 owned(other.isOnwer()),
+        //                                 owned(other.isOwner()),
         //                                 type(other.memType())
         //
         // {
@@ -113,7 +113,7 @@ namespace bfp
             requires(std::convertible_to<S*, T*>)
         Memory(Memory<S>&& other) noexcept: pointer(other.ptr()),
                                             size(other.capacity()),
-                                            owned(other.isOnwer()),
+                                            owned(other.isOwner()),
                                             type(other.memType())
         {
             assertInvariants();
@@ -141,7 +141,7 @@ namespace bfp
         // {
         //     this->pointer = other.ptr();
         //     this->size = other.capacity();
-        //     this->owned = other.isOnwer();
+        //     this->owned = other.isOwner();
         //     this->type = other.memType();
         //
         //     assertInvariants();
@@ -165,11 +165,11 @@ namespace bfp
             requires(std::convertible_to<S*, T*>)
         Memory<T>& operator=(Memory<S>&& other) noexcept
         {
-            assert(!isOnwer() && "Move assignment operator does not free previously owned memory");
+            assert(!isOwner() && "Move assignment operator does not free previously owned memory");
 
             this->pointer = other.ptr();
             this->size = other.capacity();
-            this->owned = other.isOnwer();
+            this->owned = other.isOwner();
             this->type = other.memType();
 
             other.reset();
@@ -325,7 +325,7 @@ namespace bfp
             requires(!std::is_const_v<T>)
         {
             assertInvariants();
-            assert(isOnwer());
+            assert(isOwner());
             switch (memType())
             {
             case MemoryType::HOST:
@@ -377,7 +377,7 @@ namespace bfp
             requires(!std::is_const_v<T>)
         {
             assert(newSize > 0 || pointer == nullptr);
-            assert(isOnwer());
+            assert(isOwner());
             switch (memType())
             {
             case MemoryType::HOST:
@@ -630,8 +630,8 @@ namespace bfp
          */
         void moveOwnershipTo(Memory<T>& mem)
         {
-            assert(isOnwer());
-            assert(mem.isOnwer() == false);
+            assert(isOwner());
+            assert(mem.isOwner() == false);
             mem = wrap(pointer, capacity(), true, type);
             this->owned = false;
         }
@@ -679,7 +679,7 @@ namespace bfp
         }
 
         /** \brief Check if the current `Memory<T>` owns the memory. */
-        bool isOnwer() const noexcept
+        bool isOwner() const noexcept
         {
             return owned;
         }
@@ -768,10 +768,10 @@ namespace bfp
     extern template class Memory<double>;
     extern template class Memory<float>;
     extern template class Memory<bfp::size_t>;
-    extern template class Memory<bfp::scalar::Float8_E4M3>;
+    extern template class Memory<bfp::Float8_E4M3>;
 
     extern template class Memory<const double>;
     extern template class Memory<const float>;
     extern template class Memory<const bfp::size_t>;
-    extern template class Memory<const bfp::scalar::Float8_E4M3>;
+    extern template class Memory<const bfp::Float8_E4M3>;
 }

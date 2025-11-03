@@ -1,7 +1,7 @@
 #pragma once
 
-#include <bfp/storage/BlockView.h>
-#include <bfp/quantization/QuantPolicy.h>
+#include "bfp/storage/BlockView.h"
+#include "bfp/quantization/QuantPolicy.h"
 
 #include <span>
 

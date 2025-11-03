@@ -1,127 +1,148 @@
-#include <bfp/Memory.h>
-#include <bfp/Types.h>
-#include <bfp/storage/TensorData.h>
-#include <bfp/tensor/BlockVector.h>
-#include <bfp/tensor/BlockMatrix.h>
+#include "bfp/Memory.h"
+#include "bfp/storage/TensorData.h"
+#include "bfp/tensor/BasicVector.h"
+#include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BasicMatrix.h"
+#include "bfp/tensor/BlockMatrix.h"
 
 #include <algorithm>
 #include <numeric>
 #include <vector>
 
-TEST(TensorDataTest, AllocateAndView)
+using Float8_E4M3 = bfp::Float8_E4M3;
+
+TEST(Tensor, Vector)
 {
-    bfp::storage::TensorData<float> data;
-    data.allocate(3, 4, bfp::MemoryType::HOST);
+    bfp::Vector<3, double> a;
+    a.setZero();
+    EXPECT_DOUBLE_EQ(a[0], 0.) << "Error setZero";
+    EXPECT_DOUBLE_EQ(a[1], 0.) << "Error setZero";
+    EXPECT_DOUBLE_EQ(a[2], 0.) << "Error setZero";
+    EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
 
-    ASSERT_EQ(data.blocks(), 3);
-    ASSERT_EQ(data.block_size(), 4);
+    bfp::Vector<3, float> a2 = {1.2f, 1.6f, -0.5f};
+    EXPECT_FLOAT_EQ(a2[0], 1.2f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1], 1.6f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[2], -0.5f) << "Error initaliser list";
+    EXPECT_EQ(a2.size(), 3) << "Error Wrong Size";
 
-    auto view = data.view(1);
-    ASSERT_EQ(view.values.size(), 4);
+    int b3[3];
+    b3[0] = 1;
+    b3[1] = -3;
+    b3[2] = 2;
 
-    std::iota(view.values.begin(), view.values.end(), 10.0f);
-    *view.scale = 2.0f;
-    *view.bias = -0.5f;
+    bfp::Vector<3, int> a3(b3);
+    EXPECT_EQ(a3[0], 1) << "Error existing memory";
+    EXPECT_EQ(a3[1], -3) << "Error existing memory";
+    EXPECT_EQ(a3[2], 2) << "Error existing memory";
+    EXPECT_EQ(a3.size(), 3) << "Error Wrong Size";
 
-    auto constView = static_cast<const bfp::storage::TensorData<float>&>(data).view(1);
-    EXPECT_FLOAT_EQ(*constView.scale, 2.0f);
-    EXPECT_FLOAT_EQ(*constView.bias, -0.5f);
+    bfp::Vector<3, int> a4 = a3;
+    EXPECT_EQ(a4[0], 1) << "Error initaliser list";
+    EXPECT_EQ(a4[1], -3) << "Error initaliser list";
+    EXPECT_EQ(a4[2], 2) << "Error initaliser list";
+    EXPECT_EQ(a4.size(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a3.data(), a4.data()) << "Reference Copy failed";
 
-    std::vector<float> actual(constView.values.begin(), constView.values.end());
-    EXPECT_EQ(actual, (std::vector<float>{10.0f, 11.0f, 12.0f, 13.0f}));
+    // TODO what should happen here? b4 is not the owner of the memory
+    // bfp::Vector<3,int> a5 = std::move(b4);
+
+    bfp::Vector<3, float> a5 = std::move(a2);
+    EXPECT_EQ(a5[0], 1.2f) << "Error move";
+    EXPECT_EQ(a5[1], 1.6f) << "Error move";
+    EXPECT_EQ(a5[2], -0.5f) << "Error move";
+    EXPECT_EQ(a5.size(), 3) << "Error Wrong Size";
 }
 
-TEST(BlockVectorTest, CopyAndMoveSemantics)
+TEST(Tensor, VectorFloat32Dot)
 {
-    constexpr bfp::index_t length = 8;
-    constexpr bfp::index_t blockSize = 4;
+    // Float vectors (dot product works)
+    bfp::Vector<3, float> v1 = {1.0f, 2.0f, 3.0f};
+    bfp::Vector<3, float> v2 = {4.0f, 5.0f, 6.0f};
 
-    bfp::tensor::BlockVector<float> vec(length, blockSize, bfp::MemoryType::HOST);
+    float result = v1.dot(v2);
 
-    auto block0 = vec.block(0);
-    auto block1 = vec.block(1);
-    std::iota(block0.values.begin(), block0.values.end(), 1.0f);
-    std::iota(block1.values.begin(), block1.values.end(), 5.0f);
-    *block0.scale = 1.0f;
-    *block1.scale = 2.0f;
+    // Dot product: 1*4 + 2*5 + 3*6 = 32
+    EXPECT_FLOAT_EQ(result, 32.0f) << "Dot product calculation error";
 
-    auto copy = vec;
-    EXPECT_EQ(copy.length(), vec.length());
-    EXPECT_EQ(copy.blocks(), vec.blocks());
+    // Another test with negative and zero values
+    bfp::Vector<3, float> v3 = {0.0f, -1.0f, 2.0f};
+    bfp::Vector<3, float> v4 = {3.0f, 1.0f, -2.0f};
 
-    auto copyBlock1 = copy.block(1);
-    auto originalBlock1 = vec.block(1);
-    EXPECT_NE(copyBlock1.values.data(), originalBlock1.values.data());
-    std::vector<float> copied(copyBlock1.values.begin(), copyBlock1.values.end());
-    EXPECT_EQ(copied, (std::vector<float>{5.0f, 6.0f, 7.0f, 8.0f}));
-    EXPECT_FLOAT_EQ(*copyBlock1.scale, 2.0f);
+    float result2 = v3.dot(v4);
+    // 0*3 + (-1)*1 + 2*(-2) = -1 - 4 = -5
+    EXPECT_FLOAT_EQ(result2, -5.0f) << "Dot product calculation error with negative values";
 
-    auto moved = std::move(copy);
-    EXPECT_EQ(moved.length(), length);
-    EXPECT_EQ(moved.blocks(), 2);
-    EXPECT_EQ(copy.length(), 0);
-    EXPECT_EQ(copy.blocks(), 0);
+    // Optional: test owning + non-owning combination
+    float raw[3] = {2.0f, -1.0f, 3.0f};
+    bfp::Vector<3, float> v5(raw);
+    bfp::Vector<3, float> v6 = {1.0f, 2.0f, 3.0f};
+
+    float result3 = v5.dot(v6);
+    // 2*1 + (-1)*2 + 3*3 = 2 -2 +9 = 9
+    EXPECT_FLOAT_EQ(result3, 9.0f) << "Dot product error with non-owning vector";
 }
 
-TEST(BlockVectorTest, AliasSharesStorage)
+TEST(Tensor, Matrix)
 {
-    constexpr bfp::index_t length = 8;
-    constexpr bfp::index_t blockSize = 4;
+    bfp::Matrix<3, 1, double> a;
+    a.setZero();
+    EXPECT_DOUBLE_EQ(a[0][0], 0.) << "Error setZero";
+    EXPECT_DOUBLE_EQ(a[1][0], 0.) << "Error setZero";
+    EXPECT_DOUBLE_EQ(a[2][0], 0.) << "Error setZero";
+    EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a.rows(), 3) << "Error Wrong Size";
+    EXPECT_EQ(a.cols(), 1) << "Error Wrong Size";
 
-    bfp::tensor::BlockVector<float> vec(length, blockSize, bfp::MemoryType::HOST);
-    auto alias = vec.alias();
+    bfp::Matrix<2, 2, float> a2 = {{1.2f, 1.6f}, {-0.5f, 1.f}};
+    EXPECT_FLOAT_EQ(a2[0][0], 1.2f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[0][1], 1.6f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1][0], -0.5f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1][1], 1.f) << "Error initaliser list";
+    EXPECT_FLOAT_EQ(a2[1][0], a2(1, 0)) << "Error not same [] and ()";
+    EXPECT_FLOAT_EQ(a2[1][1], a2(1, 1)) << "Error  not same [] and ()";
+    EXPECT_EQ(a2.size(), 4) << "Error Wrong Size";
 
-    auto vecBlock = vec.block(0);
-    auto aliasBlock = alias.block(0);
-    EXPECT_EQ(vecBlock.values.data(), aliasBlock.values.data());
+    float raw[6] = {1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
 
-    std::iota(vecBlock.values.begin(), vecBlock.values.end(), 1.0f);
-    EXPECT_EQ(aliasBlock.values[2], 3.0f);
-
-    *vecBlock.scale = 1.25f;
-    EXPECT_FLOAT_EQ(*aliasBlock.scale, 1.25f);
+    // Non-owning: pass pointer to Matrix
+    bfp::Matrix<2, 3, float> mat(raw);
+    // Check access via []
+    EXPECT_FLOAT_EQ(mat[0][0], 1.f);
+    EXPECT_FLOAT_EQ(mat[1][0], 2.f);
+    EXPECT_FLOAT_EQ(mat[0][1], 3.f);
+    EXPECT_FLOAT_EQ(mat[1][2], 6.f);
+    // Check size and shape
+    EXPECT_EQ(mat.size(), 6);
+    EXPECT_EQ(mat.rows(), 2);
+    EXPECT_EQ(mat.cols(), 3);
+    // Modify via matrix updates original array
+    mat[1][0] = 99.f;
+    EXPECT_FLOAT_EQ(raw[1], 99.f); // column-major: col=0,row=1 -> index 1
 }
 
-TEST(BlockMatrixTest, AllocateBlocks)
+TEST(Tensor, BlockVector)
 {
-    constexpr bfp::index_t rows = 8;
-    constexpr bfp::index_t cols = 8;
-    constexpr bfp::index_t blockRows = 4;
-    constexpr bfp::index_t blockCols = 4;
-
-    bfp::tensor::BlockMatrix<float> mat(rows, cols, blockRows, blockCols, bfp::MemoryType::HOST);
-
-    ASSERT_EQ(mat.row_blocks(), 2);
-    ASSERT_EQ(mat.col_blocks(), 2);
-
-    auto block = mat.block(1, 0);
-    ASSERT_EQ(block.values.size(), static_cast<std::size_t>(blockRows * blockCols));
-    std::iota(block.values.begin(), block.values.end(), 0.0f);
-    *block.scale = 3.0f;
-    *block.bias = 0.25f;
-
-    auto constBlock = static_cast<const bfp::tensor::BlockMatrix<float>&>(mat).block(1, 0);
-    EXPECT_FLOAT_EQ(*constBlock.scale, 3.0f);
-    EXPECT_FLOAT_EQ(*constBlock.bias, 0.25f);
+    bfp::BlockVector<4, 2, Float8_E4M3, double, double>
+        a({1.25f, 0.f, 1.f, 2.f},
+          {2.f, 3.f},
+          {7.f, 1.3f});
+    EXPECT_FLOAT_EQ(a(0), 9.5) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(1), 7.) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(2), 4.3) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(3), 7.3) << "Error initalizer list";
+    EXPECT_EQ(a.size(), 4) << "Error Wrong Size";
 }
 
-TEST(BlockMatrixTest, AliasSharesStorage)
+TEST(Tensor, BlockMatrix)
 {
-    constexpr bfp::index_t rows = 8;
-    constexpr bfp::index_t cols = 8;
-    constexpr bfp::index_t blockRows = 4;
-    constexpr bfp::index_t blockCols = 4;
-
-    bfp::tensor::BlockMatrix<float> mat(rows, cols, blockRows, blockCols, bfp::MemoryType::HOST);
-    auto alias = mat.alias();
-
-    auto matBlock = mat.block(0, 0);
-    auto aliasBlock = alias.block(0, 0);
-    EXPECT_EQ(matBlock.values.data(), aliasBlock.values.data());
-
-    std::iota(matBlock.values.begin(), matBlock.values.end(), 0.0f);
-    EXPECT_EQ(aliasBlock.values[5], 5.0f);
-
-    *matBlock.bias = -0.75f;
-    EXPECT_FLOAT_EQ(*aliasBlock.bias, -0.75f);
+    bfp::BlockMatrix<2, 2, 1, Float8_E4M3, double, double>
+        a({1.25f, 0.f, 1.f, 2.f},
+          {2.f, 3.f, 0.f, 0.f},
+          {7.f, 1.3f, 0.f, 0.f});
+    EXPECT_FLOAT_EQ(a(0, 0), 9.5) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(1, 0), 1.3) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(0, 1), 0.) << "Error initalizer list";
+    EXPECT_FLOAT_EQ(a(1, 1), 0.) << "Error initalizer list";
+    EXPECT_EQ(a.size(), 4) << "Error Wrong Size";
 }

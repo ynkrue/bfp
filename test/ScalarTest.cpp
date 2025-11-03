@@ -1,7 +1,10 @@
-#include <bfp/Types.h>
-#include <bfp/scalar/Float8_E4M3.h>
+#include "bfp/Types.h"
 
-using Float8_E4M3 = bfp::scalar::Float8_E4M3;
+#include "bfp/scalar/Float8_E4M3.h"
+
+
+using Float8_E4M3 = bfp::Float8_E4M3;
+
 
 TEST(Scalar, FP32toFP8)
 {

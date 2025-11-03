@@ -1,10 +1,10 @@
 #pragma once
-#include <bfp/Types.h>
+#include "bfp/Types.h"
 #include <bit>
 #include <limits>
 #include <cstdint>
 
-namespace bfp::scalar
+namespace bfp
 {
 
     struct alignas(1) Float8_E4M3

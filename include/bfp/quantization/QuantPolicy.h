@@ -1,6 +1,6 @@
 #pragma once
 
-#include <bfp/Types.h>
+#include "bfp/Types.h"
 
 namespace bfp::quantization {
     
