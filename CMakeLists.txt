@@ -16,11 +16,11 @@ else()
     add_compile_definitions(BFP_CUDA_ENABLED=0)
 endif()
 
-file(GLOB SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/**.cpp")
-file(GLOB HEAD CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/**.h")
+file(GLOB_RECURSE SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/**.cpp")
+file(GLOB_RECURSE HEAD CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/**.h")
 list(FILTER HEAD EXCLUDE REGEX ".*pch.h$")
 
-add_library(bfp STATIC )
+add_library(bfp STATIC)
 target_sources(bfp 
     PRIVATE
         ${SRC}
@@ -31,6 +31,7 @@ target_include_directories(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/")
 target_precompile_headers(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/bfp/pch.h")
 set_target_properties(bfp PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 target_link_libraries(bfp PUBLIC ${BLAS_LIBRARIES})
+set_target_properties(bfp PROPERTIES LINKER_LANGUAGE CXX)
 
 if (BFP_USE_CUDA)
     add_subdirectory(cuda)
