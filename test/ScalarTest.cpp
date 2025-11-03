@@ -1,14 +1,7 @@
-#include <gtest/gtest.h>
+#include <bfp/Types.h>
+#include <bfp/scalar/Float8_E4M3.h>
 
-#include "bfp/hello.h"
-#include "bfp/cu/hello.h"
-
-#include "Scalar/Float8_E4M3.h"
-
-TEST(Hello, Hello)
-{
-    bfp::hello();
-}
+using Float8_E4M3 = bfp::scalar::Float8_E4M3;
 
 TEST(Scalar, FP32toFP8)
 {
@@ -89,29 +82,4 @@ TEST(Scalar, FP8Calculations)
     c4 = b4 + b4;
     a4 = (float)c4;
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
-}
-
-#if BFP_CUDA_ENABLED
-TEST(VectorAddTest, Hello)
-{
-    namespace cu = bfp::cu;
-    std::vector<double> a = {1.0, 2.0, 3.0};
-    std::vector<double> b = {4.0, 5.0, 6.0};
-    std::vector<double> c;
-
-    cu::vectorAdd(a, b, c);
-
-    ASSERT_EQ(c.size(), a.size());
-
-    EXPECT_DOUBLE_EQ(c[0], 5.0);
-    EXPECT_DOUBLE_EQ(c[1], 7.0);
-    EXPECT_DOUBLE_EQ(c[2], 9.0);
-}
-#endif // BFP_CUDA_ENABLED
-
-int main(int argc, char** argv)
-{
-    testing::InitGoogleTest(&argc, argv);
-
-    return RUN_ALL_TESTS();
 }

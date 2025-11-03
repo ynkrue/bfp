@@ -31,63 +31,152 @@ as the primary reference when discussing architecture or planning work items.
   re-quantised.
 
 ## 3. Architecture Overview
-```{plantuml} 
-!include ../diagrams/library_overview.puml
+```{plantuml}
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+package "bfp::scalar" {
+    class Float8_E4M3 {
+        +encode(value: float) : uint8_t
+        +decode(bits: uint8_t) : float
+    }
+    note bottom
+      Conversion helpers for FP8 formats.
+    end note
+}
+
+package "bfp::quantization" {
+    class QuantPolicy {
+        +use_bias : bool
+        +strategy : StrategyId
+    }
+    class Quantizer {
+        +encode(src: span<float>, dst: storage::BlockView) : void
+        +decode(src: storage::ConstBlockView, dst: span<float>) : void
+        +requantize(block: storage::BlockView, policy: QuantPolicy) : void
+    }
+}
+
+package "bfp::storage" {
+    class TensorData {
+        +allocate(blocks: size_t, elements: size_t, where: MemoryType) : void
+        +view(block_id: size_t) : BlockView
+        +blocks() : size_t
+        +block_size() : size_t
+    }
+    class BlockView {
+        +values : span<ElementT>
+        +scale : scalar::scale_t*
+        +bias : scalar::bias_t*
+    }
+    class ConstBlockView {
+        +values : span<const ElementT>
+        +scale : const scalar::scale_t*
+        +bias : const scalar::bias_t*
+    }
+}
+
+package "bfp::tensor" {
+    class BlockVector {
+        +allocate(length: size_t, blockSize: size_t, where: MemoryType) : void
+        +length() : size_t
+        +blocks() : size_t
+        +block(i: size_t) : storage::BlockView
+        +alias() : BlockVector
+    }
+    class BlockMatrix {
+        +allocate(rows: size_t, cols: size_t, blockRows: size_t, blockCols: size_t, where: MemoryType) : void
+        +rows() : size_t
+        +cols() : size_t
+        +block(r: size_t, c: size_t) : storage::BlockView
+        +alias() : BlockMatrix
+    }
+}
+
+package "bfp::kernel" {
+    interface KernelBase {
+        +scale(n: int, alpha: const S*, x: S*, incx: int) : void
+        +axpy(n: int, alpha: const S*, x: const S*, incx: int, y: S*, incy: int) : void
+        +gemm(...) : void
+        +gemv(...) : void
+    }
+    class CBlasKernel {
+        -ctx : cblas::Context
+    }
+}
+
+package "Linear Algebra Backend" <<external>> {
+    interface LinearAlgebraBackend {
+        +dot(a: tensor::BlockVector, b: tensor::BlockVector) : float
+        +matvec(A: tensor::BlockMatrix, x: tensor::BlockVector, y: tensor::BlockVector) : void
+        +matmul(A: tensor::BlockMatrix, B: tensor::BlockMatrix, C: tensor::BlockMatrix) : void
+    }
+    class SimulatedBackend {
+        -workspace : std::vector<float>
+        -quantizer : quantization::Quantizer
+    }
+    class CpuBackend {
+        -kernel : kernel::KernelBase*
+    }
+    class CudaBackend {
+        -kernel : kernel::KernelBase*
+        -handler : runtime::Handler*
+    }
+}
+
+Float8_E4M3 --> Quantizer
+Quantizer --> BlockView : encode/decode
+Quantizer --> ConstBlockView : decode
+TensorData o-- BlockView
+TensorData o-- ConstBlockView
+BlockVector --> TensorData
+BlockMatrix --> TensorData
+BlockVector --> Quantizer : uses (requantize)
+BlockMatrix --> Quantizer : uses (requantize)
+LinearAlgebraBackend --> BlockVector
+LinearAlgebraBackend --> BlockMatrix
+SimulatedBackend --> Quantizer : decode/requantize
+CpuBackend --> KernelBase
+CudaBackend --> KernelBase
+CBlasKernel ..|> KernelBase
+
+@enduml
 ```
 
-### 3.1 Scalar and Metadata Layer
-- `Float8_E4M3`, `Float8_E8M0`, and `Uint8` wrappers expose bit-level
-  conversions.
-- `QuantParams<ScaleT, BiasT>` stores per-block metadata with helpers:
-  - `static QuantParams from_block(span<const float>)`
-  - `void update(span<const float>)`
+The diagram above summarises the current layering in the `structure` branch. The highlights
+below keep the overview readable.
 
-### 3.2 Quantisation Layer
-- `Quantizer<BlockSize, ElementT, ScaleT, BiasT>` provides:
-  - `encode(span<const float> input, QuantizedBlock &out)`
-  - `decode(const QuantizedBlock &in, span<float> output)`
-  - `requantize(const QuantizedBlock &in, QuantizerConfig cfg)`
-- Policies select scale and bias strategies, keeping the quantiser extensible.
+### 3.1 Scalar & Metadata
+- All scalar helpers live under `bfp::scalar`; `Float8_E4M3` remains the primary FP8 type.
+- Scale and bias aliases stay as plain `float` to match Gian’s original memory write-up.
 
-### 3.3 Storage Layer
-- `BlockLayout` interface exposes:
-  - `value_ptr(block_id)`, `scale_ptr(block_id)`, `bias_ptr(block_id)`
-- Implementations:
-  - `AoSLayout` keeps values, scale, and bias together (simple prototyping).
-  - `SoAView` separates arrays for GPU-friendly access.
-- `BlockBuffer<Dim, BlockSize, ElementT>` owns the quantised payload (host or
-  device memory).
-- `QuantizedBlock<Dim, BlockSize, ElementT, ScaleT, BiasT>` ties the buffer and
-  metadata together, exposing `element_span`, `apply`, and load/store helpers.
+### 3.2 Quantisation (WIP)
+- The `bfp::quantization` module exposes `QuantPolicy` and placeholder `Quantizer` entry
+  points. Actual encode/decode math will be wired in once the policy work lands.
+
+### 3.3 Storage & Runtime
+- `bfp::storage::TensorData` owns values, scales, and biases via `bfp::Memory`. It offers
+  span-based `BlockView` helpers so tensors can access raw block payloads.
+- `bfp::Memory` (documented in detail by Gian) keeps responsibility for ownership, async
+  copies, and aliasing. Namespace changes in the structure branch do not alter those rules.
 
 ### 3.4 Tensor Containers
-- `BlockVector<Length, BlockSize, ElementT, ScaleT, BiasT>` ensures
-  `Length % BlockSize == 0` and exposes block views and sub-spans.
-- `BlockMatrix<Rows, Cols, BlockSize, ElementT, ScaleT, BiasT>` enforces block
-  compatibility along both axes and supplies iterators for row-major and
-  column-major traversal.
-- `TensorView` adapters allow the library to wrap external memory without
-  taking ownership.
+- `bfp::tensor::BlockVector` and `BlockMatrix` wrap `TensorData` with shape metadata and
+  provide lightweight accessors (`block()`, `alias()`, `requantize()` stubs).
+- The current implementation assumes perfectly aligned dimensions; padding/transpose support
+  remains on the TODO list.
 
-### 3.5 Backend Abstraction
-- `LinearAlgebraBackend` interface:
-  - `void dot(const BlockVector&, const BlockVector&, Output&)`
-  - `void matvec(const BlockMatrix&, const BlockVector&, BlockVector&)`
-  - `void matmul(const BlockMatrix&, const BlockMatrix&, BlockMatrix&)`
-  - `BackendCapabilities capabilities() const`
-- `SimulatedBackend` decodes to FP32, performs operations block-wise, then
-  re-quantises results.
-- `CpuBlasBackend` converts to contiguous FP32 buffers, calls CBLAS, and
-  re-quantises.
-- `CudaBackend` keeps quantised blocks in device memory with an SoA layout and
-  calls cuBLASLt FP8 APIs, falling back to custom kernels if needed.
+### 3.5 Kernels & Backends
+- `bfp::kernel::KernelBase` defines a BLAS-like façade. `CBlasKernel` is the first concrete
+  adapter and will host CPU BLAS calls.
+- Linear algebra backends are still housed in the legacy namespace (placeholder package in
+  the diagram). They delegate to the kernel adapters today and will move under `bfp`
+  once the refactor is complete.
 
-### 3.6 Utilities
-- `MicrobenchmarkSuite` executes repeatable workloads and records latency,
-  throughput, and quantisation error.
-- `Validation` compares BlockedFP outputs against FP32 references.
-- `Serialization` captures AoS or SoA payloads for debugging or dataset
-  preparation.
+### 3.6 Tooling
+- Planned micro-benchmarks and validation harnesses consume only the public tensor/backend
+  APIs so they stay agnostic of the runtime internals.
 
 ## 4. Quantisation Strategy
 1. **Bias selection:** start with block mean; offer median or mode variants.
