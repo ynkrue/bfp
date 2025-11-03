@@ -477,7 +477,6 @@ TEST_F(MemoryTest, DeviceAllocFreeAsync)
 
 TEST_F(MemoryTest, DeviceFreeNonOwnedMemoryResetsMem)
 {
-    bfp::Handler handler{};
     auto buff1 = bfp::Memory<float>::alloc(10, bfp::MemoryType::DEVICE);
     auto buff2 = buff1.makeAlias();
 
