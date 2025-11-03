@@ -197,6 +197,48 @@ TEST_F(MemoryTest, Null)
 {
     Memory<int> nullMem = Memory<int>::null();
     EXPECT_THAT(nullMem, AllOf(IsNotOwner(), MemIsNull()));
+    EXPECT_TRUE(nullMem.isNull());
+
+    Memory<int> nonNull = Memory<int>::alloc(2);
+    EXPECT_FALSE(nonNull.isNull());
+    nonNull.free();
+}
+
+TEST_F(MemoryTest, MakeAliasSubRegion)
+{
+    Memory<int> mem = Memory<int>::alloc(20);
+    for (size_t i = 0; i < mem.capacity(); i++)
+    {
+        mem[i] = i;
+    }
+
+    auto fullAlias = mem.makeAlias(0, -1);
+    auto backHalf = mem.makeAlias(10, -1);
+    auto middle = mem.makeAlias(5, 7);
+
+    EXPECT_THAT(fullAlias, AllOf(HasCapacity(20), IsNotOwner()));
+    EXPECT_THAT(backHalf, AllOf(HasCapacity(10), IsNotOwner()));
+    EXPECT_THAT(middle, AllOf(HasCapacity(7), IsNotOwner()));
+
+    for (size_t i = 0; i < fullAlias.capacity(); i++)
+    {
+        EXPECT_EQ(fullAlias[i], static_cast<int>(i));
+    }
+
+    for (size_t i = 0; i < backHalf.capacity(); i++)
+    {
+        EXPECT_EQ(backHalf[i], static_cast<int>(i + 10));
+    }
+
+    for (size_t i = 0; i < middle.capacity(); i++)
+    {
+        EXPECT_EQ(middle[i], static_cast<int>(i + 5));
+    }
+
+    middle.free();
+    backHalf.free();
+    fullAlias.free();
+    mem.free();
 }
 
 TEST_F(MemoryTest, CopyTo)
