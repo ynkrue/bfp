@@ -120,6 +120,8 @@ TEST_F(MemoryTest, AllocFree)
     EXPECT_EQ(mem.memType(), bfp::MemoryType::HOST);
 
     mem.free();
+
+    EXPECT_THAT(mem, AllOf(MemIsNull(), IsNotOwner()));
 }
 
 TEST_F(MemoryTest, AllocFreeAsync)
@@ -138,6 +140,38 @@ TEST_F(MemoryTest, AllocFreeAsync)
     handler.getStream().record(freeFinished);
 
     freeFinished.wait();
+
+    EXPECT_THAT(mem, AllOf(MemIsNull(), IsNotOwner()));
+}
+
+TEST_F(MemoryTest, FreeNonOwnedMemoryResetsMem)
+{
+    auto buff1 = bfp::Memory<float>::alloc(10);
+    auto buff2 = buff1.makeAlias();
+
+    buff2.free();
+
+    EXPECT_THAT(buff2, AllOf(MemIsNull(), IsNotOwner()));
+    EXPECT_THAT(buff1, AllOf(HasCapacity(10), IsOwner()));
+
+    buff1.free();
+}
+
+TEST_F(MemoryTest, FreeAsyncNonOwnedMemoryResetsMem)
+{
+    auto buff1 = bfp::Memory<float>::alloc(10);
+    auto buff2 = buff1.makeAlias();
+
+    Event freeFinished{};
+    buff2.freeAsync(handler);
+    handler.getStream().record(freeFinished);
+
+    freeFinished.wait();
+
+    EXPECT_THAT(buff2, AllOf(MemIsNull(), IsNotOwner()));
+    EXPECT_THAT(buff1, AllOf(HasCapacity(10), IsOwner()));
+
+    buff1.free();
 }
 
 TEST_F(MemoryTest, DocsExample1)
@@ -417,6 +451,8 @@ TEST_F(MemoryTest, DeviceAllocFree)
     EXPECT_EQ(mem.memType(), bfp::MemoryType::DEVICE);
 
     mem.free();
+
+    EXPECT_THAT(mem, AllOf(MemIsNull(), IsNotOwner()));
 }
 
 TEST_F(MemoryTest, DeviceAllocFreeAsync)
@@ -435,6 +471,39 @@ TEST_F(MemoryTest, DeviceAllocFreeAsync)
     handler.getStream().record(freeFinished);
 
     freeFinished.wait();
+
+    EXPECT_THAT(mem, AllOf(MemIsNull(), IsNotOwner()));
+}
+
+TEST(MemoryTest, DeviceFreeNonOwnedMemoryResetsMem)
+{
+    bfp::Handler handler{};
+    auto buff1 = bfp::Memory<float>::alloc(10, bfp::MemoryType::DEVICE);
+    auto buff2 = buff1.makeAlias();
+
+    buff2.free();
+
+    EXPECT_THAT(buff2, AllOf(MemIsNull(), IsNotOwner()));
+    EXPECT_THAT(buff1, AllOf(HasCapacity(10), IsOwner()));
+
+    buff1.free();
+}
+
+TEST_F(MemoryTest, DeviceFreeAsyncNonOwnedMemoryResetsMem)
+{
+    auto buff1 = bfp::Memory<float>::alloc(10, bfp::MemoryType::DEVICE);
+    auto buff2 = buff1.makeAlias();
+
+    Event freeFinished{};
+    buff2.freeAsync(handler);
+    handler.getStream().record(freeFinished);
+
+    freeFinished.wait();
+
+    EXPECT_THAT(buff2, AllOf(MemIsNull(), IsNotOwner()));
+    EXPECT_THAT(buff1, AllOf(HasCapacity(10), IsOwner()));
+
+    buff1.free();
 }
 
 TEST_F(MemoryTest, DeviceCopyToHost)

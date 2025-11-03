@@ -501,8 +501,8 @@ namespace bfp
                 default:
                     BFP_UNREACHABLE();
                 }
-                reset();
             }
+            reset();
         }
 
         /** \brief Reset the `Memory<T>` object to the null state. */
