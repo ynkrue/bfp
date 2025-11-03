@@ -76,28 +76,10 @@ namespace bfp
             assertInvariants();
         }
 
-        // /**
-        //  * Copy Constructor (does **not** copy the data itself)
-        //  * \tparam S The type of elements stored in the other memory.
-        //  * \param other The other `Memory<S>` to **plainly copy** from.
-        //  * \details This constructor creates a new `Memory<T>` object that
-        //  *     shares the same underlying memory as the `other` object. The
-        //  *     ownership semantics are also copied, meaning that if the `other` object
-        //  *     owns the memory, the new object will also own it. Make sure to
-        //  *     set the ownership flags correctly to avoid double frees or memory leaks.
-        //  */
-        // template<typename S>
-        //     requires(std::convertible_to<S*, T*>)
-        // [[deprecated("This constructor doesn't really have a use without introducing errors.\n"
-        //              "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
-        // Memory(const Memory<S>& other): pointer(other.ptr()),
-        //                                 size(other.capacity()),
-        //                                 owned(other.isOwner()),
-        //                                 type(other.memType())
-        //
-        // {
-        //     assertInvariants();
-        // }
+        /**
+         * This constructor doesn't really have a use without introducing errors.
+         * Use Memory<T>::makeAlias to create aliasing Memory objects
+         */
         Memory(const Memory<T>& other) = delete;
 
         /**
@@ -120,34 +102,10 @@ namespace bfp
             other.reset();
         }
 
-        // /**
-        //  * Copy Assignment Operator (does **not** copy the data itself)
-        //  * \tparam S The type of elements stored in the other memory.
-        //  * \param other The other `Memory<S>` to **plainly copy** from.
-        //  * \return A reference to the current `Memory<T>` object.
-        //  * \details This operator assigns the current `Memory<T>` object to
-        //  *     share the same underlying memory as the `other` object. The
-        //  *     ownership semantics are also copied, meaning that if the `other` object
-        //  *     owns the memory, the current object will also own it. Make sure to
-        //  *     set the ownership flags correctly to avoid double frees or memory leaks.
-        //  * \warning This doesn't free any previously owned memory, and will introduce
-        //  *     multiple owners of the same memory if other is owned.
-        //  */
-        // template<typename S>
-        //     requires(std::convertible_to<S*, T*>)
-        // [[deprecated("This operator doesn't really have a use without introducing errors.\n"
-        //              "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
-        // Memory<T> operator=(const Memory<S>& other)
-        // {
-        //     this->pointer = other.ptr();
-        //     this->size = other.capacity();
-        //     this->owned = other.isOwner();
-        //     this->type = other.memType();
-        //
-        //     assertInvariants();
-        //     return *this;
-        // }
-
+        /** 
+         * This operator doesn't really have a use without introducing errors.\n
+         * Use Memory<T>::makeAlias to create aliasing Memory objects
+         */
         Memory<T>& operator=(const Memory<T>& other) = delete;
 
         /**
