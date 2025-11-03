@@ -191,11 +191,13 @@ namespace bfp
         {
             assert(isOwner());
             assert(capacityBytes() % sizeof(S) == 0);
+
             S* pointer = reinterpret_cast<S*>(ptr());
-            bool owner = isOwner();
+            Memory<S> newMem = Memory<S>::wrap(pointer, capacityBytes() / sizeof(S), true, memType());
 
             reset();
-            return Memory<S>::wrap(pointer, capacityBytes() / sizeof(S), owner, memType());
+
+            return newMem;
         }
 
         /**

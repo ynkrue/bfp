@@ -219,6 +219,18 @@ TEST_F(MemoryTest, CopyTo)
     source.free();
 }
 
+TEST_F(MemoryTest, ReinterpretMove)
+{
+    auto data = Memory<uint64_t>::alloc(13);
+    Memory<uint32_t> data32 = data.reinterpretMove<uint32_t>();
+
+    EXPECT_THAT(data, AllOf(MemIsNull(), IsNotOwner()));
+    EXPECT_THAT(data32, AllOf(HasCapacity(26), IsOwner()));
+
+    data32.free();
+    data.free();
+}
+
 #if BFP_CUDA_ENABLED
 TEST_F(MemoryTest, DeviceAllocFree)
 {
