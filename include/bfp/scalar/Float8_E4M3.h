@@ -41,11 +41,11 @@ namespace bfp
         uint32_t inputBit = std::bit_cast<uint32_t>(input);
 
         // Extract sign, then remove it from input bit for further evaluation
-        constexpr uint32_t signMask = 1 << 31;
+        constexpr uint32_t signMask = 1u << 31;
         constexpr uint32_t fp8Max = 1087 << 20;
         constexpr uint32_t fp8Small = 121 << 23;
         constexpr uint32_t denormMask = 141 << 23;
-        constexpr uint32_t exponentBiasAdjust = (7 - 127) << 23;
+        constexpr uint32_t exponentBiasAdjust = static_cast<uint32_t>(7 - 127) << 23;
 
         const uint32_t sign = inputBit & signMask;
         inputBit ^= sign;
