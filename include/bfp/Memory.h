@@ -222,7 +222,7 @@ namespace bfp
 #if BFP_CUDA_ENABLED
             case MemoryType::DEVICE:
             {
-                __device__ T* newPtr = nullptr;
+                T* newPtr = nullptr;
                 const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
                 BFP_CUDA_CHECK(cudaMalloc(&newPtr, bytes));
                 return wrap(newPtr, size, true, memType);
@@ -271,7 +271,7 @@ namespace bfp
 #if BFP_CUDA_ENABLED
             case MemoryType::DEVICE:
             {
-                __device__ T* ptr;
+                T* ptr;
                 const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
                 BFP_CUDA_CHECK(cudaMallocAsync(&ptr, bytes,
                                                handler.getStream()));
@@ -310,7 +310,7 @@ namespace bfp
 #if BFP_CUDA_ENABLED
             case MemoryType::DEVICE:
             {
-                __device__ T* newMem;
+                T* newMem;
                 BFP_CUDA_CHECK(
                     cudaMalloc(&newMem, static_cast<std::size_t>(newSize) * sizeof(T)));
                 BFP_CUDA_CHECK(
@@ -362,7 +362,7 @@ namespace bfp
 #if BFP_CUDA_ENABLED
             case MemoryType::DEVICE:
             {
-                __device__ T* newMem;
+                T* newMem;
                 BFP_CUDA_CHECK(
                     cudaMallocAsync(&newMem, static_cast<std::size_t>(newSize) * sizeof(T),
                                     handler.getStream()));
