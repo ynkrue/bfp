@@ -149,6 +149,56 @@ namespace bfp
         }
 
         /**
+         * \brief Reinterpret the memory as a different type.
+         * \tparam S The new type to reinterpret the memory as.
+         * \return A `Memory<S>` object that reinterprets the current memory.
+         * \throws Assert if the current memory size is not a multiple offset
+         *   of the size of the new type `S`.
+         * \details This method creates a new `Memory<S>` object that acts as
+         *    a reinterpretation of the current `Memory<T>` object. The new object
+         *    shares the same underlying memory pointer, size (in bytes) and
+         *    memory type as the current object, but treats the memory as if it
+         *    were of type `S`. The size of the new memory block is calculated
+         *    by dividing the size (in bytes) of the current memory block by
+         *    the size of type `S`. The returned `Memory<S>` object does not own
+         *    the memory.
+         */
+        template<typename S>
+        Memory<S> reinterpretAlias() const
+        {
+            assert(capacityBytes() % sizeof(S) == 0);
+            S* pointer = reinterpret_cast<S*>(ptr());
+            return Memory<S>::wrap(pointer, capacityBytes() / sizeof(S), false, memType());
+        }
+
+        /**
+         * \brief Reinterpret the memory as a different type, transferring ownership.
+         * \tparam S The new type to reinterpret the memory as.
+         * \return A `Memory<S>` object that reinterprets the current memory.
+         * \throws Assert if the current memory size is not a multiple offset
+         *    of the size of the new type `S`, or if the current `Memory<T>` does not own the memory.
+         * \details This method creates a new `Memory<S>` object that acts as
+         *    a reinterpretation of the current `Memory<T>` object, transferring ownership
+         *    of the underlying memory to the new object. The new object shares the same
+         *    underlying memory pointer, size (in bytes) and memory type as the current object,
+         *    but treats the memory as if it were of type `S`. The size of the new memory block is calculated
+         *    by dividing the size (in bytes) of the current memory block by
+         *    the size of type `S`. After the operation, the current `Memory<T>` object is reset to the null state
+         *    using `reset()`.
+         */
+        template<typename S>
+        Memory<S> reinterpretMove()
+        {
+            assert(isOwner());
+            assert(capacityBytes() % sizeof(S) == 0);
+            S* pointer = reinterpret_cast<S*>(ptr());
+            bool owner = isOwner();
+
+            reset();
+            return Memory<S>::wrap(pointer, capacityBytes() / sizeof(S), owner, memType());
+        }
+
+        /**
          * \brief Create a `Memory<T>` that wraps an existing pointer.
          * \param ptr_ The pointer to the existing memory.
          * \param size The number of elements in the memory.
