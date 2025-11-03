@@ -219,16 +219,147 @@ TEST_F(MemoryTest, CopyTo)
     source.free();
 }
 
+TEST_F(MemoryTest, CopyToAsync)
+{
+    Memory<double> source = Memory<double>::alloc(1024);
+    for (size_t i = 0; i < source.capacity(); i++)
+    {
+        source[i] = static_cast<double>(i) / source.capacity();
+    }
+
+    Memory<double> dest = Memory<double>::alloc(1024);
+    source.copyToAsync(handler, dest);
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    for (size_t i = 0; i < dest.capacity(); i++)
+    {
+        EXPECT_EQ(source[i], dest[i]);
+    }
+
+    dest.free();
+    source.free();
+}
+
 TEST_F(MemoryTest, ReinterpretMove)
 {
     auto data = Memory<uint64_t>::alloc(13);
-    Memory<uint32_t> data32 = data.reinterpretMove<uint32_t>();
+    auto data32 = data.reinterpretMove<uint32_t>();
 
     EXPECT_THAT(data, AllOf(MemIsNull(), IsNotOwner()));
     EXPECT_THAT(data32, AllOf(HasCapacity(26), IsOwner()));
 
     data32.free();
     data.free();
+}
+
+TEST_F(MemoryTest, ReinterpretAlias)
+{
+    auto data = Memory<uint64_t>::alloc(13);
+    const auto dataAlias = data.makeAlias();
+    auto data32 = dataAlias.reinterpretAlias<uint32_t>();
+
+    EXPECT_THAT(data, AllOf(HasCapacity(13), IsOwner()));
+    EXPECT_THAT(dataAlias, AllOf(HasCapacity(13), IsNotOwner()));
+    EXPECT_THAT(data32, AllOf(HasCapacity(26), IsNotOwner()));
+    EXPECT_EQ(reinterpret_cast<void*>(data.ptr()), reinterpret_cast<void*>(data32.ptr()));
+
+    data32.free();
+    data.free();
+}
+
+TEST_F(MemoryTest, ReallocBigger)
+{
+    auto mem = bfp::Memory<int>::alloc(5);
+
+    for (size_t i = 0; i < mem.capacity(); i++)
+    {
+        mem[i] = static_cast<int>(i);
+    }
+
+    mem.realloc(10);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(10), IsOwner()));
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(mem[i], static_cast<int>(i));
+    }
+
+    mem.free();
+}
+
+TEST_F(MemoryTest, ReallocSmaller)
+{
+    auto mem = bfp::Memory<int>::alloc(10);
+
+    for (size_t i = 0; i < mem.capacity(); i++)
+    {
+        mem[i] = static_cast<int>(i);
+    }
+
+    mem.realloc(5);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(5), IsOwner()));
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(mem[i], static_cast<int>(i));
+    }
+
+    mem.free();
+}
+
+TEST_F(MemoryTest, ReallocAsyncBigger)
+{
+    auto mem = bfp::Memory<int>::alloc(5);
+
+    for (size_t i = 0; i < mem.capacity(); i++)
+    {
+        mem[i] = static_cast<int>(i);
+    }
+
+    mem.reallocAsync(handler, 10);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(10), IsOwner()));
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(mem[i], static_cast<int>(i));
+    }
+
+    mem.free();
+}
+
+TEST_F(MemoryTest, ReallocAsyncSmaller)
+{
+    auto mem = bfp::Memory<int>::alloc(10);
+
+    for (size_t i = 0; i < mem.capacity(); i++)
+    {
+        mem[i] = static_cast<int>(i);
+    }
+
+    mem.reallocAsync(handler, 5);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(5), IsOwner()));
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(mem[i], static_cast<int>(i));
+    }
+
+    mem.free();
 }
 
 #if BFP_CUDA_ENABLED
@@ -263,4 +394,245 @@ TEST_F(MemoryTest, DeviceAllocFreeAsync)
 
     freeFinished.wait();
 }
+
+TEST_F(MemoryTest, DeviceCopyToHost)
+{
+    Memory<int8_t> source = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    BFP_CUDA_CHECK(
+        cudaMemset(source, 42, source.capacityBytes()));
+
+    Memory<int8_t> dest = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    source.copyTo(dest);
+
+    for (size_t i = 0; i < dest.capacity(); i++)
+    {
+        EXPECT_EQ(dest[i], 42);
+    }
+
+    dest.free();
+    source.free();
+}
+
+TEST_F(MemoryTest, HostToDeviceCopyTo)
+{
+    Memory<int8_t> source = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    for (size_t i = 0; i < source.capacity(); i++)
+    {
+        source[i] = 37;
+    }
+
+    Memory<int8_t> dest = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    source.copyTo(dest);
+
+    Memory<int8_t> verify = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    dest.copyTo(verify);
+
+    for (size_t i = 0; i < verify.capacity(); i++)
+    {
+        EXPECT_EQ(verify[i], 37);
+    }
+
+    verify.free();
+    dest.free();
+    source.free();
+}
+
+TEST_F(MemoryTest, DeviceToDeviceCopyTo)
+{
+    Memory<int8_t> source = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    BFP_CUDA_CHECK(
+        cudaMemset(source, 55, source.capacityBytes()));
+
+    Memory<int8_t> dest = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    source.copyTo(dest);
+
+    Memory<int8_t> verify = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    dest.copyTo(verify);
+
+    for (size_t i = 0; i < verify.capacity(); i++)
+    {
+        EXPECT_EQ(verify[i], 55);
+    }
+
+    verify.free();
+    dest.free();
+    source.free();
+}
+
+TEST_F(MemoryTest, DeviceToDeviceCopyToAsync)
+{
+    Memory<int8_t> source = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    BFP_CUDA_CHECK(
+        cudaMemset(source, 99, source.capacityBytes()));
+
+    Memory<int8_t> dest = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    source.copyToAsync(handler, dest);
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    Memory<int8_t> verify = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    dest.copyTo(verify);
+
+    for (size_t i = 0; i < verify.capacity(); i++)
+    {
+        EXPECT_EQ(verify[i], 99);
+    }
+
+    verify.free();
+    dest.free();
+    source.free();
+}
+
+TEST_F(MemoryTest, DeviceToHostCopyToAsync)
+{
+    Memory<int8_t> source = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    BFP_CUDA_CHECK(
+        cudaMemset(source, 123, source.capacityBytes()));
+
+    Memory<int8_t> dest = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    source.copyToAsync(handler, dest);
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    for (size_t i = 0; i < dest.capacity(); i++)
+    {
+        EXPECT_EQ(dest[i], 123);
+    }
+
+    dest.free();
+    source.free();
+}
+
+TEST_F(MemoryTest, HostToDeviceCopyToAsync)
+{
+    Memory<int8_t> source = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    for (size_t i = 0; i < source.capacity(); i++)
+    {
+        source[i] = 77;
+    }
+
+    Memory<int8_t> dest = Memory<int8_t>::alloc(1024, bfp::MemoryType::DEVICE);
+    source.copyToAsync(handler, dest);
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    Memory<int8_t> verify = Memory<int8_t>::alloc(1024, bfp::MemoryType::HOST);
+    dest.copyTo(verify);
+
+    for (size_t i = 0; i < verify.capacity(); i++)
+    {
+        EXPECT_EQ(verify[i], 77);
+    }
+
+    verify.free();
+    dest.free();
+    source.free();
+}
+
+TEST_F(MemoryTest, DeviceReallocBigger)
+{
+    auto mem = bfp::Memory<uint8_t>::alloc(5, bfp::MemoryType::DEVICE);
+
+    BFP_CUDA_CHECK(
+        cudaMemset(mem, 7, mem.capacityBytes()));
+
+    mem.realloc(10);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(10), IsOwner()));
+
+    Memory<uint8_t> verify = Memory<uint8_t>::alloc(10, bfp::MemoryType::HOST);
+    mem.copyTo(verify);
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(verify[i], 7);
+    }
+
+    verify.free();
+    mem.free();
+}
+
+TEST_F(MemoryTest, DeviceReallocSmaller)
+{
+    auto mem = bfp::Memory<uint8_t>::alloc(10, bfp::MemoryType::DEVICE);
+
+    BFP_CUDA_CHECK(
+        cudaMemset(mem, 18, mem.capacityBytes()));
+
+    mem.realloc(5);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(5), IsOwner()));
+
+    Memory<uint8_t> verify = Memory<uint8_t>::alloc(5, bfp::MemoryType::HOST);
+    mem.copyTo(verify);
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(verify[i], 18);
+    }
+
+    verify.free();
+    mem.free();
+}
+
+TEST_F(MemoryTest, DeviceReallocAsyncBigger)
+{
+    auto mem = bfp::Memory<int8_t>::alloc(5, bfp::MemoryType::DEVICE);
+
+    BFP_CUDA_CHECK(
+        cudaMemset(mem, 13, mem.capacityBytes()));
+
+    mem.reallocAsync(handler, 10);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(10), IsOwner()));
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    Memory<int8_t> verify = Memory<int8_t>::alloc(10, bfp::MemoryType::HOST);
+    mem.copyTo(verify);
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(verify[i], 13);
+    }
+
+    verify.free();
+    mem.free();
+}
+
+TEST_F(MemoryTest, DeviceReallocAsyncSmaller)
+{
+    auto mem = bfp::Memory<int8_t>::alloc(10, bfp::MemoryType::DEVICE);
+
+    BFP_CUDA_CHECK(
+        cudaMemset(mem, 30, mem.capacityBytes()));
+
+    mem.reallocAsync(handler, 5);
+
+    EXPECT_THAT(mem, AllOf(HasCapacity(5), IsOwner()));
+
+    Event syncEvent{};
+    handler.getStream().record(syncEvent);
+    syncEvent.wait();
+
+    Memory<int8_t> verify = Memory<int8_t>::alloc(5, bfp::MemoryType::HOST);
+    mem.copyTo(verify);
+
+    for (size_t i = 0; i < 5; i++)
+    {
+        EXPECT_EQ(verify[i], 30);
+    }
+
+    verify.free();
+    mem.free();
+}
+
 #endif

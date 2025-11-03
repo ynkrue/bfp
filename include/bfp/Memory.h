@@ -10,8 +10,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <ostream>
 #include <type_traits>
-#include <utility>
+#include <iomanip>
 
 /** Handle -Wunused-parameter warning when CUDA is disabled */
 #if BFP_CUDA_ENABLED
@@ -347,6 +348,7 @@ namespace bfp
             requires(!std::is_const_v<T>)
         {
             assertInvariants();
+            assert(newSize > 0);
             assert(isOwner());
             switch (memType())
             {
@@ -365,8 +367,9 @@ namespace bfp
                 T* newMem;
                 BFP_CUDA_CHECK(
                     cudaMalloc(&newMem, static_cast<std::size_t>(newSize) * sizeof(T)));
+                size_t numBytesToCopy = std::min(newSize * sizeof(T), capacityBytes());
                 BFP_CUDA_CHECK(
-                    cudaMemcpy(newMem, pointer, capacityBytes(),
+                    cudaMemcpy(newMem, pointer, numBytesToCopy,
                                cudaMemcpyDeviceToDevice));
                 BFP_CUDA_CHECK(cudaFree(pointer));
                 pointer = newMem;
@@ -377,6 +380,7 @@ namespace bfp
                 BFP_UNREACHABLE();
             }
             this->size = newSize;
+            assertInvariants();
         }
 
         /**
@@ -398,7 +402,8 @@ namespace bfp
         void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_type newSize)
             requires(!std::is_const_v<T>)
         {
-            assert(newSize > 0 || pointer == nullptr);
+            assertInvariants();
+            assert(newSize > 0);
             assert(isOwner());
             switch (memType())
             {
@@ -418,8 +423,9 @@ namespace bfp
                 BFP_CUDA_CHECK(
                     cudaMallocAsync(&newMem, static_cast<std::size_t>(newSize) * sizeof(T),
                                     handler.getStream()));
+                size_t numBytesToCopy = std::min(newSize * sizeof(T), capacityBytes());
                 BFP_CUDA_CHECK(
-                    cudaMemcpyAsync(newMem, pointer, capacityBytes(),
+                    cudaMemcpyAsync(newMem, pointer, numBytesToCopy,
                                     cudaMemcpyDeviceToDevice,
                                     handler.getStream()));
                 BFP_CUDA_CHECK(
@@ -461,8 +467,8 @@ namespace bfp
                 default:
                     BFP_UNREACHABLE();
                 }
-                reset();
             }
+            reset();
         }
 
         /**
@@ -769,6 +775,29 @@ namespace bfp
         bool isNull() const noexcept
         {
             return ptr() == nullptr;
+        }
+
+        void hexDump(std::ostream& os) const
+        {
+            assert(isHostAccessible());
+            const unsigned char* bytePtr = reinterpret_cast<const unsigned char*>(pointer);
+            std::size_t totalBytes = capacityBytes();
+
+            for (std::size_t i = 0; i < totalBytes; ++i)
+            {
+                if (i % 16 == 0)
+                {
+                    os << std::hex << std::setw(8) << std::setfill('0') << i << ": ";
+                }
+
+                os << std::hex << std::setw(2) << std::setfill('0')
+                   << static_cast<int>(bytePtr[i]) << " ";
+
+                if ((i + 1) % 16 == 0 || i + 1 == totalBytes)
+                {
+                    os << std::endl;
+                }
+            }
         }
 
     private:
