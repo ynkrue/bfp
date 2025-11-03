@@ -6,6 +6,13 @@ set(CMAKE_CXX_STANDARD 23)
 
 find_package(BLAS REQUIRED)
 
+find_package(OpenMP)
+if(OpenMP_CXX_FOUND)
+    message(STATUS "OpenMP found: ${OpenMP_CXX_FLAGS}")
+else()
+    message(WARNING "OpenMP not found. Parallel code will not be compiled with threading.")
+endif()
+
 option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
@@ -31,6 +38,9 @@ target_include_directories(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/")
 target_precompile_headers(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/bfp/pch.h")
 set_target_properties(bfp PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 target_link_libraries(bfp PUBLIC ${BLAS_LIBRARIES})
+if(OpenMP_CXX_FOUND)
+    target_link_libraries(bfp PUBLIC OpenMP::OpenMP_CXX)
+endif()
 set_target_properties(bfp PROPERTIES LINKER_LANGUAGE CXX)
 
 if (BFP_USE_CUDA)

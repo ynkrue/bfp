@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cblas.h>
+#include <omp.h>
 
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicVector.h"
@@ -59,7 +60,7 @@ namespace bfp
         constexpr float dot(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept;
 
         template<typename Element_U, typename Scale_U, typename Bias_U>
-        constexpr float dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept;
+        inline float dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept;
 
         // ===== Value access =====
         constexpr const float operator()(std::size_t i) const noexcept;
@@ -252,26 +253,48 @@ namespace bfp
     {
         // TODO: dequantisize and then call cblas dot
         // TODO: calculate bias seperately
-        float a[Length], b[Length];
-        for (int i = 0; i < Length; ++i)
+        float result = 0.0f;
+        for (int i = 0; i < Length; i += BlockSize)
         {
-            a[i] = operator()(i);
-            b[i] = other.operator()(i);
+            int blockEnd = std::min(i + BlockSize, Length);
+
+            alignas(32) float aBlock[BlockSize];
+            alignas(32) float bBlock[BlockSize];
+
+            for (int j = i; j < blockEnd; ++j)
+            {
+                aBlock[j - i] = static_cast<float>(operator()(j));
+                bBlock[j - i] = static_cast<float>(other.operator()(j));
+            }
+
+            result += cblas_sdot(blockEnd - i, aBlock, 1, bBlock, 1);
         }
-        return cblas_sdot(Length, a, 1, b, 1);
+        return result;
     }
 
     template<int Length, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     template<typename Element_U, typename Scale_U, typename Bias_U>
-    constexpr float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept
+    inline float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept
     {
         float result = 0.;
+
+        static_assert(BlockSize % 8 == 0, "Block size must be a multiple of 8");
+
+#pragma omp parallel for simd reduction(+ : result)
         for (int i = 0; i < Length / BlockSize; ++i)
         {
             float blockResult = 0;
-            for (int j = i * BlockSize; j < (i + 1) * BlockSize; ++j)
+            for (int j = i * BlockSize; j < (i + 1) * BlockSize; j += 8)
             {
+                // manually unrolled 8-way
                 blockResult += static_cast<float>(elements()[j]) * static_cast<float>(other.elements()[j]);
+                blockResult += static_cast<float>(elements()[j + 1]) * static_cast<float>(other.elements()[j + 1]);
+                blockResult += static_cast<float>(elements()[j + 2]) * static_cast<float>(other.elements()[j + 2]);
+                blockResult += static_cast<float>(elements()[j + 3]) * static_cast<float>(other.elements()[j + 3]);
+                blockResult += static_cast<float>(elements()[j + 4]) * static_cast<float>(other.elements()[j + 4]);
+                blockResult += static_cast<float>(elements()[j + 5]) * static_cast<float>(other.elements()[j + 5]);
+                blockResult += static_cast<float>(elements()[j + 6]) * static_cast<float>(other.elements()[j + 6]);
+                blockResult += static_cast<float>(elements()[j + 7]) * static_cast<float>(other.elements()[j + 7]);
             }
             result += blockResult * storageScale[i] * other.storageScale[i];
             result += BlockSize * storageBias[i] * other.storageBias[i];
