@@ -1,9 +1,9 @@
-#include <bfp/Memory.h>
-#include <bfp/storage/TensorData.h>
-#include <bfp/tensor/BasicVector.h>
-#include <bfp/tensor/BlockVector.h>
-#include <bfp/tensor/BasicMatrix.h>
-#include <bfp/tensor/BlockMatrix.h>
+#include "bfp/Memory.h"
+#include "bfp/storage/TensorData.h"
+#include "bfp/tensor/BasicVector.h"
+#include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BasicMatrix.h"
+#include "bfp/tensor/BlockMatrix.h"
 
 #include <algorithm>
 #include <numeric>

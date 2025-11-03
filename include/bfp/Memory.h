@@ -1,8 +1,8 @@
 #pragma once
 
-#include <bfp/Handler.h>
-#include <bfp/Types.h>
-#include <bfp/scalar/Float8_E4M3.h>
+#include "bfp/Handler.h"
+#include "bfp/Types.h"
+#include "bfp/scalar/Float8_E4M3.h"
 
 #include <cassert>
 #include <concepts>

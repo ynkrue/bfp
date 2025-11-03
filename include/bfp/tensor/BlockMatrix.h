@@ -1,7 +1,7 @@
 #pragma once
 
-#include <bfp/Memory.h>
-#include <bfp/tensor/BasicMatrix.h>
+#include "bfp/Memory.h"
+#include "bfp/tensor/BasicMatrix.h"
 namespace bfp
 {
     // Important: This is currently a Matrix out of vectors. Perhaps we want to change it to a Matrix out of quadratic blocks.

@@ -1,11 +1,11 @@
 #include <benchmark/benchmark.h>
 #include <random>
 
-#include <bfp/scalar/Float8_E4M3.h>
-#include <bfp/tensor/BasicVector.h>
-#include <bfp/tensor/BlockVector.h>
-#include <bfp/tensor/BasicMatrix.h>
-#include <bfp/tensor/BlockMatrix.h>
+#include "bfp/scalar/Float8_E4M3.h"
+#include "bfp/tensor/BasicVector.h"
+#include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BasicMatrix.h"
+#include "bfp/tensor/BlockMatrix.h"
 
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);

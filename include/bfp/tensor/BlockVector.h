@@ -1,7 +1,7 @@
 #pragma once
 
-#include <bfp/Memory.h>
-#include <bfp/tensor/BasicVector.h>
+#include "bfp/Memory.h"
+#include "bfp/tensor/BasicVector.h"
 
 namespace bfp
 {

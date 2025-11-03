@@ -1,6 +1,6 @@
 #pragma once
 
-#include <bfp/kernel/KernelBase.h>
+#include "bfp/kernel/KernelBase.h"
 
 #include <cblas.h>
 #include <cassert> // For assert()
