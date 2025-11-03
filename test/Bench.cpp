@@ -1,12 +1,16 @@
 #include <benchmark/benchmark.h>
 #include <random>
 
-#include "Scalar/Float8_E4M3.h"
-#include "Tensor/BasicVector.h"
-#include "Tensor/BlockVector.h"
+#include <bfp/scalar/Float8_E4M3.h>
+#include <bfp/tensor/BasicVector.h>
+#include <bfp/tensor/BlockVector.h>
+#include <bfp/tensor/BasicMatrix.h>
+#include <bfp/tensor/BlockMatrix.h>
 
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);
+
+using Float8_E4M3 = bfp::Float8_E4M3;
 
 static void BM_Scalar_FP8_Encode(benchmark::State& state)
 {
@@ -202,8 +206,8 @@ static void BM_tensor_FP32_Vector_Dot(benchmark::State& state)
 {
     // Initialize two float vectors with random values
     constexpr int N = 65536;
-    Tensor::Vector<N, float> a;
-    Tensor::Vector<N, float> b;
+    bfp::Vector<N, float> a;
+    bfp::Vector<N, float> b;
 
     for (int i = 0; i < N; ++i)
     {
@@ -230,8 +234,8 @@ static void BM_tensor_FP32_Vector_DotNaive(benchmark::State& state)
 {
     // Initialize two float vectors with random values
     constexpr int N = 65536;
-    Tensor::Vector<N, float> a;
-    Tensor::Vector<N, float> b;
+    bfp::Vector<N, float> a;
+    bfp::Vector<N, float> b;
 
     for (int i = 0; i < N; ++i)
     {
@@ -259,8 +263,8 @@ static void BM_tensor_FP8_Vector_Dot(benchmark::State& state)
     // Initialize two float vectors with random values
     constexpr int N = 65536;
 
-    Tensor::BlockVector<N, 128, Float8_E4M3, float, float> a;
-    Tensor::BlockVector<N, 128, Float8_E4M3, float, float> b;
+    bfp::BlockVector<N, 128, Float8_E4M3, float, float> a;
+    bfp::BlockVector<N, 128, Float8_E4M3, float, float> b;
 
     Float8_E4M3* ae = a.elements();
     Float8_E4M3* be = b.elements();
@@ -302,8 +306,8 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     // Initialize two float vectors with random values
     constexpr int N = 65536;
 
-    Tensor::BlockVector<N, 128, Float8_E4M3, float, float> a;
-    Tensor::BlockVector<N, 128, Float8_E4M3, float, float> b;
+    bfp::BlockVector<N, 128, Float8_E4M3, float, float> a;
+    bfp::BlockVector<N, 128, Float8_E4M3, float, float> b;
 
     Float8_E4M3* ae = a.elements();
     Float8_E4M3* be = b.elements();

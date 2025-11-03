@@ -1,8 +1,8 @@
 #pragma once
-#include <vector>
-#include <memory>
 
-namespace Tensor
+#include <bfp/Memory.h>
+
+namespace bfp
 {
 
     // Matrix has two options: holding an array (owning) or a pointer to an array (not owning)

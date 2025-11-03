@@ -1,4 +1,4 @@
-#include "bfp/cu/hello.h"
+#include <bfp/cu/Hello.h>
 
 #include <cassert>
 #include <cublas_v2.h>

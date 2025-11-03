@@ -1,9 +1,17 @@
 #pragma once
 
-#include "bfp/handler.h"
-#include "Scalar/Float8_E4M3.h"
+#include <bfp/Handler.h>
+#include <bfp/Types.h>
+#include <bfp/scalar/Float8_E4M3.h>
+
 #include <cassert>
+#include <concepts>
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <type_traits>
+#include <utility>
 
 /** Handle -Wunused-parameter warning when CUDA is disabled */
 #if BFP_CUDA_ENABLED
@@ -53,6 +61,7 @@ namespace bfp
     {
     public:
         using value_t = T;
+        using size_type = bfp::size_t;
 
         /**
          * Default Constructor
@@ -67,28 +76,29 @@ namespace bfp
             assertInvariants();
         }
 
-        /**
-         * Copy Constructor (does **not** copy the data itself)
-         * \tparam S The type of elements stored in the other memory.
-         * \param other The other `Memory<S>` to **plainly copy** from.
-         * \details This constructor creates a new `Memory<T>` object that
-         *     shares the same underlying memory as the `other` object. The
-         *     ownership semantics are also copied, meaning that if the `other` object
-         *     owns the memory, the new object will also own it. Make sure to
-         *     set the ownership flags correctly to avoid double frees or memory leaks.
-         */
-        template<typename S>
-            requires(std::convertible_to<S*, T*>)
-        [[deprecated("This constructor doesn't really have a use without introducing errors.\n"
-                     "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
-        Memory(const Memory<S>& other): pointer(other.ptr()),
-                                        size(other.capacity()),
-                                        owned(other.isOnwer()),
-                                        type(other.memType())
-
-        {
-            assertInvariants();
-        }
+        // /**
+        //  * Copy Constructor (does **not** copy the data itself)
+        //  * \tparam S The type of elements stored in the other memory.
+        //  * \param other The other `Memory<S>` to **plainly copy** from.
+        //  * \details This constructor creates a new `Memory<T>` object that
+        //  *     shares the same underlying memory as the `other` object. The
+        //  *     ownership semantics are also copied, meaning that if the `other` object
+        //  *     owns the memory, the new object will also own it. Make sure to
+        //  *     set the ownership flags correctly to avoid double frees or memory leaks.
+        //  */
+        // template<typename S>
+        //     requires(std::convertible_to<S*, T*>)
+        // [[deprecated("This constructor doesn't really have a use without introducing errors.\n"
+        //              "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
+        // Memory(const Memory<S>& other): pointer(other.ptr()),
+        //                                 size(other.capacity()),
+        //                                 owned(other.isOwner()),
+        //                                 type(other.memType())
+        //
+        // {
+        //     assertInvariants();
+        // }
+        Memory(const Memory<T>& other) = delete;
 
         /**
          * Move Constructor
@@ -103,40 +113,42 @@ namespace bfp
             requires(std::convertible_to<S*, T*>)
         Memory(Memory<S>&& other) noexcept: pointer(other.ptr()),
                                             size(other.capacity()),
-                                            owned(other.isOnwer()),
+                                            owned(other.isOwner()),
                                             type(other.memType())
         {
             assertInvariants();
             other.reset();
         }
 
-        /**
-         * Copy Assignment Operator (does **not** copy the data itself)
-         * \tparam S The type of elements stored in the other memory.
-         * \param other The other `Memory<S>` to **plainly copy** from.
-         * \return A reference to the current `Memory<T>` object.
-         * \details This operator assigns the current `Memory<T>` object to
-         *     share the same underlying memory as the `other` object. The
-         *     ownership semantics are also copied, meaning that if the `other` object
-         *     owns the memory, the current object will also own it. Make sure to
-         *     set the ownership flags correctly to avoid double frees or memory leaks.
-         * \warning This doesn't free any previously owned memory, and will introduce
-         *     multiple owners of the same memory if other is owned.
-         */
-        template<typename S>
-            requires(std::convertible_to<S*, T*>)
-        [[deprecated("This operator doesn't really have a use without introducing errors.\n"
-                     "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
-        Memory<T> operator=(const Memory<S>& other)
-        {
-            this->pointer = other.ptr();
-            this->size = other.capacity();
-            this->owned = other.isOnwer();
-            this->type = other.memType();
-
-            assertInvariants();
-            return *this;
-        }
+        // /**
+        //  * Copy Assignment Operator (does **not** copy the data itself)
+        //  * \tparam S The type of elements stored in the other memory.
+        //  * \param other The other `Memory<S>` to **plainly copy** from.
+        //  * \return A reference to the current `Memory<T>` object.
+        //  * \details This operator assigns the current `Memory<T>` object to
+        //  *     share the same underlying memory as the `other` object. The
+        //  *     ownership semantics are also copied, meaning that if the `other` object
+        //  *     owns the memory, the current object will also own it. Make sure to
+        //  *     set the ownership flags correctly to avoid double frees or memory leaks.
+        //  * \warning This doesn't free any previously owned memory, and will introduce
+        //  *     multiple owners of the same memory if other is owned.
+        //  */
+        // template<typename S>
+        //     requires(std::convertible_to<S*, T*>)
+        // [[deprecated("This operator doesn't really have a use without introducing errors.\n"
+        //              "Use Memory<T>::makeAlias to create aliasing Memory objects")]]
+        // Memory<T> operator=(const Memory<S>& other)
+        // {
+        //     this->pointer = other.ptr();
+        //     this->size = other.capacity();
+        //     this->owned = other.isOwner();
+        //     this->type = other.memType();
+        //
+        //     assertInvariants();
+        //     return *this;
+        // }
+        
+        Memory<T>& operator=(const Memory<T>& other) = delete;
 
         /**
          * Move Assignment Operator
@@ -151,13 +163,13 @@ namespace bfp
          */
         template<typename S>
             requires(std::convertible_to<S*, T*>)
-        Memory<T> operator=(Memory<S>&& other) noexcept
+        Memory<T>& operator=(Memory<S>&& other) noexcept
         {
-            assert(!isOnwer() && "Move assignment operator does not free previously owned memory");
+            assert(!isOwner() && "Move assignment operator does not free previously owned memory");
 
             this->pointer = other.ptr();
             this->size = other.capacity();
-            this->owned = other.isOnwer();
+            this->owned = other.isOwner();
             this->type = other.memType();
 
             other.reset();
@@ -183,7 +195,7 @@ namespace bfp
          *     i.e. if `ptr_` is `nullptr` then `size` should be `0`, and if `ptr_` is
          *     not `nullptr` then `size` should be greater than `0`.
          */
-        static Memory<T> wrap(T* ptr_, size_t size, bool own, MemoryType memType = MemoryType::HOST)
+        static Memory<T> wrap(T* ptr_, size_type size, bool own, MemoryType memType = MemoryType::HOST)
         {
             Memory<T> mem;
             mem.pointer = ptr_;
@@ -220,7 +232,7 @@ namespace bfp
          *    ownership of the allocated memory, meaning it will be responsible
          *    for freeing it when `free()` is called.
          */
-        static Memory<T> alloc(size_t size, MemoryType memType = MemoryType::HOST)
+        static Memory<T> alloc(size_type size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
             {
@@ -230,7 +242,8 @@ namespace bfp
                 // warning for the clearly initialized newPtr.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-                T* newPtr = static_cast<T*>(malloc(size * sizeof(T)));
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                T* newPtr = static_cast<T*>(malloc(bytes));
                 if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
                 return Memory<T>::wrap(newPtr, size, true, memType);
@@ -240,7 +253,8 @@ namespace bfp
             case MemoryType::DEVICE:
             {
                 __device__ T* newPtr = nullptr;
-                BFP_CUDA_CHECK(cudaMalloc(&newPtr, size * sizeof(T)));
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                BFP_CUDA_CHECK(cudaMalloc(&newPtr, bytes));
                 return wrap(newPtr, size, true, memType);
             }
 #endif
@@ -266,7 +280,7 @@ namespace bfp
          *    on the CUDA stream managed by the `handler`, else it is allocated on the host
          *    using a **synchronous** `malloc` call.
          */
-        static Memory<T> allocAsync(BFP_USED_BY_CUDA Handler& handler, size_t size, MemoryType memType = MemoryType::HOST)
+        static Memory<T> allocAsync(BFP_USED_BY_CUDA Handler& handler, size_type size, MemoryType memType = MemoryType::HOST)
         {
             switch (memType)
             {
@@ -276,7 +290,8 @@ namespace bfp
                 // warning for the clearly initialized newPtr.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-                T* newPtr = static_cast<T*>(malloc(size * sizeof(T)));
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                T* newPtr = static_cast<T*>(malloc(bytes));
                 if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
                 return wrap(newPtr, size, true, memType);
@@ -287,7 +302,8 @@ namespace bfp
             case MemoryType::DEVICE:
             {
                 __device__ T* ptr;
-                BFP_CUDA_CHECK(cudaMallocAsync(&ptr, size * sizeof(T),
+                const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
+                BFP_CUDA_CHECK(cudaMallocAsync(&ptr, bytes,
                                                handler.getStream()));
                 return wrap(ptr, size, true, memType);
             }
@@ -305,16 +321,17 @@ namespace bfp
          *    new size. The current object must own the memory block. After
          *    reallocation, the size of the memory block is updated to `newSize`.
          */
-        void realloc(size_t newSize)
+        void realloc(size_type newSize)
             requires(!std::is_const_v<T>)
         {
             assertInvariants();
-            assert(isOnwer());
+            assert(isOwner());
             switch (memType())
             {
             case MemoryType::HOST:
             {
-                T* newMem = (T*)::realloc(pointer, sizeof(T) * newSize);
+                const auto bytes = static_cast<std::size_t>(newSize) * sizeof(T);
+                T* newMem = static_cast<T*>(::realloc(pointer, bytes));
                 if (!newMem)
                     throw makeError<MemoryError>("realloc failed");
                 pointer = newMem;
@@ -325,7 +342,7 @@ namespace bfp
             {
                 __device__ T* newMem;
                 BFP_CUDA_CHECK(
-                    cudaMalloc(&newMem, sizeof(T) * newSize));
+                    cudaMalloc(&newMem, static_cast<std::size_t>(newSize) * sizeof(T)));
                 BFP_CUDA_CHECK(
                     cudaMemcpy(newMem, pointer, capacityBytes(),
                                cudaMemcpyDeviceToDevice));
@@ -356,16 +373,17 @@ namespace bfp
          *      If the memory type is `HOST`, the reallocation is performed using a
          *      **synchronous** `realloc` call.
          */
-        void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_t newSize)
+        void reallocAsync(BFP_USED_BY_CUDA Handler& handler, size_type newSize)
             requires(!std::is_const_v<T>)
         {
             assert(newSize > 0 || pointer == nullptr);
-            assert(isOnwer());
+            assert(isOwner());
             switch (memType())
             {
             case MemoryType::HOST:
             {
-                T* newMem = (T*)::realloc(pointer, sizeof(T) * newSize);
+                const auto bytes = static_cast<std::size_t>(newSize) * sizeof(T);
+                T* newMem = static_cast<T*>(::realloc(pointer, bytes));
                 if (!newMem)
                     throw makeError<MemoryError>("realloc failed");
                 pointer = newMem;
@@ -376,7 +394,7 @@ namespace bfp
             {
                 __device__ T* newMem;
                 BFP_CUDA_CHECK(
-                    cudaMallocAsync(&newMem, sizeof(T) * newSize,
+                    cudaMallocAsync(&newMem, static_cast<std::size_t>(newSize) * sizeof(T),
                                     handler.getStream()));
                 BFP_CUDA_CHECK(
                     cudaMemcpyAsync(newMem, pointer, capacityBytes(),
@@ -612,8 +630,8 @@ namespace bfp
          */
         void moveOwnershipTo(Memory<T>& mem)
         {
-            assert(isOnwer());
-            assert(mem.isOnwer() == false);
+            assert(isOwner());
+            assert(mem.isOwner() == false);
             mem = wrap(pointer, capacity(), true, type);
             this->owned = false;
         }
@@ -649,10 +667,13 @@ namespace bfp
          *      offset and extending for the specified size. The new object does not
          *      own the memory.
          */
-        Memory<T> makeAlias(size_t offset = 0, size_t size = -1uz) const
+        Memory<T> makeAlias(size_type offset = 0,
+                            size_type size = std::numeric_limits<size_type>::max()) const
         {
-            if (size == -1uz)
+            if (size == std::numeric_limits<size_type>::max())
+            {
                 size = capacity() - offset;
+            }
             assert(offset + size <= capacity());
             return wrap(pointer + offset, size, false, type);
         }
@@ -690,7 +711,7 @@ namespace bfp
          * \throws Assert if the memory is not host accessible from
          *   the host, or if the index is out of bounds.
          */
-        T& operator[](size_t idx) const
+        T& operator[](size_type idx) const
         {
             assert(isHostAccessible());
             assert(idx < size);
@@ -712,15 +733,15 @@ namespace bfp
         }
 
         /** \brief Get the capacity (in elements) of the memory block. */
-        size_t capacity() const noexcept
+        size_type capacity() const noexcept
         {
             return size;
         }
 
         /** \brief Get the capacity (in bytes) of the memory block. */
-        size_t capacityBytes() const noexcept
+        std::size_t capacityBytes() const noexcept
         {
-            return sizeof(T) * size;
+            return sizeof(T) * static_cast<std::size_t>(size);
         }
 
     private:
@@ -738,7 +759,7 @@ namespace bfp
         }
 
         T* pointer;
-        size_t size;
+        size_type size;
         bool owned;
         MemoryType type;
     };
@@ -746,11 +767,11 @@ namespace bfp
     // Declare common types for faster compilation
     extern template class Memory<double>;
     extern template class Memory<float>;
-    extern template class Memory<size_t>;
-    extern template class Memory<Float8_E4M3>;
+    extern template class Memory<bfp::size_t>;
+    extern template class Memory<bfp::Float8_E4M3>;
 
     extern template class Memory<const double>;
     extern template class Memory<const float>;
-    extern template class Memory<const size_t>;
-    extern template class Memory<const Float8_E4M3>;
+    extern template class Memory<const bfp::size_t>;
+    extern template class Memory<const bfp::Float8_E4M3>;
 }

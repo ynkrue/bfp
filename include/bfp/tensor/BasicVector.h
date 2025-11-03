@@ -1,11 +1,10 @@
 #pragma once
-#include <vector>
-#include <memory>
 
+#include <bfp/Memory.h>
 #include <cblas.h>
-#include "bfp/memory.h"
 
-namespace Tensor
+
+namespace bfp
 {
 
     // TODO: Also needs a move construcor, that allows to transfer a pointer whose storage is not owned by vecotr itself, but whose space is deconstructed once Vecotr is deconstructed
