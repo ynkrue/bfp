@@ -714,6 +714,11 @@ namespace bfp
             return sizeof(T) * static_cast<std::size_t>(size);
         }
 
+        bool isNull() const noexcept
+        {
+            return ptr() == nullptr;
+        }
+
     private:
         void assertInvariants() const
         {
