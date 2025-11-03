@@ -726,6 +726,11 @@ namespace bfp
             {
                 assert(size == 0);
             }
+
+            if constexpr (std::is_const_v<T>)
+            {
+                assert(!isOwner());
+            }
         }
 
         T* pointer;
