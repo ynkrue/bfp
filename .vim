@@ -13,6 +13,7 @@ nnoremap <leader><leader>B :T cmake --build cmake-build-release --target bfp bfp
 nnoremap <leader><leader>T :T cmake --build cmake-build-release --target bfp-test -j 8 && cmake-build-release/test/bfp-test<CR>
 
 command Bench :T cmake --build cmake-build-release --target bfp-bench -j 12 && ./cmake-build-release/test/bfp-bench<CR>
+command TestAll :T scripts/testAllVariants.sh ~/bfp-builds
 
 lua<<EOF
 local dap = require('dap')
