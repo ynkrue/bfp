@@ -1,6 +1,5 @@
 #pragma once
 
-#include "bfp/scalar/Float8_E4M3.h"
 #include "immintrin.h"
 
 namespace bfp
@@ -35,7 +34,7 @@ namespace bfp
                 __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
                 __m256 denormLowRes = _mm256_i32gather_ps(denormLookupTable, mants32Low, 4); // = denormLookupTable[mant]
 
-                _mm256_blendv_epi8(resultLow, std::bit_cast<__m256i>(denormLowRes), denormMask32Low);
+                _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
             }
 
             // nan case
@@ -61,7 +60,7 @@ namespace bfp
                 _mm256_xor_si256(resultLow, signMaskLow),
                 signMaskLow); // if (sign) result = -result;
 
-            *out = std::bit_cast<__m256>(resultLow);
+            *out = _mm256_castsi256_ps(resultLow);
         }
 
     private:
