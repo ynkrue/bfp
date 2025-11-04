@@ -276,46 +276,37 @@ namespace bfp
     template<typename Element_U, typename Scale_U, typename Bias_U>
     inline float BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::dot_manual(const BlockVector<Length, BlockSize, Element_U, Scale_U, Bias_U>& other) const noexcept
     {
-float result = 0.0f;
+        float result = 0.0f;
 
-static_assert(BlockSize % 8 == 0, "Block size must be a multiple of 8");
-
-const auto* thisElements  = elements();
-const auto* otherElements = other.elements();
-const auto* thisScale     = storageScale.ptr();
-const auto* otherScale    = other.storageScale.ptr();
-const auto* thisBias      = storageBias.ptr();
-const auto* otherBias     = other.storageBias.ptr();
+        const auto* thisElements = elements();
+        const auto* otherElements = other.elements();
+        const auto* thisScale = storageScale.ptr();
+        const auto* otherScale = other.storageScale.ptr();
+        const auto* thisBias = storageBias.ptr();
+        const auto* otherBias = other.storageBias.ptr();
 
 #pragma omp parallel for reduction(+ : result)
-for (int i = 0; i < Length / BlockSize; ++i)
-{
-    const int blockStart = i * BlockSize;
-    const int blockEnd   = blockStart + BlockSize;
+        for (int i = 0; i < Length / BlockSize; ++i)
+        {
+            const int blockStart = i * BlockSize;
+            const int blockEnd = blockStart + BlockSize;
 
-    float blockResult = 0.0f;
+            float blockResult = 0.0f;
 
-    const float scaleA = static_cast<float>(thisScale[i]);
-    const float scaleB = static_cast<float>(otherScale[i]);
-    const float biasA  = static_cast<float>(thisBias[i]);
-    const float biasB  = static_cast<float>(otherBias[i]);
+            const float scaleA = static_cast<float>(thisScale[i]);
+            const float scaleB = static_cast<float>(otherScale[i]);
+            const float biasA = static_cast<float>(thisBias[i]);
+            const float biasB = static_cast<float>(otherBias[i]);
 
-    for (int j = blockStart; j < blockEnd; j += 8)
-    {
-        // manually unrolled 8-way
-        blockResult += static_cast<float>(thisElements[j])     * static_cast<float>(otherElements[j]);
-        blockResult += static_cast<float>(thisElements[j + 1]) * static_cast<float>(otherElements[j + 1]);
-        blockResult += static_cast<float>(thisElements[j + 2]) * static_cast<float>(otherElements[j + 2]);
-        blockResult += static_cast<float>(thisElements[j + 3]) * static_cast<float>(otherElements[j + 3]);
-        blockResult += static_cast<float>(thisElements[j + 4]) * static_cast<float>(otherElements[j + 4]);
-        blockResult += static_cast<float>(thisElements[j + 5]) * static_cast<float>(otherElements[j + 5]);
-        blockResult += static_cast<float>(thisElements[j + 6]) * static_cast<float>(otherElements[j + 6]);
-        blockResult += static_cast<float>(thisElements[j + 7]) * static_cast<float>(otherElements[j + 7]);
-    }
+# pragma omp unroll partial 16
+            for (int j = blockStart; j < blockEnd; j += 1)
+            {
+                blockResult += static_cast<float>(thisElements[j]) * static_cast<float>(otherElements[j]);
+            }
 
-    result += blockResult * scaleA * scaleB;
-    result += BlockSize * biasA * biasB;
-}
+            result += blockResult * scaleA * scaleB;
+            result += BlockSize * biasA * biasB;
+        }
         return result;
     }
 
