@@ -7,15 +7,16 @@ namespace bfp
 {
     struct PackedE4M3
     {
-        static inline __m256 decodeLow(__m128i valueBits,
-                                       __m128i signs,
-                                       __m128i mants,
-                                       __m128i denormMask,
-                                       __m128i nanMask,
-                                       __m128i normalMask)
+        static inline void decodeLow(__m128i valueBits,
+                                     __m128i signs,
+                                     __m128i mants,
+                                     __m128i denormMask,
+                                     __m128i nanMask,
+                                     __m128i normalMask,
+                                     __m256* out)
         {
             constexpr float nan = std::numeric_limits<float>::quiet_NaN();
-            const __m256 nanPack = _mm256_set1_ps(nan);
+            const __m256i nanPack = _mm256_set1_epi32(std::bit_cast<uint32_t>(nan));
             alignas(32) const static float denormLookupTable[8] = {
                 1.f / 512.f,
                 2.f / 512.f,
@@ -26,7 +27,7 @@ namespace bfp
                 7.f / 512.f,
                 nan};
 
-            __m256 resultLow{};
+            __m256i resultLow{};
 
             // denormal case
             {
@@ -34,7 +35,7 @@ namespace bfp
                 __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
                 __m256 denormLowRes = _mm256_i32gather_ps(denormLookupTable, mants32Low, 4); // = denormLookupTable[mant]
 
-                _mm256_blendv_epi8(resultLow, denormLowRes, denormMask32Low);
+                _mm256_blendv_epi8(resultLow, std::bit_cast<__m256i>(denormLowRes), denormMask32Low);
             }
 
             // nan case
@@ -48,7 +49,7 @@ namespace bfp
                 __m256i exponentBiasAdjust = _mm256_set1_epi32((127 - 7) << 23);
                 __m256i valueBits32Low = _mm256_cvtepu8_epi32(valueBits);
                 __m256i normalMask32Low = _mm256_cvtepi8_epi32(normalMask);
-                __m256 normalLowRes = _mm256_add_epi32(
+                __m256i normalLowRes = _mm256_add_epi32(
                     _mm256_slli_epi32(valueBits32Low, 20),
                     exponentBiasAdjust); // (valueLongBits << 20) + exponentBiasAdjust
 
@@ -59,12 +60,12 @@ namespace bfp
             resultLow = _mm256_sub_epi32(
                 _mm256_xor_si256(resultLow, signMaskLow),
                 signMaskLow); // if (sign) result = -result;
-                              
-            return resultLow;
+
+            *out = std::bit_cast<__m256>(resultLow);
         }
 
     private:
-        static inline std::array<__m256, 2> decode(__m128i valueBits)
+        static inline void decode(__m128i valueBits, __m256* outHigh, __m256* outLow)
         {
 
             __m128i signs = _mm_and_si128(valueBits, _mm_set1_epi8(0x80)); // valueBit & 0x80
@@ -81,13 +82,14 @@ namespace bfp
                 _mm_and_si128(nanMask, denormMask),
                 _mm_set1_epi32(-1)); // ~(nanMask & denormMask)
 
-            __m256 resultLow = decodeLow(
+            decodeLow(
                 valueBits,
                 signs,
                 mants,
                 denormMask,
                 nanMask,
-                normalMask);
+                normalMask,
+                outLow);
 
             // shift [ hi | lo ] to [ 0 | hi ]
             valueBits = _mm_srli_si128(valueBits, 8);
@@ -97,15 +99,14 @@ namespace bfp
             nanMask = _mm_srli_si128(nanMask, 8);
             normalMask = _mm_srli_si128(normalMask, 8);
 
-            __m256 resultHigh = decodeLow(
+            decodeLow(
                 valueBits,
                 signs,
                 mants,
                 denormMask,
                 nanMask,
-                normalMask);
-
-            return {resultHigh, resultLow};
+                normalMask,
+                outHigh);
         }
     };
 }
