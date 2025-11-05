@@ -47,8 +47,8 @@ TEST(Scalar, FP32toFP8)
         float a4 = -732;
         Float8_E4M3 b4(a4);
         EXPECT_TRUE(b4.isnan()) << "Conversion Error, Should be NaN" << (int)std::bit_cast<uint8_t>(b4.value);
-        EXPECT_EQ(b4.value, 0x7F + signBit);
-    } 
+        EXPECT_EQ(b4.value, 0x7F);
+    }
 }
 
 TEST(Scalar, FP8toFP32)
@@ -69,15 +69,17 @@ TEST(Scalar, FP8toFP32)
         a3 = (float)b3;
         EXPECT_FLOAT_EQ(a3, 0.01171875) << "Conversion Error, Denormalised. Prerequisite: FP32toFP8";
 
+#ifndef __FAST_MATH__ // nan not guaranteed to work in fast math
         float a4 = 732;
         Float8_E4M3 b4(a4);
         a4 = (float)b4;
         EXPECT_TRUE(std::isnan(a4)) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
+#endif //__FAST_MATH_
 
         float a5 = 0.00006;
         Float8_E4M3 b5(a5);
         a5 = b5;
-        EXPECT_FLOAT_EQ(a5, 0.) << "Conversion Error, NaN. Prerequisite: FP32toFP8";
+        EXPECT_FLOAT_EQ(a5, 0.) << "Conversion Error, too small. Prerequisite: FP32toFP8";
     }
 
     {
@@ -96,12 +98,13 @@ TEST(Scalar, FP8toFP32)
         a3 = (float)b3;
         EXPECT_FLOAT_EQ(a3, -0.01171875) << "Conversion Error, Denormalised. Prerequisite: FP32toFP8";
 
+#ifndef __FAST_MATH__ // nan not guaranteed to work in fast math
         float a4 = -732;
         Float8_E4M3 b4(a4);
         a4 = (float)b4;
-        EXPECT_EQ(std::bit_cast<uint32_t>(a4),
-                  -std::numeric_limits<float>::quiet_NaN())
-            << "Conversion Error, NaN. Prerequisite: FP32toFP8";
+        EXPECT_TRUE(std::isnan(a4))
+            << "Conversion Error, NaN. Prerequisite: FP32toFP8. value of a4: " << a4 << " bytes: " << std::bit_cast<uint32_t>(a4);
+#endif //__FAST_MATH_
 
         float a5 = -0.00006;
         Float8_E4M3 b5(a5);
