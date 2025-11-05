@@ -99,7 +99,7 @@ namespace bfp
         const uint8_t mant = valueBit & 0x07;
 
         float result;
-	
+
         if (exp == 0) [[unlikely]]
         {
             // Denormalized, hardcode float values in a look up table
@@ -139,7 +139,7 @@ namespace bfp
             }
             else [[likely]]
             {
-                uint32_t valueLongBit = static_cast<uint32_t>(valueBit&0x7F);
+                uint32_t valueLongBit = static_cast<uint32_t>(valueBit & 0x7F);
                 result = std::bit_cast<float>((valueLongBit << 20) + exponentBiasAdjust);
             }
         }

@@ -63,49 +63,42 @@ namespace bfp
             constexpr float nan = std::numeric_limits<float>::quiet_NaN();
             const __m256i nanPack = _mm256_castps_si256(_mm256_set1_ps(nan));
             alignas(32) const static float denormLookupTable[8] = {
+                0.f,
                 1.f / 512.f,
                 2.f / 512.f,
                 3.f / 512.f,
                 4.f / 512.f,
                 5.f / 512.f,
                 6.f / 512.f,
-                7.f / 512.f,
-                nan};
+                7.f / 512.f};
 
             __m256i resultLow{};
 
             // denormal case
-            {
-                __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
-                __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
-                __m256 denormLowRes = _mm256_i32gather_ps(denormLookupTable, mants32Low, 4); // = denormLookupTable[mant]
+            __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
+            __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
+            __m256 denormLowRes = _mm256_i32gather_ps(denormLookupTable, mants32Low, 4); // = denormLookupTable[mant]
 
-                resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
-            }
-
-            // nan case
-            {
-                __m256i nanMask32Low = _mm256_cvtepi8_epi32(nanMask);
-                resultLow = _mm256_blendv_epi8(resultLow, nanPack, nanMask32Low);
-            }
+            resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
 
             // normal case
-            {
-                __m256i exponentBiasAdjust = _mm256_set1_epi32(static_cast<uint32_t>(127 - 7) << 23);
-                __m256i valueBits32Low = _mm256_cvtepu8_epi32(valueBits);
-                __m256i normalMask32Low = _mm256_cvtepi8_epi32(normalMask);
-                __m256i normalLowRes = _mm256_add_epi32(
-                    _mm256_slli_epi32(valueBits32Low, 20),
-                    exponentBiasAdjust); // (valueLongBits << 20) + exponentBiasAdjust
+            __m256i exponentBiasAdjust = _mm256_set1_epi32(static_cast<uint32_t>(127 - 7) << 23);
+            __m256i valueBits32Low = _mm256_cvtepu8_epi32(valueBits);
+            __m256i normalMask32Low = _mm256_cvtepi8_epi32(normalMask);
+            __m256i normalLowRes = _mm256_add_epi32(
+                _mm256_slli_epi32(valueBits32Low, 20),
+                exponentBiasAdjust); // (valueLongBits << 20) + exponentBiasAdjust
 
-                resultLow = _mm256_blendv_epi8(resultLow, normalLowRes, normalMask32Low);
-            }
+            resultLow = _mm256_blendv_epi8(resultLow, normalLowRes, normalMask32Low);
 
-            __m256i signMaskLow = _mm256_cvtepi8_epi32(signs);
-            // resultLow = _mm256_sub_epi32(
-            //     _mm256_xor_si256(resultLow, signMaskLow),
-            //     signMaskLow); // if (sign) result = -result;
+            // restore sign bit
+            __m256i signMaskLow = _mm256_and_si256(_mm256_cvtepi8_epi32(signs),
+                                                   _mm256_set1_epi32(0x80'00'00'00));
             resultLow = _mm256_or_si256(resultLow, signMaskLow);
+
+            // nan case
+            __m256i nanMaskLow = _mm256_cvtepi8_epi32(nanMask);
+            resultLow = _mm256_blendv_epi8(resultLow, nanPack, nanMaskLow);
 
             *out = _mm256_castsi256_ps(resultLow);
         }
@@ -117,6 +110,8 @@ namespace bfp
             __m128i signs = _mm_and_si128(valueBits, _mm_set1_epi8(0x80)); // valueBit & 0x80
             __m128i exps = _mm_and_si128(valueBits, _mm_set1_epi8(0x78));  // valueBits & 0x78
             __m128i mants = _mm_and_si128(valueBits, _mm_set1_epi8(0x07)); // valueBits & 0x07
+
+            valueBits = _mm_and_si128(valueBits, _mm_set1_epi8(0x7f)); // set sign bits to 0
 
             __m128i denormMask = _mm_cmpeq_epi8(exps, _mm_setzero_si128());
 

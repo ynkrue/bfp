@@ -40,8 +40,8 @@ mkdir -p "$base_dir"
 
 # Each entry is "BuildType|CXXFlags"
 build_configs=(
-    "Debug|-Wall -Wextra -g -O0"
-    "Release|-Wall -Wextra -O3 -march=native"
+    "Debug|-Wall -Wextra -g -O0 -march=core-avx2"
+    "Release|-Wall -Wextra -O3 -march=core-avx2 -march=native"
 )
 
 options=(

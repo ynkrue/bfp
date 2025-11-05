@@ -143,6 +143,27 @@ TEST(Scalar, FP8Calculations)
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
 
+TEST(Scalar, DecodeEncodeAllCases)
+{
+    for (int bits = 0; bits <= 0xff; bits++)
+    {
+        Float8_E4M3 a;
+        a.value = bits;
+
+        float decoded = a.decode();
+        Float8_E4M3 aPrime(decoded);
+
+        if (std::isnan(decoded))
+        {
+            EXPECT_TRUE(aPrime.isnan());
+        }
+        else
+        {
+            EXPECT_EQ(a.value, aPrime.value);
+        }
+    }
+}
+
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);
 
