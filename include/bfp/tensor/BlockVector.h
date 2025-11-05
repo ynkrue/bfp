@@ -151,10 +151,6 @@ namespace bfp
             storageElement = std::move(other.storageElement);
             storageScale = std::move(other.storageScale);
             storageBias = std::move(other.storageBias);
-
-            other.storageElement = bfp::Memory<Element_T>::null(other.storageElement.memType());
-            other.storageScale = bfp::Memory<Scale_T>::null(other.storageScale.memType());
-            other.storageBias = bfp::Memory<Bias_T>::null(other.storageBias.memType());
         }
         return *this;
     }

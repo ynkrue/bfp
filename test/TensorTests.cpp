@@ -1,5 +1,6 @@
 #include "benchmark/benchmark.h"
 #include "bfp/Memory.h"
+#include "bfp/scalar/PackedE4M3.h"
 #include "bfp/storage/TensorData.h"
 #include "bfp/tensor/BasicVector.h"
 #include "bfp/tensor/BlockVector.h"
@@ -294,7 +295,56 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
+static void BM_tensor_FP8_Packec_Vector_Dot(benchmark::State& state)
+{
+    // Initialize two float vectors with random values
+    constexpr int N = 65536;
+    constexpr size_t BLOCK_SIZE = 128;
+
+    // bfp::BlockVector<N, 128, Float8_E4M3, float, float> a;
+    // bfp::BlockVector<N, 128, Float8_E4M3, float, float> b;
+
+    bfp::PackedE4M3Fp32BlockVec a;
+    bfp::PackedE4M3Fp32BlockVec b;
+    a.elems = new (std::align_val_t{16}) uint8_t[N];
+    b.elems = new (std::align_val_t{16}) uint8_t[N];
+
+    a.scales = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+    b.scales = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+
+    a.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+    b.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+
+    for (int i = 0; i < N; ++i)
+    {
+        a.elems[i] = distrib(gen);
+        a.elems[i] = distrib(gen);
+    }
+    for (size_t i = 0; i < N / BLOCK_SIZE; ++i)
+    {
+        a.scales[i] = distrib(gen);
+        a.biases[i] = distrib(gen);
+        b.scales[i] = distrib(gen);
+        b.biases[i] = distrib(gen);
+    }
+
+    for (auto _ : state)
+    {
+        // Compute dot product
+        float result = bfp::PackedE4M3::dotBd<BLOCK_SIZE>(a, b, N / BLOCK_SIZE);
+
+        // Prevent compiler optimization
+        benchmark::DoNotOptimize(result);
+        benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(b);
+        benchmark::ClobberMemory();
+    }
+
+    // Optional: report items processed (1 dot product per iteration counts as N ops)
+    state.SetItemsProcessed(state.iterations() * N);
+}
 BENCHMARK(BM_tensor_FP32_Vector_Dot)->Name("Tensor/FP32/Vector_Dot");
 BENCHMARK(BM_tensor_FP32_Vector_DotNaive)->Name("Tensor/FP32/Vector_DotNaive");
 BENCHMARK(BM_tensor_FP8_Vector_Dot)->Name("Tensor/FP8/BlockVector_Dot");
 BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_DotManual");
+BENCHMARK(BM_tensor_FP8_Packec_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotBd");

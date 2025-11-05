@@ -49,6 +49,13 @@ namespace bfp
         return os;
     }
 
+    struct PackedE4M3Fp32BlockVec
+    {
+        uint8_t* elems;
+        float* scales;
+        float* biases;
+    };
+
     struct PackedE4M3
     {
     private:
@@ -103,6 +110,19 @@ namespace bfp
             *out = _mm256_castsi256_ps(resultLow);
         }
 
+        static float hsum256PsFast(__m256 v)
+        {
+            __m128 low = _mm256_castps256_ps128(v);    // lower 128
+            __m128 high = _mm256_extractf128_ps(v, 1); // upper 128
+            __m128 sum = _mm_add_ps(low, high);        // sum the halves
+
+            __m128 shuf = _mm_movehdup_ps(sum); // (a1,a1,a3,a3)
+            __m128 sums = _mm_add_ps(sum, shuf);
+            shuf = _mm_movehl_ps(shuf, sums); // (a2+a3,...)
+            sums = _mm_add_ss(sums, shuf);
+            return _mm_cvtss_f32(sums);
+        }
+
     public:
         static inline void decode(__m128i valueBits, __m256* outHigh, __m256* outLow)
         {
@@ -148,6 +168,51 @@ namespace bfp
                 nanMask,
                 normalMask,
                 outHigh);
+        }
+
+        template<size_t N>
+        static float blockDot(const __m128i* a,
+                              const __m128i* b)
+        {
+            static_assert(N % 16 == 0);
+
+            // use two variables since fmadd has latency of 4 cycles and throughput of 0.5
+            __m256 result1 = _mm256_setzero_ps();
+            __m256 result2 = _mm256_setzero_ps();
+            __m256 aHigh, aLow, bHigh, bLow;
+
+            for (size_t i = 0; i < N / 16; i++)
+            {
+                __m128i aVal = _mm_load_si128(&a[i]);
+                __m128i bVal = _mm_load_si128(&a[i]);
+                decode(aVal, &aHigh, &aLow);
+                decode(bVal, &bHigh, &bLow);
+
+                result1 = _mm256_fmadd_ps(aHigh, bHigh, result1);
+                result2 = _mm256_fmadd_ps(aLow, bLow, result2);
+            }
+            __m256 result = _mm256_add_ps(result1, result2);
+            return hsum256PsFast(result);
+        }
+
+        template<size_t B>
+        static float dotBd(const PackedE4M3Fp32BlockVec& a,
+                           const PackedE4M3Fp32BlockVec& b,
+                           size_t numBlocks)
+        {
+            static_assert(B % 16 == 0);
+
+            float result = 0.0;
+
+            for (size_t i = 0; i < numBlocks; i++)
+            {
+                float bd = blockDot<B>(reinterpret_cast<const __m128i*>(&a.elems[i * 16]),
+                                       reinterpret_cast<const __m128i*>(&b.elems[i * 16]));
+                result += bd * a.scales[i] * b.scales[i];
+                result += B * a.biases[i] * b.biases[i];
+            }
+
+            return result;
         }
     };
 }
