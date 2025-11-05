@@ -4,6 +4,7 @@
 
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicVector.h"
+#include "bfp/quantization/Quantization.h"
 
 namespace bfp
 {
@@ -35,9 +36,9 @@ namespace bfp
 
         // Copy from normal Vector (convert or expand)
         template<typename T>
-        constexpr BlockVector(const Vector<Length, T>& vec); // alloc + copy from Vector
+        constexpr BlockVector(const BasicVector<Length, T>& vec); // alloc + copy from Vector
         template<typename T>
-        constexpr BlockVector& operator=(const Vector<Length, T>& vec); // assign from Vector
+        constexpr BlockVector& operator=(const BasicVector<Length, T>& vec); // assign from Vector
 
         ~BlockVector();
 
@@ -162,18 +163,18 @@ namespace bfp
     // ===== Copy from normal Vector (quantize / expand) =====
     template<int Length, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     template<typename T>
-    constexpr BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::BlockVector(const Vector<Length, T>& vec)
+    constexpr BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::BlockVector(const BasicVector<Length, T>& vec)
         : BlockVector()
     {
         assert(vec.data() != nullptr);
         // TODO: Fill in the definitve function call
-        // encode(vec.data(), storageElement, storageScale, storageBias);
+	quantization::Quantizer<QuantPolicy::MaxAbs>::quantize_f32_scale_bias<Length, BlockSize>(vec.data(), storageElements.ptr(), storageScale.ptr(), storageBias.ptr());
     }
 
     template<int Length, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     template<typename T>
     constexpr BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>&
-    BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::operator=(const Vector<Length, T>& vec)
+    BlockVector<Length, BlockSize, Element_T, Scale_T, Bias_T>::operator=(const BasicVector<Length, T>& vec)
     {
         assert(vec.data() != nullptr);
 
@@ -187,8 +188,7 @@ namespace bfp
         storageBias = bfp::Memory<Bias_T>::alloc(static_cast<size_t>(Length / BlockSize), bfp::MemoryType::HOST);
 
         // TODO: Fill in the definitve function call
-        // encode(vec.data(), storageElement, storageScale, storageBias);
-
+        Quantizer<QuantPolicy::MaxAbs>::quantize_f32_scale_bias<Length, BlockSize>(vec.data(), storageElements.ptr(), storageScale.ptr(), storageBias.ptr());
         return *this;
     }
 
