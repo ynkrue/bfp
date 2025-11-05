@@ -1,4 +1,4 @@
-let flags = "-Wall" . " -Wextra" . " -g"
+let flags = "-Wall" . " -Wextra" . " -g" . " -march=core-avx2"
 
 let debugFlags = flags . " -ggdb -O0"
 let releaseFlags = flags . " -O3 -march=native"
