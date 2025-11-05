@@ -1,3 +1,4 @@
+#include "benchmark/benchmark.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
 #include <random>
@@ -134,3 +135,80 @@ RC_GTEST_PROP(PackedTest, DecodeRandom, ())
             RC_ASSERT(result[i] == static_cast<float>(values[i]));
     }
 }
+
+static void BM_Packed_VectorDecode(benchmark::State& state)
+{
+    const size_t N = state.range(0);
+    Float8_E4M3* input = new (std::align_val_t{16}) Float8_E4M3[N];
+    float* result = new (std::align_val_t{32}) float[N];
+    std::uniform_real_distribution<float> distrib(-450.f, 450.f);
+
+    for (size_t i = 0; i < N; i++)
+    {
+        input[i] = distrib(rng);
+    }
+
+    for (auto _ : state)
+    {
+        const __m128i* packedIn = reinterpret_cast<const __m128i*>(input);
+        __m256* packedOut = reinterpret_cast<__m256*>(result);
+
+        for (size_t i = 0; i < N / 16; i++)
+        {
+            __m128i in = _mm_load_si128(&packedIn[i]);
+
+            __m256 low;
+            __m256 high;
+
+            PackedE4M3::decode(in, &high, &low);
+
+            _mm256_store_ps(reinterpret_cast<float*>(&packedOut[2 * i]), low);
+            _mm256_store_ps(reinterpret_cast<float*>(&packedOut[2 * i + 1]), high);
+        }
+
+        benchmark::DoNotOptimize(result);
+        benchmark::ClobberMemory();
+    }
+
+    delete[] result;
+    delete[] input;
+
+    state.SetItemsProcessed(state.iterations() * N);
+}
+
+static void BM_Packed_NaiveDecode(benchmark::State& state)
+{
+    const size_t N = state.range(0);
+
+    Float8_E4M3* input = new Float8_E4M3[N];
+    float* result = new float[N];
+    std::uniform_real_distribution<float> distrib(-450.f, 450.f);
+
+    for (size_t i = 0; i < N; i++)
+    {
+        input[i] = distrib(rng);
+    }
+
+    for (auto _ : state)
+    {
+        for (size_t i = 0; i < N; i++)
+        {
+            result[i] = input[i].decode();
+        }
+
+        benchmark::DoNotOptimize(result);
+        benchmark::ClobberMemory();
+    }
+
+    delete[] result;
+    delete[] input;
+
+    state.SetItemsProcessed(state.iterations() * N);
+}
+
+BENCHMARK(BM_Packed_VectorDecode)
+    ->Name("Packed/VectorDecode")
+    ->Range(16, 1uz << 26);
+BENCHMARK(BM_Packed_NaiveDecode)
+    ->Name("Packed/NaiveDecode")
+    ->Range(16, 1uz << 26);
