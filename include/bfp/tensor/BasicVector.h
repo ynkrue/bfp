@@ -1,202 +1,244 @@
 #pragma once
 
+#include <cassert>
 #include <cblas.h>
+#include <algorithm>
+#include <initializer_list>
+#include <utility>
 
 #include "bfp/Memory.h"
-
 
 namespace bfp
 {
 
-    // TODO: Also needs a move construcor, that allows to transfer a pointer whose storage is not owned by vecotr itself, but whose space is deconstructed once Vecotr is deconstructed
+template<typename T = float>
+class Vector
+{
+    std::size_t length;
+    bfp::Memory<T> storage;
 
-    // Vector has two options: holding an array (owning) or a pointer to an array (not owning)
+  // Memory can either be owned, in which case this object is responsibe for it, or not owned and just be accesed by a pointer.
 
-    // ===================== Declaration =====================
-
-    template<int Length, typename T = float>
-    class Vector
-    {
-        bfp::Memory<T> storage;
-
-    public:
-        // ===== Constructors =====
-        constexpr Vector();                                                             // allocate new memory
-        constexpr Vector(T* external, bfp::MemoryType memType = bfp::MemoryType::HOST); // alias
-        constexpr Vector(std::initializer_list<T> init);                                // alloc + copy
-
-        template<std::size_t N>
-        constexpr Vector(const T (&arr)[N]);                  // alloc + copy
-        explicit constexpr Vector(const bfp::Memory<T>& mem); // alias (non-owning)
-        explicit constexpr Vector(bfp::Memory<T>&& mem);      // move (owning)
-
-        // Copy other vector (shallow, alias)
-        constexpr Vector(const Vector& other);
-        constexpr Vector& operator=(const Vector& other);
-
-        // Move semantics
-        constexpr Vector(Vector&& other) noexcept;
-        constexpr Vector& operator=(Vector&& other) noexcept;
-
-        ~Vector();
-
-        // ===== Accessors =====
-        constexpr T* data() noexcept;
-        constexpr const T* data() const noexcept;
-        constexpr std::size_t size() const noexcept;
-
-        // ===== Operators =====
-        constexpr T& operator[](std::size_t i) noexcept;
-        constexpr const T& operator[](std::size_t i) const noexcept;
-
-        // ===== Dot product =====
-        template<typename U>
-        constexpr T dot(const Vector<Length, U>& other) const noexcept;
-        template<typename U>
-        constexpr T dot_naive(const Vector<Length, U>& other) const noexcept;
-
-        // ===== Functions =====
-        constexpr void setZero() noexcept;
-        constexpr void setValue(const T& value) noexcept;
-    };
-
+public:
     // ===== Constructors =====
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector()
-        : storage(bfp::Memory<T>::alloc(static_cast<size_t>(Length), bfp::MemoryType::HOST))
-    {
-    }
+    constexpr Vector();
+    explicit constexpr Vector(std::size_t length); // allocate new memory
+    constexpr Vector(std::size_t length, T* external, bfp::MemoryType memType = bfp::MemoryType::HOST); // alias external
+    constexpr Vector(std::initializer_list<T> init); // alloc + copy
 
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector(T* external, bfp::MemoryType memType)
-        : storage(bfp::Memory<T>::wrap(external, static_cast<size_t>(Length), false, memType))
-    {
-        assert(external != nullptr);
-    }
-
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector(std::initializer_list<T> init)
-        : Vector()
-    {
-        assert(init.size() == static_cast<size_t>(Length));
-        std::copy(init.begin(), init.end(), storage.ptr());
-    }
-
-    template<int Length, typename T>
     template<std::size_t N>
-    constexpr Vector<Length, T>::Vector(const T (&arr)[N])
-        : Vector()
-    {
-        static_assert(N == static_cast<size_t>(Length), "Array length must match Vector length");
-        std::copy_n(arr, Length, storage.ptr());
-    }
+    constexpr Vector(const T (&arr)[N]); // alloc + copy
 
-    // Construct from const Memory -> alias (non-owning)
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector(const bfp::Memory<T>& mem)
-        : storage(mem.makeAlias(0, static_cast<size_t>(Length)))
-    {
-        assert(mem.capacity() == static_cast<size_t>(Length));
-    }
+    explicit constexpr Vector(const bfp::Memory<T>& mem); // alias (non-owning)
+    explicit constexpr Vector(bfp::Memory<T>&& mem);      // move (owning)
 
-    // Construct from rvalue Memory -> move (take ownership)
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector(bfp::Memory<T>&& mem)
-        : storage(std::move(mem))
-    {
-        assert(storage.capacity() == static_cast<size_t>(Length));
-    }
+    // Copy (alias, non-owning)
+    constexpr Vector(const Vector& other);
+    constexpr Vector& operator=(const Vector& other);
 
-    // Copy constructor
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector(const Vector& other)
-        : storage(other.storage.makeAlias(0, static_cast<size_t>(Length))) // alias memory
-    {
-    }
+    // Move semantics
+    constexpr Vector(Vector&& other) noexcept;
+    constexpr Vector& operator=(Vector&& other) noexcept;
 
-    template<int Length, typename T>
-    constexpr Vector<Length, T>& Vector<Length, T>::operator=(const Vector& other)
-    {
-        if (this != &other)
-        {
-            storage.free();                                                    // free owned memory if any
-            storage = other.storage.makeAlias(0, static_cast<size_t>(Length)); // alias memory
-        }
-        return *this;
-    }
-
-    // Move constructor
-    template<int Length, typename T>
-    constexpr Vector<Length, T>::Vector(Vector&& other) noexcept
-        : storage(std::move(other.storage))
-    {
-        other.storage = bfp::Memory<T>::null(other.storage.memType());
-    }
-
-    // Move assignment
-    template<int Length, typename T>
-    constexpr Vector<Length, T>& Vector<Length, T>::operator=(Vector&& other) noexcept
-    {
-        if (this != &other)
-        {
-            storage.free();
-            storage = std::move(other.storage);
-            other.storage = bfp::Memory<T>::null(other.storage.memType());
-        }
-        return *this;
-    }
-
-    // Destructor
-    template<int Length, typename T>
-    Vector<Length, T>::~Vector() { storage.free(); }
+    ~Vector();
 
     // ===== Accessors =====
-    template<int Length, typename T>
-    constexpr T* Vector<Length, T>::data() noexcept { return storage.ptr(); }
+    constexpr T* data() noexcept;
+    constexpr const T* data() const noexcept;
+    constexpr std::size_t size() const noexcept;
 
-    template<int Length, typename T>
-    constexpr const T* Vector<Length, T>::data() const noexcept { return storage.ptr(); }
-
-    template<int Length, typename T>
-    constexpr std::size_t Vector<Length, T>::size() const noexcept { return static_cast<std::size_t>(Length); }
+    constexpr void setSize(std::size_t newLength) noexcept;
 
     // ===== Operators =====
-    template<int Length, typename T>
-    constexpr T& Vector<Length, T>::operator[](std::size_t i) noexcept { return storage[i]; }
+    constexpr T& operator[](std::size_t i) noexcept;
+    constexpr const T& operator[](std::size_t i) const noexcept;
 
-    template<int Length, typename T>
-    constexpr const T& Vector<Length, T>::operator[](std::size_t i) const noexcept { return storage[i]; }
-
-    // ===== Dot products =====
-    template<int Length, typename T>
+    // ===== Dot product =====
     template<typename U>
-    constexpr T Vector<Length, T>::dot(const Vector<Length, U>& other) const noexcept
+    constexpr T dot(const Vector<U>& other) const noexcept;
+    template<typename U>
+    constexpr T dot_naive(const Vector<U>& other) const noexcept;
+
+    // ===== Functions =====
+    constexpr void setZero() noexcept;
+    constexpr void setValue(const T& value) noexcept;
+};
+
+// ===================== Implementation =====================
+
+template<typename T>
+constexpr Vector<T>::Vector()
+    : length(0), storage(bfp::Memory<T>::null(bfp::MemoryType::HOST))
+{
+}
+
+template<typename T>
+constexpr Vector<T>::Vector(std::size_t length)
+    : length(length),
+      storage(bfp::Memory<T>::alloc(length, bfp::MemoryType::HOST))
+{
+}
+
+template<typename T>
+constexpr Vector<T>::Vector(std::size_t length, T* external, bfp::MemoryType memType)
+    : length(length),
+      storage(bfp::Memory<T>::wrap(external, length, false, memType))
+{
+    assert(external != nullptr);
+}
+
+template<typename T>
+constexpr Vector<T>::Vector(std::initializer_list<T> init)
+    : Vector(init.size())
+{
+    std::copy(init.begin(), init.end(), storage.ptr());
+}
+
+template<typename T>
+template<std::size_t N>
+constexpr Vector<T>::Vector(const T (&arr)[N])
+    : Vector(N)
+{
+    std::copy_n(arr, N, storage.ptr());
+}
+
+// Construct from const Memory -> alias (non-owning)
+template<typename T>
+constexpr Vector<T>::Vector(const bfp::Memory<T>& mem)
+    : length(mem.capacity()),
+      storage(mem.makeAlias(0, mem.capacity()))
+{
+}
+
+// Construct from rvalue Memory -> move (owning)
+template<typename T>
+constexpr Vector<T>::Vector(bfp::Memory<T>&& mem)
+    : length(mem.capacity()),
+      storage(std::move(mem))
+{
+}
+
+// Copy constructor -> alias (non-owning)
+template<typename T>
+constexpr Vector<T>::Vector(const Vector& other)
+    : length(other.length),
+      storage(other.storage.makeAlias(0, other.length))
+{
+}
+
+template<typename T>
+constexpr Vector<T>& Vector<T>::operator=(const Vector& other)
+{
+    if (this != &other)
     {
-        if constexpr (std::is_same_v<T, float> && std::is_same_v<U, float>)
-            return cblas_sdot(Length, data(), 1, other.data(), 1);
-        else
-        {
-            static_assert(std::is_same_v<T, float> && std::is_same_v<U, float>,
-                          "dot() only implemented for float vectors");
-            return T{};
-        }
+        storage.free();
+        length = other.length;
+        storage = other.storage.makeAlias(0, other.length);
     }
+    return *this;
+}
 
-    template<int Length, typename T>
-    template<typename U>
-    constexpr T Vector<Length, T>::dot_naive(const Vector<Length, U>& other) const noexcept
+// Move constructor
+template<typename T>
+constexpr Vector<T>::Vector(Vector&& other) noexcept
+    : length(other.length),
+      storage(std::move(other.storage))
+{
+    other.length = 0;
+    other.storage = bfp::Memory<T>::null(storage.memType());
+}
+
+// Move assignment
+template<typename T>
+constexpr Vector<T>& Vector<T>::operator=(Vector&& other) noexcept
+{
+    if (this != &other)
     {
-        T result = T{};
-        for (int i = 0; i < Length; ++i)
+        storage.free();
+        length = other.length;
+        storage = std::move(other.storage);
+
+        other.length = 0;
+        other.storage = bfp::Memory<T>::null(storage.memType());
+    }
+    return *this;
+}
+
+template<typename T>
+Vector<T>::~Vector() { storage.free(); }
+
+// ===== Accessors =====
+template<typename T>
+constexpr T* Vector<T>::data() noexcept { return storage.ptr(); }
+
+template<typename T>
+constexpr const T* Vector<T>::data() const noexcept { return storage.ptr(); }
+
+template<typename T>
+constexpr std::size_t Vector<T>::size() const noexcept { return length; }
+
+template<typename T>
+constexpr void Vector<T>::setSize(std::size_t newLength) noexcept
+{
+    length = newLength;
+    storage = bfp::Memory<T>::alloc(newLength, bfp::MemoryType::HOST);
+}
+
+// ===== Operators =====
+template<typename T>
+constexpr T& Vector<T>::operator[](std::size_t i) noexcept
+{
+    assert(i < length);
+    return storage[i];
+}
+
+template<typename T>
+constexpr const T& Vector<T>::operator[](std::size_t i) const noexcept
+{
+    assert(i < length);
+    return storage[i];
+}
+
+// ===== Dot products =====
+template<typename T>
+template<typename U>
+constexpr T Vector<T>::dot(const Vector<U>& other) const noexcept
+{
+    assert(length == other.size());
+
+    if constexpr (std::is_same_v<T, float> && std::is_same_v<U, float>)
+        return cblas_sdot(static_cast<int>(length), data(), 1, other.data(), 1);
+    else
+    {
+        T result{};
+        for (std::size_t i = 0; i < length; ++i)
             result += static_cast<T>(data()[i]) * static_cast<T>(other.data()[i]);
         return result;
     }
-
-    // ===== Functions =====
-    template<int Length, typename T>
-    constexpr void Vector<Length, T>::setZero() noexcept { std::fill_n(data(), Length, T{}); }
-
-    template<int Length, typename T>
-    constexpr void Vector<Length, T>::setValue(const T& value) noexcept { std::fill_n(data(), Length, value); }
-
 }
+
+template<typename T>
+template<typename U>
+constexpr T Vector<T>::dot_naive(const Vector<U>& other) const noexcept
+{
+    assert(length == other.size());
+    T result{};
+    for (std::size_t i = 0; i < length; ++i)
+        result += static_cast<T>(data()[i]) * static_cast<T>(other.data()[i]);
+    return result;
+}
+
+// ===== Functions =====
+template<typename T>
+constexpr void Vector<T>::setZero() noexcept
+{
+    std::fill_n(data(), length, T{});
+}
+
+template<typename T>
+constexpr void Vector<T>::setValue(const T& value) noexcept
+{
+    std::fill_n(data(), length, value);
+}
+
+} // namespace bfp

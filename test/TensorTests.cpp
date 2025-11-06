@@ -13,14 +13,14 @@ using Float8_E4M3 = bfp::Float8_E4M3;
 
 TEST(Tensor, Vector)
 {
-    bfp::Vector<3, double> a;
+  bfp::Vector<double> a(3);
     a.setZero();
     EXPECT_DOUBLE_EQ(a[0], 0.) << "Error setZero";
     EXPECT_DOUBLE_EQ(a[1], 0.) << "Error setZero";
     EXPECT_DOUBLE_EQ(a[2], 0.) << "Error setZero";
     EXPECT_EQ(a.size(), 3) << "Error Wrong Size";
 
-    bfp::Vector<3, float> a2 = {1.2f, 1.6f, -0.5f};
+    bfp::Vector<float> a2 = {1.2f, 1.6f, -0.5f};
     EXPECT_FLOAT_EQ(a2[0], 1.2f) << "Error initaliser list";
     EXPECT_FLOAT_EQ(a2[1], 1.6f) << "Error initaliser list";
     EXPECT_FLOAT_EQ(a2[2], -0.5f) << "Error initaliser list";
@@ -31,13 +31,13 @@ TEST(Tensor, Vector)
     b3[1] = -3;
     b3[2] = 2;
 
-    bfp::Vector<3, int> a3(b3);
+    bfp::Vector<int> a3(b3);
     EXPECT_EQ(a3[0], 1) << "Error existing memory";
     EXPECT_EQ(a3[1], -3) << "Error existing memory";
     EXPECT_EQ(a3[2], 2) << "Error existing memory";
     EXPECT_EQ(a3.size(), 3) << "Error Wrong Size";
 
-    bfp::Vector<3, int> a4 = a3;
+    bfp::Vector<int> a4 = a3;
     EXPECT_EQ(a4[0], 1) << "Error initaliser list";
     EXPECT_EQ(a4[1], -3) << "Error initaliser list";
     EXPECT_EQ(a4[2], 2) << "Error initaliser list";
@@ -47,7 +47,7 @@ TEST(Tensor, Vector)
     // TODO what should happen here? b4 is not the owner of the memory
     // bfp::Vector<3,int> a5 = std::move(b4);
 
-    bfp::Vector<3, float> a5 = std::move(a2);
+    bfp::Vector<float> a5 = std::move(a2);
     EXPECT_EQ(a5[0], 1.2f) << "Error move";
     EXPECT_EQ(a5[1], 1.6f) << "Error move";
     EXPECT_EQ(a5[2], -0.5f) << "Error move";
@@ -57,8 +57,8 @@ TEST(Tensor, Vector)
 TEST(Tensor, VectorFloat32Dot)
 {
     // Float vectors (dot product works)
-    bfp::Vector<3, float> v1 = {1.0f, 2.0f, 3.0f};
-    bfp::Vector<3, float> v2 = {4.0f, 5.0f, 6.0f};
+    bfp::Vector<float> v1 = {1.0f, 2.0f, 3.0f};
+    bfp::Vector<float> v2 = {4.0f, 5.0f, 6.0f};
 
     float result = v1.dot(v2);
 
@@ -66,8 +66,8 @@ TEST(Tensor, VectorFloat32Dot)
     EXPECT_FLOAT_EQ(result, 32.0f) << "Dot product calculation error";
 
     // Another test with negative and zero values
-    bfp::Vector<3, float> v3 = {0.0f, -1.0f, 2.0f};
-    bfp::Vector<3, float> v4 = {3.0f, 1.0f, -2.0f};
+    bfp::Vector<float> v3 = {0.0f, -1.0f, 2.0f};
+    bfp::Vector<float> v4 = {3.0f, 1.0f, -2.0f};
 
     float result2 = v3.dot(v4);
     // 0*3 + (-1)*1 + 2*(-2) = -1 - 4 = -5
@@ -75,8 +75,8 @@ TEST(Tensor, VectorFloat32Dot)
 
     // Optional: test owning + non-owning combination
     float raw[3] = {2.0f, -1.0f, 3.0f};
-    bfp::Vector<3, float> v5(raw);
-    bfp::Vector<3, float> v6 = {1.0f, 2.0f, 3.0f};
+    bfp::Vector<float> v5(raw);
+    bfp::Vector<float> v6 = {1.0f, 2.0f, 3.0f};
 
     float result3 = v5.dot(v6);
     // 2*1 + (-1)*2 + 3*3 = 2 -2 +9 = 9
@@ -123,7 +123,7 @@ TEST(Tensor, Matrix)
 
 TEST(Tensor, BlockVector)
 {
-    bfp::BlockVector<4, 2, Float8_E4M3, double, double>
+    bfp::BlockVector<2, Float8_E4M3, double, double>
         a({1.25f, 0.f, 1.f, 2.f},
           {2.f, 3.f},
           {7.f, 1.3f});
