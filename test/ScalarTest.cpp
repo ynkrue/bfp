@@ -47,7 +47,7 @@ TEST(Scalar, FP32toFP8)
         float a4 = -732;
         Float8_E4M3 b4(a4);
         EXPECT_TRUE(b4.isnan()) << "Conversion Error, Should be NaN" << (int)std::bit_cast<uint8_t>(b4.value);
-        EXPECT_EQ(b4.value, 0x7F);
+        EXPECT_EQ(b4.value, 0x7F + signBit);
     }
 }
 

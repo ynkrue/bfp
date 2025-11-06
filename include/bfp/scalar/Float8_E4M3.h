@@ -80,9 +80,9 @@ namespace bfp
                 // trunctate number, shift it from bits 26-20 to bits 6-0
                 this->value = static_cast<uint8_t>(inputBit >> 20);
             }
-            // shift sign by 24 to move from bit 31 to bit 7 and add it to result
-            this->value |= static_cast<uint8_t>(sign >> 24);
         }
+        // shift sign by 24 to move from bit 31 to bit 7 and add it to result
+        this->value |= static_cast<uint8_t>(sign >> 24);
     }
 
     constexpr inline float Float8_E4M3::decode(void) const noexcept
