@@ -58,6 +58,8 @@ namespace bfp
         constexpr Bias_T* biases() noexcept;
         constexpr const Bias_T* biases() const noexcept;
 
+        constexpr void setSize(std::size_t newLength) noexcept;
+
         constexpr std::size_t size() const noexcept;
         constexpr std::size_t blockCount() const noexcept;
 
@@ -219,6 +221,23 @@ namespace bfp
     constexpr const Bias_T* BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::biases() const noexcept
     {
         return storageBias.ptr();
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr void BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::setSize(std::size_t newLength) noexcept
+    {
+        length = newLength;
+
+        // Free old memory (if owned)
+        storageElement.free();
+        storageScale.free();
+        storageBias.free();
+
+        // Allocate new memory based on new length
+        storageElement = bfp::Memory<Element_T>::alloc(length, bfp::MemoryType::HOST);
+        const std::size_t blockCount = (length + BlockSize - 1) / BlockSize;
+        storageScale = bfp::Memory<Scale_T>::alloc(blockCount, bfp::MemoryType::HOST);
+        storageBias = bfp::Memory<Bias_T>::alloc(blockCount, bfp::MemoryType::HOST);
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
