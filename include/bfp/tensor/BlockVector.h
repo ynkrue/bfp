@@ -42,7 +42,7 @@ namespace bfp
 
         // Copy from Vector (Quantizise)
         template<typename T>
-        constexpr BlockVector(const Vector<T>& vec, int blockSize = BlockSize);
+        constexpr BlockVector(const Vector<T>& vec);
         template<typename T>
         constexpr BlockVector& operator=(const Vector<T>& vec);
 

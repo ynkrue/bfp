@@ -20,32 +20,37 @@ namespace bfp
        2 2 4 4
      */
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     class BlockMatrix
     {
         static_assert(BlockSize > 0, "BlockSize must be > 0");
-        static_assert((Rows * Cols) % BlockSize == 0, "Total elements (Rows*Cols) must be divisible by BlockSize");
 
+        std::size_t m_rows;
+        std::size_t m_cols;
         bfp::Memory<Element_T> storageElement;
         bfp::Memory<Scale_T> storageScale;
         bfp::Memory<Bias_T> storageBias;
 
     public:
         // ===== Constructors =====
-        constexpr BlockMatrix(); // allocate new memory for elements, scales, biases
-        constexpr BlockMatrix(Element_T* elements,
+        constexpr BlockMatrix();
+        constexpr BlockMatrix(std::size_t rows, std::size_t cols); // allocate new memory
+        constexpr BlockMatrix(std::size_t rows, std::size_t cols,
+                              Element_T* elements,
                               Scale_T* scales,
                               Bias_T* biases,
                               bfp::MemoryType memType = bfp::MemoryType::HOST); // alias
-        constexpr BlockMatrix(std::initializer_list<Element_T> initElements,
-                              std::initializer_list<Scale_T> initScales = {},
-                              std::initializer_list<Bias_T> initBiases = {}); // alloc + copy
+        constexpr BlockMatrix(std::size_t rows, std::size_t cols,
+                              std::initializer_list<Element_T> initElements,
+                              std::initializer_list<Scale_T> initScales,
+                              std::initializer_list<Bias_T> initBiases,
+                              bfp::MemoryType memType = bfp::MemoryType::HOST); // alloc + copy
 
         // Copy (shallow alias)
         constexpr BlockMatrix(const BlockMatrix& other);
         constexpr BlockMatrix& operator=(const BlockMatrix& other);
 
-        // Move semantics
+        // Move semantics, transfer ownership
         constexpr BlockMatrix(BlockMatrix&& other) noexcept;
         constexpr BlockMatrix& operator=(BlockMatrix&& other) noexcept;
 
@@ -71,106 +76,119 @@ namespace bfp
     };
 
     // ===== Constructors =====
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix()
-        : storageElement(bfp::Memory<Element_T>::alloc(static_cast<size_t>(Rows * Cols), bfp::MemoryType::HOST)),
-          storageScale(bfp::Memory<Scale_T>::alloc(static_cast<size_t>((Rows * Cols) / BlockSize),
-                                                   bfp::MemoryType::HOST)),
-          storageBias(bfp::Memory<Bias_T>::alloc(static_cast<size_t>((Rows * Cols) / BlockSize),
-                                                 bfp::MemoryType::HOST))
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix()
+        : m_rows(0), m_cols(0)
     {
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(
-        Element_T* elements, Scale_T* scales, Bias_T* biases, bfp::MemoryType memType)
-        : storageElement(bfp::Memory<Element_T>::wrap(elements, static_cast<size_t>(Rows * Cols), false, memType)),
-          storageScale(bfp::Memory<Scale_T>::wrap(scales, static_cast<size_t>((Rows * Cols) / BlockSize), false, memType)),
-          storageBias(bfp::Memory<Bias_T>::wrap(biases, static_cast<size_t>((Rows * Cols) / BlockSize), false, memType))
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(std::size_t rows, std::size_t cols)
+        : m_rows(rows), m_cols(cols), storageElement(bfp::Memory<Element_T>::alloc(rows * cols, bfp::MemoryType::HOST)), storageScale(bfp::Memory<Scale_T>::alloc((rows * cols) / BlockSize, bfp::MemoryType::HOST)), storageBias(bfp::Memory<Bias_T>::alloc((rows * cols) / BlockSize, bfp::MemoryType::HOST))
+    {
+        assert((rows * cols) % BlockSize == 0 && "Total elements must be divisible by BlockSize");
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(
+        std::size_t rows,
+        std::size_t cols,
+        Element_T* elements,
+        Scale_T* scales,
+        Bias_T* biases,
+        bfp::MemoryType memType)
+        : m_rows(rows),
+          m_cols(cols),
+          storageElement(bfp::Memory<Element_T>::wrap(elements, rows * cols, false, memType)),
+          storageScale(bfp::Memory<Scale_T>::wrap(scales, (rows * cols) / BlockSize, false, memType)),
+          storageBias(bfp::Memory<Bias_T>::wrap(biases, (rows * cols) / BlockSize, false, memType))
     {
         assert(elements != nullptr && scales != nullptr && biases != nullptr);
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(
+        std::size_t rows,
+        std::size_t cols,
         std::initializer_list<Element_T> initElements,
         std::initializer_list<Scale_T> initScales,
-        std::initializer_list<Bias_T> initBiases)
-        : BlockMatrix()
+        std::initializer_list<Bias_T> initBiases,
+        bfp::MemoryType memType)
+        : BlockMatrix(rows, cols) // delegate to rows/cols constructor to allocate memory
     {
-        const size_t size = static_cast<size_t>(Rows * Cols);
-        const size_t numberblocks = static_cast<size_t>(size / BlockSize);
-        assert(initElements.size() == size);
-        assert(initBiases.size() == numberblocks);
-        assert(initScales.size() == numberblocks);
+        assert(initElements.size() == rows * cols);
+        assert(initScales.size() == (rows * cols) / BlockSize);
+        assert(initBiases.size() == (rows * cols) / BlockSize);
 
         std::copy(initElements.begin(), initElements.end(), storageElement.ptr());
         std::copy(initScales.begin(), initScales.end(), storageScale.ptr());
         std::copy(initBiases.begin(), initBiases.end(), storageBias.ptr());
     }
 
-    // ===== Copy / Move semantics =====
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(const BlockMatrix& other)
-        : storageElement(other.storageElement.makeAlias(0, static_cast<size_t>(Rows * Cols))),
-          storageScale(other.storageScale.makeAlias(0, static_cast<size_t>((Rows * Cols) / BlockSize))),
-          storageBias(other.storageBias.makeAlias(0, static_cast<size_t>((Rows * Cols) / BlockSize)))
+    // ===== Copy semantics (shallow alias) =====
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(const BlockMatrix& other)
+        : m_rows(other.m_rows),
+          m_cols(other.m_cols),
+          storageElement(other.storageElement.makeAlias(0, other.m_rows * other.m_cols)),
+          storageScale(other.storageScale.makeAlias(0, (other.m_rows * other.m_cols) / BlockSize)),
+          storageBias(other.storageBias.makeAlias(0, (other.m_rows * other.m_cols) / BlockSize))
     {
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>&
-    BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::operator=(const BlockMatrix& other)
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>&
+    BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::operator=(const BlockMatrix& other)
     {
         if (this != &other)
         {
-            storageElement.free();
+            m_rows = other.m_rows;
+            m_cols = other.m_cols;
+
+            storageElement.free(); // free previous memory if any
             storageScale.free();
             storageBias.free();
 
-            storageElement = other.storageElement.makeAlias(0, static_cast<size_t>(Rows * Cols));
-            storageScale = other.storageScale.makeAlias(0, static_cast<size_t>((Rows * Cols) / BlockSize));
-            storageBias = other.storageBias.makeAlias(0, static_cast<size_t>((Rows * Cols) / BlockSize));
+            storageElement = other.storageElement.makeAlias(0, other.m_rows * other.m_cols);
+            storageScale = other.storageScale.makeAlias(0, (other.m_rows * other.m_cols) / BlockSize);
+            storageBias = other.storageBias.makeAlias(0, (other.m_rows * other.m_cols) / BlockSize);
         }
         return *this;
     }
 
     // ===== Move semantics =====
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(BlockMatrix&& other) noexcept
-        : storageElement(std::move(other.storageElement)),
-          storageScale(std::move(other.storageScale)),
-          storageBias(std::move(other.storageBias))
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::BlockMatrix(BlockMatrix&& other) noexcept
+        : m_rows(other.m_rows), m_cols(other.m_cols), storageElement(std::move(other.storageElement)), storageScale(std::move(other.storageScale)), storageBias(std::move(other.storageBias))
     {
-        other.storageElement = bfp::Memory<Element_T>::null(other.storageElement.memType());
-        other.storageScale = bfp::Memory<Scale_T>::null(other.storageScale.memType());
-        other.storageBias = bfp::Memory<Bias_T>::null(other.storageBias.memType());
+        other.m_rows = 0;
+        other.m_cols = 0;
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>&
-    BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::operator=(BlockMatrix&& other) noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>&
+    BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::operator=(BlockMatrix&& other) noexcept
     {
         if (this != &other)
         {
+            m_rows = other.m_rows;
+            m_cols = other.m_cols;
             storageElement.free();
             storageScale.free();
             storageBias.free();
-
             storageElement = std::move(other.storageElement);
             storageScale = std::move(other.storageScale);
             storageBias = std::move(other.storageBias);
 
-            other.storageElement = bfp::Memory<Element_T>::null(other.storageElement.memType());
-            other.storageScale = bfp::Memory<Scale_T>::null(other.storageScale.memType());
-            other.storageBias = bfp::Memory<Bias_T>::null(other.storageBias.memType());
+            other.m_rows = 0;
+            other.m_cols = 0;
         }
         return *this;
     }
 
     // ===== Destructor =====
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::~BlockMatrix()
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::~BlockMatrix()
     {
         storageElement.free();
         storageScale.free();
@@ -178,75 +196,76 @@ namespace bfp
     }
 
     // ===== Accessors =====
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr Element_T* BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::elements() noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr Element_T* BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::elements() noexcept
     {
         return storageElement.ptr();
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr const Element_T* BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::elements() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr const Element_T* BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::elements() const noexcept
     {
         return storageElement.ptr();
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr Scale_T* BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::scales() noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr Scale_T* BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::scales() noexcept
     {
         return storageScale.ptr();
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr const Scale_T* BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::scales() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr const Scale_T* BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::scales() const noexcept
     {
         return storageScale.ptr();
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr Bias_T* BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::biases() noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr Bias_T* BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::biases() noexcept
     {
         return storageBias.ptr();
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr const Bias_T* BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::biases() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr const Bias_T* BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::biases() const noexcept
     {
         return storageBias.ptr();
     }
 
     // ===== Size / dims =====
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr std::size_t BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::rows() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr std::size_t BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::rows() const noexcept
     {
-        return static_cast<std::size_t>(Rows);
+        return m_rows;
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr std::size_t BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::cols() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr std::size_t BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::cols() const noexcept
     {
-        return static_cast<std::size_t>(Cols);
+        return m_cols;
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr std::size_t BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::size() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr std::size_t BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::size() const noexcept
     {
-        return static_cast<std::size_t>(Rows * Cols);
+        return m_rows * m_cols;
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr std::size_t BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::blockCount() const noexcept
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr std::size_t BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::blockCount() const noexcept
     {
-        return static_cast<std::size_t>((Rows * Cols) / BlockSize);
+        return (m_rows * m_cols) / BlockSize;
     }
 
-    template<int Rows, int Cols, int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr const float BlockMatrix<Rows, Cols, BlockSize, Element_T, Scale_T, Bias_T>::operator()(std::size_t row, std::size_t col) const noexcept
+    // ===== Value access =====
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr const float BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::operator()(std::size_t row, std::size_t col) const noexcept
     {
-        assert(row < Rows && col < Cols);
+        assert(row < m_rows && col < m_cols);
 
-        // Column-major layout
-        const size_t idx = col * Rows + row;
+        const size_t idx = col * m_rows + row; // column-major
         const size_t b = idx / BlockSize;
         return static_cast<float>(storageElement[idx]) * static_cast<float>(storageScale[b]) + static_cast<float>(storageBias[b]);
     }
+
 }

@@ -440,6 +440,7 @@ namespace bfp
                     BFP_UNREACHABLE();
                 }
                 reset();
+		owned = false;
             }
         }
 

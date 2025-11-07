@@ -202,7 +202,7 @@ static void BM_Scalar_FP8_AssignDiv(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * 2);
 }
 
-static void BM_tensor_FP32_Vector_Dot(benchmark::State& state)
+static void BM_tensor_FP32_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
     constexpr int N = 65536;
@@ -230,7 +230,7 @@ static void BM_tensor_FP32_Vector_Dot(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-static void BM_tensor_FP32_Vector_DotNaive(benchmark::State& state)
+static void BM_tensor_FP32_Vector_DotManual(benchmark::State& state)
 {
     // Initialize two float vectors with random values
     constexpr int N = 65536;
@@ -258,7 +258,7 @@ static void BM_tensor_FP32_Vector_DotNaive(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-static void BM_tensor_FP8_Vector_Dot(benchmark::State& state)
+static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
     constexpr int N = 65536;
@@ -358,9 +358,9 @@ BENCHMARK(BM_Scalar_FP32_Div)->Name("Scalar/FP32/Div");
 BENCHMARK(BM_Scalar_FP8_Div)->Name("Scalar/FP8/Div");
 BENCHMARK(BM_Scalar_FP32_AssignDiv)->Name("Scalar/FP32/AssignDiv");
 BENCHMARK(BM_Scalar_FP8_AssignDiv)->Name("Scalar/FP8/AssignDiv");
-BENCHMARK(BM_tensor_FP32_Vector_Dot)->Name("Tensor/FP32/Vector_Dot");
-BENCHMARK(BM_tensor_FP32_Vector_DotNaive)->Name("Tensor/FP32/Vector_DotNaive");
-BENCHMARK(BM_tensor_FP8_Vector_Dot)->Name("Tensor/FP8/BlockVector_Dot");
-BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_DotManual");
+BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
+BENCHMARK(BM_tensor_FP32_Vector_DotManual)->Name("Tensor/FP32/Vector_Dot_Manual");
+BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
+BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
 
 BENCHMARK_MAIN();
