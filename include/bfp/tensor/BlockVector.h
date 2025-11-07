@@ -9,6 +9,8 @@
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicVector.h"
 
+#include "bfp/kernel/FP8_CBlasKernel.h"
+
 namespace bfp
 {
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
@@ -258,21 +260,22 @@ namespace bfp
         const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept
     {
         assert(length == other.size());
-        float result = 0.0f;
-        for (std::size_t i = 0; i < length; i += BlockSize)
-        {
-            const std::size_t blockEnd = std::min(i + BlockSize, length);
-            alignas(32) float aBlock[BlockSize];
-            alignas(32) float bBlock[BlockSize];
 
-            for (std::size_t j = i; j < blockEnd; ++j)
-            {
-                aBlock[j - i] = (*this)(j);
-                bBlock[j - i] = other(j);
-            }
+	float result;
 
-            result += cblas_sdot(static_cast<int>(blockEnd - i), aBlock, 1, bBlock, 1);
-        }
+	// TODO: to be called via Handler
+	
+	kernel::CBlasKernelFloat8<BlockSize> kernel;
+
+	kernel.dot(length,
+					  storageElement.ptr(),
+					  storageScale.ptr(),
+					  storageBias.ptr(), 1,
+					  other.storageElement.ptr(),
+					  other.storageScale.ptr(),
+					  other.storageBias.ptr(), 1,
+					  &result);
+    
         return result;
     }
 
