@@ -1,9 +1,6 @@
 #include "bfp/Memory.h"
 #include "bfp/storage/TensorData.h"
-#include "bfp/tensor/BasicVector.h"
-#include "bfp/tensor/BlockVector.h"
-#include "bfp/tensor/BasicMatrix.h"
-#include "bfp/tensor/BlockMatrix.h"
+#include "bfp/Tensor.h"
 
 #include <algorithm>
 #include <numeric>
@@ -160,6 +157,38 @@ TEST(Tensor, VectorFloat32Dot)
     EXPECT_FLOAT_EQ(result3, 9.0f) << "Dot product error with non-owning vector";
 }
 
+TEST(Tensor, VectorOperators)
+{
+    bfp::Vector<float> v1 = {1.f, 2.f, 3.f};
+    bfp::Vector<float> v2 = {4.f, 5.f, 6.f};
+
+    // ----- operator+ -----
+    bfp::Vector<float> v_add = v1 + v2;
+    EXPECT_FLOAT_EQ(v_add[0], 5.f);
+    EXPECT_FLOAT_EQ(v_add[1], 7.f);
+    EXPECT_FLOAT_EQ(v_add[2], 9.f);
+
+    // ----- operator- -----
+    bfp::Vector<float> v_sub = v2 - v1;
+    EXPECT_FLOAT_EQ(v_sub[0], 3.f);
+    EXPECT_FLOAT_EQ(v_sub[1], 3.f);
+    EXPECT_FLOAT_EQ(v_sub[2], 3.f);
+
+    // ----- operator+= -----
+    bfp::Vector<float> v3 = v1;
+    v3 += v2;
+    EXPECT_FLOAT_EQ(v3[0], 5.f);
+    EXPECT_FLOAT_EQ(v3[1], 7.f);
+    EXPECT_FLOAT_EQ(v3[2], 9.f);
+
+    // ----- operator-= -----
+    bfp::Vector<float> v4 = v3;
+    v4 -= v2;
+    EXPECT_FLOAT_EQ(v4[0], 1.f);
+    EXPECT_FLOAT_EQ(v4[1], 2.f);
+    EXPECT_FLOAT_EQ(v4[2], 3.f);
+}
+
 TEST(Tensor, Matrix)
 {
     bfp::Matrix<double> a(3, 1);
@@ -280,6 +309,79 @@ TEST(Tensor, Matrix2)
     EXPECT_DEATH(mat9[2][0], ".*") << "Out-of-bounds row access did not crash";
     EXPECT_DEATH(mat9[0][2], ".*") << "Out-of-bounds column access did not crash";
 #endif
+}
+
+TEST(Tensor, MatrixOperators)
+{
+    bfp::Matrix<float> A = {{1.f, 2.f}, {3.f, 4.f}}; // 2x2
+    bfp::Matrix<float> B = {{5.f, 6.f}, {7.f, 8.f}}; // 2x2
+
+    // ----- operator+ -----
+    bfp::Matrix<float> C_add = A + B;
+    EXPECT_FLOAT_EQ(C_add[0][0], 6.f);
+    EXPECT_FLOAT_EQ(C_add[0][1], 8.f);
+    EXPECT_FLOAT_EQ(C_add[1][0], 10.f);
+    EXPECT_FLOAT_EQ(C_add[1][1], 12.f);
+
+    // ----- operator- -----
+    bfp::Matrix<float> C_sub = B - A;
+    EXPECT_FLOAT_EQ(C_sub[0][0], 4.f);
+    EXPECT_FLOAT_EQ(C_sub[0][1], 4.f);
+    EXPECT_FLOAT_EQ(C_sub[1][0], 4.f);
+    EXPECT_FLOAT_EQ(C_sub[1][1], 4.f);
+
+    // ----- operator+= -----
+    bfp::Matrix<float> D = A;
+    D += B;
+    EXPECT_FLOAT_EQ(D[0][0], 6.f);
+    EXPECT_FLOAT_EQ(D[0][1], 8.f);
+    EXPECT_FLOAT_EQ(D[1][0], 10.f);
+    EXPECT_FLOAT_EQ(D[1][1], 12.f);
+
+    // ----- operator-= -----
+    bfp::Matrix<float> E = D;
+    E -= B;
+    EXPECT_FLOAT_EQ(E[0][0], 1.f);
+    EXPECT_FLOAT_EQ(E[0][1], 2.f);
+    EXPECT_FLOAT_EQ(E[1][0], 3.f);
+    EXPECT_FLOAT_EQ(E[1][1], 4.f);
+}
+
+TEST(Tensor, MatrixVectorMultiplication)
+{
+    bfp::Matrix<float> A = {{1.f, 2.f}, {3.f, 4.f}}; // 2x2
+    bfp::Vector<float> x = {5.f, 6.f};               // size 2
+
+    bfp::Vector<float> y = A * x; // matrix-vector multiply
+    // y[0] = 1*5 + 2*6 = 17
+    // y[1] = 3*5 + 4*6 = 39
+    EXPECT_FLOAT_EQ(y[0], 17.f);
+    EXPECT_FLOAT_EQ(y[1], 39.f);
+}
+
+TEST(Tensor, MatrixMatrixMultiplication)
+{
+    bfp::Matrix<float> A = {{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}}; // 2x3
+    bfp::Matrix<float> B = {{7.f, 8.f}, {9.f, 10.f}, {11.f, 12.f}}; // 3x2
+
+    bfp::Matrix<float> C = A * B; // 2x2 result
+
+    // C[0][0] = 1*7 + 2*9 + 3*11 = 58
+    // C[0][1] = 1*8 + 2*10 + 3*12 = 64
+    // C[1][0] = 4*7 + 5*9 + 6*11 = 139
+    // C[1][1] = 4*8 + 5*10 + 6*12 = 154
+    EXPECT_FLOAT_EQ(C[0][0], 58.f);
+    EXPECT_FLOAT_EQ(C[0][1], 64.f);
+    EXPECT_FLOAT_EQ(C[1][0], 139.f);
+    EXPECT_FLOAT_EQ(C[1][1], 154.f);
+
+    // ----- operator*= -----
+    bfp::Matrix<float> D = A;
+    D *= B;
+    EXPECT_FLOAT_EQ(D[0][0], 58.f);
+    EXPECT_FLOAT_EQ(D[0][1], 64.f);
+    EXPECT_FLOAT_EQ(D[1][0], 139.f);
+    EXPECT_FLOAT_EQ(D[1][1], 154.f);
 }
 
 TEST(Tensor, BlockVector)

@@ -79,6 +79,7 @@ namespace bfp
         constexpr RowProxy operator[](std::size_t row) noexcept;
         constexpr const RowProxy operator[](std::size_t row) const noexcept;
 
+
         // ===== Functions =====
         constexpr void setZero() noexcept;
         constexpr void setValue(const T& value) noexcept;

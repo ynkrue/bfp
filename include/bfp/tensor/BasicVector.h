@@ -1,14 +1,13 @@
 #pragma once
 
 #include <cassert>
-#include <cblas.h>
 #include <algorithm>
 #include <initializer_list>
 #include <utility>
 
 #include "bfp/Memory.h"
-
 #include "bfp/kernel/CBlasKernel.h"
+
 
 namespace bfp
 {
@@ -62,7 +61,7 @@ namespace bfp
         constexpr const T& operator[](std::size_t i) const noexcept;
 
         // ===== Dot product =====
-        constexpr T dot(const Vector<T>& other) const noexcept;
+      constexpr T dot(const Vector<T>& other) const noexcept;
         template<typename U>
         constexpr T dot_naive(const Vector<U>& other) const noexcept;
 
@@ -240,7 +239,7 @@ namespace bfp
     {
         assert(length == other.size());
 
-	float result;
+	T result;
 
 	// TODO: to be called via Handler
 	
@@ -251,17 +250,6 @@ namespace bfp
 					  other.storage.ptr(), 1,
 					  &result);
     
-        return result;
-    }
-
-    template<typename T>
-    template<typename U>
-    constexpr T Vector<T>::dot_naive(const Vector<U>& other) const noexcept
-    {
-        assert(length == other.size());
-        T result{};
-        for (std::size_t i = 0; i < length; ++i)
-            result += static_cast<T>(data()[i]) * static_cast<T>(other.data()[i]);
         return result;
     }
 

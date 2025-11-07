@@ -230,34 +230,6 @@ static void BM_tensor_FP32_Vector_DotBlas(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-static void BM_tensor_FP32_Vector_DotManual(benchmark::State& state)
-{
-    // Initialize two float vectors with random values
-    constexpr int N = 65536;
-    bfp::Vector<float> a(N);
-    bfp::Vector<float> b(N);
-
-    for (int i = 0; i < N; ++i)
-    {
-        a[i] = distrib(gen);
-        b[i] = distrib(gen);
-    }
-
-    for (auto _ : state)
-    {
-        // Compute dot product
-        float result = a.dot_naive(b);
-
-        // Prevent compiler optimization
-        benchmark::DoNotOptimize(result);
-        benchmark::DoNotOptimize(a);
-        benchmark::DoNotOptimize(b);
-    }
-
-    // Optional: report items processed (1 dot product per iteration counts as N ops)
-    state.SetItemsProcessed(state.iterations() * N);
-}
-
 static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
@@ -289,7 +261,7 @@ static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
     for (auto _ : state)
     {
         // Compute dot product
-        float result = a.dot(b);
+      float result = a.dot(b,true);
 
         // Prevent compiler optimization
         benchmark::DoNotOptimize(result);
@@ -332,7 +304,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     for (auto _ : state)
     {
         // Compute dot product
-        float result = a.dot_manual(b);
+        float result = a.dot(b);
 
         // Prevent compiler optimization
         benchmark::DoNotOptimize(result);
@@ -359,7 +331,6 @@ BENCHMARK(BM_Scalar_FP8_Div)->Name("Scalar/FP8/Div");
 BENCHMARK(BM_Scalar_FP32_AssignDiv)->Name("Scalar/FP32/AssignDiv");
 BENCHMARK(BM_Scalar_FP8_AssignDiv)->Name("Scalar/FP8/AssignDiv");
 BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
-BENCHMARK(BM_tensor_FP32_Vector_DotManual)->Name("Tensor/FP32/Vector_Dot_Manual");
 BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
 BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
 
