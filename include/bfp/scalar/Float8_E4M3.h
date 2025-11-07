@@ -3,6 +3,7 @@
 #include <bit>
 #include <limits>
 #include <cstdint>
+#include <cmath>
 
 namespace bfp
 {
@@ -62,7 +63,7 @@ namespace bfp
             {
                 // Denormalised, input number is smaller than the smallest fp8 normal number
                 inputBit =
-                    std::bit_cast<uint32_t>(input + std::bit_cast<float>(denormMask));
+                    std::bit_cast<uint32_t>(std::abs(input) + std::bit_cast<float>(denormMask));
                 this->value = static_cast<uint8_t>(inputBit - denormMask);
             }
             else [[likely]]
@@ -79,10 +80,9 @@ namespace bfp
                 // trunctate number, shift it from bits 26-20 to bits 6-0
                 this->value = static_cast<uint8_t>(inputBit >> 20);
             }
-
-            // shift sign by 24 to move from bit 31 to bit 7 and add it to result
-            this->value |= static_cast<uint8_t>(sign >> 24);
         }
+        // shift sign by 24 to move from bit 31 to bit 7 and add it to result
+        this->value |= static_cast<uint8_t>(sign >> 24);
     }
 
     constexpr inline float Float8_E4M3::decode(void) const noexcept
@@ -99,6 +99,7 @@ namespace bfp
         const uint8_t mant = valueBit & 0x07;
 
         float result;
+
         if (exp == 0) [[unlikely]]
         {
             // Denormalized, hardcode float values in a look up table
@@ -138,7 +139,7 @@ namespace bfp
             }
             else [[likely]]
             {
-                uint32_t valueLongBit = static_cast<uint32_t>(valueBit);
+                uint32_t valueLongBit = static_cast<uint32_t>(valueBit & 0x7F);
                 result = std::bit_cast<float>((valueLongBit << 20) + exponentBiasAdjust);
             }
         }

@@ -173,8 +173,6 @@ namespace bfp
             storageElement = std::move(other.storageElement);
             storageScale = std::move(other.storageScale);
             storageBias = std::move(other.storageBias);
-
-            other.length = 0;
         }
         return *this;
     }

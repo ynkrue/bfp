@@ -1,9 +1,7 @@
 #pragma once
 
 #include <concepts>
-#include <exception>
 #include <functional>
-#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -14,98 +12,9 @@
 #include <memory>
 #endif
 
-namespace bfp
-{
-    /**
-     * Base class for all errors.
-     * \details Use the makeError<T> function to create errors
-     */
-    class Error : public std::exception
-    {
-    public:
-        std::string errorMessage = "Unknown error";
-
-        virtual ~Error() = default;
-        const char* what() const noexcept override
-        {
-            return errorMessage.c_str();
-        }
-    };
-
-    /**
-     * Create an error of type T with a given message
-     * \tparam T Type of error to create, must be derived from Error.
-     * \tparam Args Types of arguments to pass to the constructor of T.
-     * \param message Error message.
-     * \param args Arguments to pass to the constructor of T.
-     * \return Instance of T with the given message.
-     */
-    template<typename T, typename... Args>
-    T makeError(const std::string& message, Args... args)
-        requires(std::is_base_of_v<Error, T>)
-    {
-        T err(std::forward<Args>(args)...);
-        err.errorMessage = message;
-        return err;
-    }
-
-#if BFP_CUDA_ENABLED
-    /**
-     * Wraper for CUDA errors
-     */
-    struct CudaError : public Error
-    {
-        cudaError_t cuError;
-        virtual ~CudaError() = default;
-        CudaError(cudaError_t err): cuError(err) {}
-    };
-
-    /**
-     * Wraper for CUBLAS errors
-     */
-    struct CublasError : public Error
-    {
-        cublasStatus_t cublasStatus;
-        virtual ~CublasError() = default;
-        CublasError(cublasStatus_t status): cublasStatus(status) {}
-    };
-#endif
-}
-
-#if BFP_CUDA_ENABLED
-/**
- * Evaluates `call` and throws a `bfp::CudaError` if the result
- * is not `cudaSuccess`.
- */
-#define BFP_CUDA_CHECK(call)                                                                            \
-    do                                                                                                  \
-    {                                                                                                   \
-        cudaError_t err = (call);                                                                       \
-        if (err != cudaSuccess)                                                                         \
-        {                                                                                               \
-            throw bfp::makeError<bfp::CudaError>(                                                       \
-                "BFP CUDA Error at " + std::string(__FILE__) + ":" + std::to_string(__LINE__) + " - " + \
-                    std::string(cudaGetErrorString(err)),                                               \
-                err);                                                                                   \
-        }                                                                                               \
-    } while (0)
-
-/**
- * Evaluates `call` and throws a `bfp::CublasError` if the result
- * is not `CUBLAS_STATUS_SUCCESS`.
- */
-#define BFP_CUBLAS_CHECK(call)                                                                   \
-    do                                                                                           \
-    {                                                                                            \
-        cublasStatus_t status = (call);                                                          \
-        if (status != CUBLAS_STATUS_SUCCESS)                                                     \
-        {                                                                                        \
-            throw bfp::makeError<bfp::CublasError>(                                              \
-                "BFP cuBLAS Error at " + std::string(__FILE__) + ":" + std::to_string(__LINE__), \
-                status);                                                                         \
-        }                                                                                        \
-    } while (0)
-#endif
+#include "bfp/kernel/KernelBase.h"
+#include "bfp/kernel/CBlasKernel.h"
+#include "bfp/utils.h"
 
 namespace bfp
 {
@@ -171,6 +80,15 @@ namespace bfp
         { h.getStream() } -> std::same_as<typename H::StreamRef_t>;
     };
 
+    /** Memory types supported by `Memory<T>` */
+    enum class MemoryType
+    {
+        HOST,
+#if BFP_CUDA_ENABLED
+        DEVICE
+#endif
+    };
+
     namespace details
     {
         /**
@@ -222,6 +140,34 @@ namespace bfp
 
             void setStream(StreamRef_t s) { stream = std::move(s); }
             StreamRef_t getStream() { return stream; }
+
+            template<typename T>
+                requires(std::same_as<T, double>)
+            kernel::KernelBase<double>& getKernels(MemoryType memType)
+            {
+                static kernel::CBlasKernel<double> cblasKernel{};
+                switch (memType)
+                {
+                case MemoryType::HOST:
+                    return cblasKernel;
+                default:
+                    BFP_UNREACHABLE();
+                }
+            }
+
+            template<typename T>
+                requires(std::same_as<T, float>)
+            kernel::KernelBase<float>& getKernels(MemoryType memType)
+            {
+                static kernel::CBlasKernel<float> cblasKernel{};
+                switch (memType)
+                {
+                case MemoryType::HOST:
+                    return cblasKernel;
+                default:
+                    BFP_UNREACHABLE();
+                }
+            }
         };
         static_assert(HandlerConcept<DummyHandler>);
 
@@ -393,6 +339,11 @@ namespace bfp
                     }
                 }
 
+                kernel::CBlasKernel<double> cblasDKernel{};
+                kernel::CBlasKernel<float> cblasSKernel{};
+                kernel::CBlasKernel<std::complex<float>> cblasCKernel{};
+                kernel::CBlasKernel<std::complex<double>> cblasZKernel{};
+
             public:
                 using StreamRef_t = cu::StreamRef;
 
@@ -438,6 +389,37 @@ namespace bfp
                 {
                     cublas_handle = h;
                     sync_handles();
+                }
+
+                template<typename T>
+                    requires(std::same_as<T, double>)
+                kernel::KernelBase<double>& getKernels(MemoryType memType)
+                {
+                    switch (memType)
+                    {
+                    case MemoryType::HOST:
+                        return cblasDKernel;
+                    case MemoryType::DEVICE:
+                        assert(!"TODO");
+                    default:
+                        BFP_UNREACHABLE();
+                    }
+                }
+
+                template<typename T>
+                    requires(std::same_as<T, float>)
+                kernel::KernelBase<float>& getKernels(MemoryType memType)
+                {
+                    static kernel::CBlasKernel<float> cblasKernel{};
+                    switch (memType)
+                    {
+                    case MemoryType::HOST:
+                        return cblasSKernel;
+                    case MemoryType::DEVICE:
+                        assert(!"TODO");
+                    default:
+                        BFP_UNREACHABLE();
+                    }
                 }
             };
             static_assert(HandlerConcept<Handler>);
