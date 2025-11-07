@@ -3,393 +3,146 @@
 #include "bfp/kernel/KernelBase.h"
 
 #include <cblas.h>
+#include <omp.h>
 #include <cassert> // For assert()
 #include <complex> // For std::complex
 
 namespace bfp::kernel
 {
-    /**
-     * @brief Helper to map the abstract KernelMatOp to the CBLAS enum.
-     *
-     * The enum values in KernelBase are based on cuBLAS (N=0, T=1, C=2),
-     * but the standard CBLAS enums (CblasNoTrans, CblasTrans) have
-     * different integer values.
-     */
-    inline CBLAS_TRANSPOSE toCblasTranspose(KernelMatOp op)
-    {
-        switch (op)
-        {
-        case KernelMatOp::N:
-            return CblasNoTrans;
-        case KernelMatOp::T:
-            return CblasTrans;
-        case KernelMatOp::C: // HERMITAN
-            return CblasConjTrans;
-        case KernelMatOp::CONJG:
-        default:
-            // CONJG is noted as "not supported" in the base class.
-            assert(false && "Unsupported KernelMatOp::CONJG or invalid value.");
-            return CblasNoTrans;
-        }
-    }
 
-    // --- Base Template Declaration ---
-    template<typename S>
-    class CBlasKernel;
-
-    // Assume Row-Major layout for all specializations
-    static constexpr CBLAS_ORDER kCBlasOrder = CblasColMajor;
-
-    // --- Specialization for <float> ---
-    template<>
-    class CBlasKernel<float> : public KernelBase<float>
+    template<int BlockSize>
+    class ManualKernelFloat8 : public KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     {
     public:
-        virtual ~CBlasKernel() {}
+        virtual ~ManualKernelFloat8() {}
 
+    public:
+        // ----------------------
+        // Level 1: Vector ops
+        // ----------------------
         virtual void scale(int n,
-                           const float* alpha,
-                           float* x, int incx) override
+                           const float* __restrict__ alpha,
+                           Float8_E4M3* __restrict__ x_elements,
+                           float* __restrict__ x_scales,
+                           float* __restrict__ x_biases,
+                           int incx) override
         {
-            cblas_sscal(n, *alpha, x, incx);
+
+            const std::size_t end = n / BlockSize;
+#pragma omp unroll partial(16)
+            for (std::size_t i = 0; i < end; ++i)
+            {
+                x_scales[i] *= *alpha;
+            }
         }
 
         virtual void axpy(int n,
-                          const float* alpha,
-                          const float* x, int incx,
-                          float* y, int incy) override
+                          const float* __restrict__ alpha,
+                          const Float8_E4M3* __restrict__ x_elements,
+                          const float* __restrict__ x_scales,
+                          const float* __restrict__ x_biases, int incx,
+                          Float8_E4M3* __restrict__ y_elements,
+                          float* __restrict__ y_scales,
+                          float* __restrict__ y_biases, int incy) override
         {
-            cblas_saxpy(n, *alpha, x, incx, y, incy);
+            // TODO: Not implmeneted yet
         }
 
         virtual void copy(int n,
-                          const float* x, int incx,
-                          float* y, int incy) override
+                          const Float8_E4M3* __restrict__ x_elements,
+                          const float* __restrict__ x_scales,
+                          const float* __restrict__ x_biases, int incx,
+                          Float8_E4M3* __restrict__ y_elements,
+                          float* __restrict__ y_scales,
+                          float* __restrict__ y_biases, int incy) override
         {
-            cblas_scopy(n, x, incx, y, incy);
+            // TODO: Not implmeneted yet
         }
 
         virtual void swap(int n,
-                          float* x, int incx,
-                          float* y, int incy) override
+                          Float8_E4M3* __restrict__ x_elements,
+                          float* __restrict__ x_scales,
+                          float* __restrict__ x_biases, int incx,
+                          Float8_E4M3* __restrict__ y_elements,
+                          float* __restrict__ y_scales,
+                          float* __restrict__ y_biases, int incy) override
         {
-            cblas_sswap(n, x, incx, y, incy);
+            // TODO: Not implmeneted yet
         }
 
         virtual void dot(int n,
-                         const float* x, int incx,
-                         const float* y, int incy,
-                         float* result) override
+                         const Float8_E4M3* __restrict__ x_elements,
+                         const float* __restrict__ x_scales,
+                         const float* __restrict__ x_biases, int incx,
+                         const Float8_E4M3* __restrict__ y_elements,
+                         const float* __restrict__ y_scales,
+                         const float* __restrict__ y_biases, int incy,
+                         float* __restrict__ result) override
         {
-            *result = cblas_sdot(n, x, incx, y, incy);
+
+            float res = 0.f;
+	    const std::size_t blocks = n/BlockSize;
+
+#pragma omp parallel for reduction(+ : res)
+            for (std::size_t b = 0; b < blocks; ++b)
+            {
+                const int start = b * BlockSize;
+                const int end = std::min(start + BlockSize, n);
+
+                float scaleA = static_cast<float>(x_scales[b]);
+                float scaleB = static_cast<float>(y_scales[b]);
+                float biasA = static_cast<float>(x_biases[b]);
+                float biasB = static_cast<float>(y_biases[b]);
+
+                float blockResult = 0.0f;
+#pragma omp unroll partial(16)
+                for (std::size_t j = start; j < end; ++j)
+                    blockResult += static_cast<float>(x_elements[j]) * static_cast<float>(y_elements[j]);
+
+                res += blockResult * scaleA * scaleB;
+                res += (end - start) * biasA * biasB;
+            }
+            *result = res;
         }
 
-        virtual void gemm(
-            KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
-            const float* alpha,
-            const float* A, int lda,
-            const float* B, int ldb,
-            const float* beta,
-            float* C, int ldc) override
+        // ----------------------
+        // GEMM
+        // ----------------------
+        virtual void gemm(KernelMatOp transa, KernelMatOp transb,
+                          int m, int n, int k,
+                          const float* __restrict__ alpha,
+                          const Float8_E4M3* __restrict__ A_elements,
+                          const float* __restrict__ A_scales,
+                          const float* __restrict__ A_biases, int lda,
+                          const Float8_E4M3* __restrict__ B_elements,
+                          const float* __restrict__ B_scales,
+                          const float* __restrict__ B_biases, int ldb,
+                          const float* __restrict__ beta,
+                          Float8_E4M3* __restrict__ C_elements,
+                          float* __restrict__ C_scales,
+                          float* __restrict__ C_biases, int ldc) override
         {
-            cblas_sgemm(kCBlasOrder,
-                        toCblasTranspose(transa),
-                        toCblasTranspose(transb),
-                        m, n, k,
-                        *alpha,
-                        A, lda,
-                        B, ldb,
-                        *beta,
-                        C, ldc);
+            // TODO: Not implmeneted yet
         }
 
-        virtual void gemv(
-            KernelMatOp trans,
-            int m, int n,
-            const float* alpha,
-            const float* A, int lda,
-            const float* x, int incx,
-            const float* beta,
-            float* y, int incy) override
+        // ----------------------
+        // GEMV
+        // ----------------------
+        virtual void gemv(KernelMatOp trans,
+                          int m, int n,
+                          const float* __restrict__ alpha,
+                          const Float8_E4M3* __restrict__ A_elements,
+                          const float* __restrict__ A_scales,
+                          const float* __restrict__ A_biases, int lda,
+                          const Float8_E4M3* __restrict__ x_elements,
+                          const float* __restrict__ x_scales,
+                          const float* __restrict__ x_biases, int incx,
+                          const float* __restrict__ beta,
+                          Float8_E4M3* __restrict__ y_elements,
+                          float* __restrict__ y_scales,
+                          float* __restrict__ y_biases, int incy) override
         {
-            cblas_sgemv(kCBlasOrder,
-                        toCblasTranspose(trans),
-                        m, n,
-                        *alpha,
-                        A, lda,
-                        x, incx,
-                        *beta,
-                        y, incy);
-        }
-    };
-
-    // --- Specialization for <double> ---
-    template<>
-    class CBlasKernel<double> : public KernelBase<double>
-    {
-    public:
-        virtual ~CBlasKernel() {}
-
-        virtual void scale(int n,
-                           const double* alpha,
-                           double* x, int incx) override
-        {
-            cblas_dscal(n, *alpha, x, incx);
-        }
-
-        virtual void axpy(int n,
-                          const double* alpha,
-                          const double* x, int incx,
-                          double* y, int incy) override
-        {
-            cblas_daxpy(n, *alpha, x, incx, y, incy);
-        }
-
-        virtual void copy(int n,
-                          const double* x, int incx,
-                          double* y, int incy) override
-        {
-            cblas_dcopy(n, x, incx, y, incy);
-        }
-
-        virtual void swap(int n,
-                          double* x, int incx,
-                          double* y, int incy) override
-        {
-            cblas_dswap(n, x, incx, y, incy);
-        }
-
-        virtual void dot(int n,
-                         const double* x, int incx,
-                         const double* y, int incy,
-                         double* result) override
-        {
-            *result = cblas_ddot(n, x, incx, y, incy);
-        }
-
-        virtual void gemm(
-            KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
-            const double* alpha,
-            const double* A, int lda,
-            const double* B, int ldb,
-            const double* beta,
-            double* C, int ldc) override
-        {
-            cblas_dgemm(kCBlasOrder,
-                        toCblasTranspose(transa),
-                        toCblasTranspose(transb),
-                        m, n, k,
-                        *alpha,
-                        A, lda,
-                        B, ldb,
-                        *beta,
-                        C, ldc);
-        }
-
-        virtual void gemv(
-            KernelMatOp trans,
-            int m, int n,
-            const double* alpha,
-            const double* A, int lda,
-            const double* x, int incx,
-            const double* beta,
-            double* y, int incy) override
-        {
-            cblas_dgemv(kCBlasOrder,
-                        toCblasTranspose(trans),
-                        m, n,
-                        *alpha,
-                        A, lda,
-                        x, incx,
-                        *beta,
-                        y, incy);
-        }
-    };
-
-    // --- Specialization for <std::complex<float>> ---
-    template<>
-    class CBlasKernel<std::complex<float>> : public KernelBase<std::complex<float>>
-    {
-    public:
-        virtual ~CBlasKernel() {}
-
-        virtual void scale(int n,
-                           const std::complex<float>* alpha,
-                           std::complex<float>* x, int incx) override
-        {
-            // CBLAS complex functions take void* for complex scalar args
-            cblas_cscal(n, reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<void*>(x), incx);
-        }
-
-        virtual void axpy(int n,
-                          const std::complex<float>* alpha,
-                          const std::complex<float>* x, int incx,
-                          std::complex<float>* y, int incy) override
-        {
-            cblas_caxpy(n, reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<const void*>(x), incx,
-                        reinterpret_cast<void*>(y), incy);
-        }
-
-        virtual void copy(int n,
-                          const std::complex<float>* x, int incx,
-                          std::complex<float>* y, int incy) override
-        {
-            cblas_ccopy(n, reinterpret_cast<const void*>(x), incx,
-                        reinterpret_cast<void*>(y), incy);
-        }
-
-        virtual void swap(int n,
-                          std::complex<float>* x, int incx,
-                          std::complex<float>* y, int incy) override
-        {
-            cblas_cswap(n, reinterpret_cast<void*>(x), incx,
-                        reinterpret_cast<void*>(y), incy);
-        }
-
-        virtual void dot(int n,
-                         const std::complex<float>* x, int incx,
-                         const std::complex<float>* y, int incy,
-                         std::complex<float>* result) override
-        {
-            // Use cdotu (unconjugated dot product, x^T * y) as implied by base class
-            cblas_cdotu_sub(n, reinterpret_cast<const void*>(x), incx,
-                            reinterpret_cast<const void*>(y), incy,
-                            reinterpret_cast<void*>(result));
-        }
-
-        virtual void gemm(
-            KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
-            const std::complex<float>* alpha,
-            const std::complex<float>* A, int lda,
-            const std::complex<float>* B, int ldb,
-            const std::complex<float>* beta,
-            std::complex<float>* C, int ldc) override
-        {
-            cblas_cgemm(kCBlasOrder,
-                        toCblasTranspose(transa),
-                        toCblasTranspose(transb),
-                        m, n, k,
-                        reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<const void*>(A), lda,
-                        reinterpret_cast<const void*>(B), ldb,
-                        reinterpret_cast<const void*>(beta),
-                        reinterpret_cast<void*>(C), ldc);
-        }
-
-        virtual void gemv(
-            KernelMatOp trans,
-            int m, int n,
-            const std::complex<float>* alpha,
-            const std::complex<float>* A, int lda,
-            const std::complex<float>* x, int incx,
-            const std::complex<float>* beta,
-            std::complex<float>* y, int incy) override
-        {
-            cblas_cgemv(kCBlasOrder,
-                        toCblasTranspose(trans),
-                        m, n,
-                        reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<const void*>(A), lda,
-                        reinterpret_cast<const void*>(x), incx,
-                        reinterpret_cast<const void*>(beta),
-                        reinterpret_cast<void*>(y), incy);
-        }
-    };
-
-    // --- Specialization for <std::complex<double>> ---
-    template<>
-    class CBlasKernel<std::complex<double>> : public KernelBase<std::complex<double>>
-    {
-    public:
-        virtual ~CBlasKernel() {}
-
-        virtual void scale(int n,
-                           const std::complex<double>* alpha,
-                           std::complex<double>* x, int incx) override
-        {
-            cblas_zscal(n, reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<void*>(x), incx);
-        }
-
-        virtual void axpy(int n,
-                          const std::complex<double>* alpha,
-                          const std::complex<double>* x, int incx,
-                          std::complex<double>* y, int incy) override
-        {
-            cblas_zaxpy(n, reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<const void*>(x), incx,
-                        reinterpret_cast<void*>(y), incy);
-        }
-
-        virtual void copy(int n,
-                          const std::complex<double>* x, int incx,
-                          std::complex<double>* y, int incy) override
-        {
-            cblas_zcopy(n, reinterpret_cast<const void*>(x), incx,
-                        reinterpret_cast<void*>(y), incy);
-        }
-
-        virtual void swap(int n,
-                          std::complex<double>* x, int incx,
-                          std::complex<double>* y, int incy) override
-        {
-            cblas_zswap(n, reinterpret_cast<void*>(x), incx,
-                        reinterpret_cast<void*>(y), incy);
-        }
-
-        virtual void dot(int n,
-                         const std::complex<double>* x, int incx,
-                         const std::complex<double>* y, int incy,
-                         std::complex<double>* result) override
-        {
-            // Use zdotu (unconjugated dot product, x^T * y)
-            cblas_zdotu_sub(n, reinterpret_cast<const void*>(x), incx,
-                            reinterpret_cast<const void*>(y), incy,
-                            reinterpret_cast<void*>(result));
-        }
-
-        virtual void gemm(
-            KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
-            const std::complex<double>* alpha,
-            const std::complex<double>* A, int lda,
-            const std::complex<double>* B, int ldb,
-            const std::complex<double>* beta,
-            std::complex<double>* C, int ldc) override
-        {
-            cblas_zgemm(kCBlasOrder,
-                        toCblasTranspose(transa),
-                        toCblasTranspose(transb),
-                        m, n, k,
-                        reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<const void*>(A), lda,
-                        reinterpret_cast<const void*>(B), ldb,
-                        reinterpret_cast<const void*>(beta),
-                        reinterpret_cast<void*>(C), ldc);
-        }
-
-        virtual void gemv(
-            KernelMatOp trans,
-            int m, int n,
-            const std::complex<double>* alpha,
-            const std::complex<double>* A, int lda,
-            const std::complex<double>* x, int incx,
-            const std::complex<double>* beta,
-            std::complex<double>* y, int incy) override
-        {
-            cblas_zgemv(kCBlasOrder,
-                        toCblasTranspose(trans),
-                        m, n,
-                        reinterpret_cast<const void*>(alpha),
-                        reinterpret_cast<const void*>(A), lda,
-                        reinterpret_cast<const void*>(x), incx,
-                        reinterpret_cast<const void*>(beta),
-                        reinterpret_cast<void*>(y), incy);
+            // TODO: Not implmeneted yet
         }
     };
 

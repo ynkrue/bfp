@@ -1,8 +1,7 @@
 #pragma once
 
 #include <cassert>
-#include <cblas.h>
-#include <omp.h>
+
 #include <algorithm>
 #include <initializer_list>
 
@@ -10,6 +9,7 @@
 #include "bfp/tensor/BasicVector.h"
 
 #include "bfp/kernel/FP8_CBlasKernel.h"
+#include "bfp/kernel/FP8_ManualKernel.h"
 
 namespace bfp
 {
@@ -284,36 +284,21 @@ namespace bfp
         const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept
     {
         assert(length == other.size());
-        float result = 0.0f;
+        	float result;
 
-        const auto* thisE = elements();
-        const auto* otherE = other.elements();
-        const auto* thisS = storageScale.ptr();
-        const auto* otherS = other.storageScale.ptr();
-        const auto* thisB = storageBias.ptr();
-        const auto* otherB = other.storageBias.ptr();
+	// TODO: to be called via Handler
+	
+	kernel::ManualKernelFloat8<BlockSize> kernel;
 
-        const std::size_t blocks = blockCount();
-
-#pragma omp parallel for reduction(+ : result)
-        for (std::size_t b = 0; b < blocks; ++b)
-        {
-            const std::size_t start = b * BlockSize;
-            const std::size_t end = std::min(start + BlockSize, length);
-
-            float scaleA = static_cast<float>(thisS[b]);
-            float scaleB = static_cast<float>(otherS[b]);
-            float biasA = static_cast<float>(thisB[b]);
-            float biasB = static_cast<float>(otherB[b]);
-
-            float blockResult = 0.0f;
-#pragma omp unroll partial(16)
-            for (std::size_t j = start; j < end; ++j)
-                blockResult += static_cast<float>(thisE[j]) * static_cast<float>(otherE[j]);
-
-            result += blockResult * scaleA * scaleB;
-            result += (end - start) * biasA * biasB;
-        }
+	kernel.dot(length,
+					  storageElement.ptr(),
+					  storageScale.ptr(),
+					  storageBias.ptr(), 1,
+					  other.storageElement.ptr(),
+					  other.storageScale.ptr(),
+					  other.storageBias.ptr(), 1,
+					  &result);
+    
         return result;
     }
 }

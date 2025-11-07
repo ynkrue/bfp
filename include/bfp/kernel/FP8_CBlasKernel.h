@@ -17,36 +17,6 @@
 
 namespace bfp::kernel
 {
-    /**
-     * @brief Helper to map the abstract KernelMatOp to the CBLAS enum.
-     *
-     * The enum values in KernelBase are based on cuBLAS (N=0, T=1, C=2),
-     * but the standard CBLAS enums (CblasNoTrans, CblasTrans) have
-     * different integer values.
-     */
-    // inline CBLAS_TRANSPOSE toCblasTranspose(KernelMatOp op)
-    // {
-    //     switch (op)
-    //     {
-    //     case KernelMatOp::N:
-    //         return CblasNoTrans;
-    //     case KernelMatOp::T:
-    //         return CblasTrans;
-    //     case KernelMatOp::C: // HERMITAN
-    //         return CblasConjTrans;
-    //     case KernelMatOp::CONJG:
-    //     default:
-    //         // CONJG is noted as "not supported" in the base class.
-    //         assert(false && "Unsupported KernelMatOp::CONJG or invalid value.");
-    //         return CblasNoTrans;
-    //     }
-    // }
-
-   
-
-    // Assume Col-Major layout for all specializations
-    // static constexpr CBLAS_ORDER kCBlasOrder = CblasColMajor;
-
     template<int BlockSize>
     class CBlasKernelFloat8 : public KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     {
@@ -121,10 +91,10 @@ namespace bfp::kernel
                           float* __restrict__ y_scales,
                           float* __restrict__ y_biases, int incy) override
         {
-	  // TODO: Not implmeneted yet
-	  //cblas_scopy(n, x_elements, incx, y_elements, incy);
-	  // cblas_scopy(n, x_scales, incx, y_scales, incy);
-	  // cblas_scopy(n, x_biases, incx, y_biases, incy);
+            // TODO: Not implmeneted yet
+            // cblas_scopy(n, x_elements, incx, y_elements, incy);
+            // cblas_scopy(n, x_scales, incx, y_scales, incy);
+            // cblas_scopy(n, x_biases, incx, y_biases, incy);
         }
 
         virtual void swap(int n,
