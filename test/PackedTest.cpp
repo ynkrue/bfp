@@ -1,6 +1,7 @@
 #include "benchmark/benchmark.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
+#include "bfp/tensor/BlockVector.h"
 #include <random>
 #include <rapidcheck.h>
 
@@ -107,6 +108,69 @@ TEST(PackedTest, DecodeAllNan)
             std::bit_cast<uint32_t>(result[i]),
             std::bit_cast<uint32_t>(static_cast<float>(values[i])));
     }
+}
+
+TEST(PackedTest, hsum256)
+{
+    alignas(32) float values[8] = {
+        1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0
+    };
+    __m256 vec = _mm256_load_ps(values);
+    float res = PackedE4M3::hsum256PsFast(vec);
+
+    float expected = 0.0;
+    for (int i = 0; i < 8; i++)
+        expected += values[i];
+
+    EXPECT_NEAR(res, expected, 1e-12 * abs(expected));
+}
+
+TEST(PackedTest, dotPackedBlocks)
+{
+    constexpr int BLOCK_SIZE = 2 * 16;
+    constexpr int N = 3 * BLOCK_SIZE;
+
+    PackedE4M3Fp32BlockVec a;
+    PackedE4M3Fp32BlockVec b;
+
+    a.elems = new (std::align_val_t{16}) uint8_t[N];
+    b.elems = new (std::align_val_t{16}) uint8_t[N];
+
+    a.scales = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+    b.scales = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+
+    a.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+    b.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
+    BlockVector<N, BLOCK_SIZE, Float8_E4M3, float, float>
+        blockA(reinterpret_cast<Float8_E4M3*>(a.elems),
+               a.scales,
+               a.biases);
+    BlockVector<N, BLOCK_SIZE, Float8_E4M3, float, float>
+        blockB(reinterpret_cast<Float8_E4M3*>(b.elems),
+               b.scales,
+               b.biases);
+
+    std::uniform_real_distribution<float> distrib(-10, 10);
+    for (int i = 0; i < N; i++)
+    {
+        blockA.elements()[i] = distrib(rng);
+        blockB.elements()[i] = distrib(rng);
+    }
+
+    for (int i = 0; i < N / BLOCK_SIZE; i++)
+    {
+        a.scales[i] = distrib(rng);
+        b.scales[i] = distrib(rng);
+
+        a.biases[i] = distrib(rng);
+        b.biases[i] = distrib(rng);
+    }
+
+
+    float packedRes = PackedE4M3::dotPackedBlocks<BLOCK_SIZE>(a, b, N / BLOCK_SIZE);
+    float expected = blockA.dot_manual(blockB);
+
+    EXPECT_NEAR(packedRes, expected, 1e-6 * abs(expected));
 }
 
 RC_GTEST_PROP(PackedTest, DecodeRandom, ())

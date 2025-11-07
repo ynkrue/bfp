@@ -295,7 +295,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-static void BM_tensor_FP8_Packec_Vector_Dot(benchmark::State& state)
+static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 {
     // Initialize two float vectors with random values
     constexpr int N = 65536;
@@ -331,7 +331,7 @@ static void BM_tensor_FP8_Packec_Vector_Dot(benchmark::State& state)
     for (auto _ : state)
     {
         // Compute dot product
-        float result = bfp::PackedE4M3::dotBd<BLOCK_SIZE>(a, b, N / BLOCK_SIZE);
+        float result = bfp::PackedE4M3::dotPackedBlocks<BLOCK_SIZE>(a, b, N / BLOCK_SIZE);
 
         // Prevent compiler optimization
         benchmark::DoNotOptimize(result);
@@ -355,4 +355,4 @@ BENCHMARK(BM_tensor_FP32_Vector_Dot)->Name("Tensor/FP32/Vector_Dot");
 BENCHMARK(BM_tensor_FP32_Vector_DotNaive)->Name("Tensor/FP32/Vector_DotNaive");
 BENCHMARK(BM_tensor_FP8_Vector_Dot)->Name("Tensor/FP8/BlockVector_Dot");
 BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_DotManual");
-BENCHMARK(BM_tensor_FP8_Packec_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotBd");
+BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");

@@ -110,6 +110,7 @@ namespace bfp
             *out = _mm256_castsi256_ps(resultLow);
         }
 
+    public:
         static float hsum256PsFast(__m256 v)
         {
             __m128 low = _mm256_castps256_ps128(v);    // lower 128
@@ -123,7 +124,6 @@ namespace bfp
             return _mm_cvtss_f32(sums);
         }
 
-    public:
         static inline void decode(__m128i valueBits, __m256* outHigh, __m256* outLow)
         {
 
@@ -196,9 +196,9 @@ namespace bfp
         }
 
         template<size_t B>
-        static float dotBd(const PackedE4M3Fp32BlockVec& a,
-                           const PackedE4M3Fp32BlockVec& b,
-                           size_t numBlocks)
+        static float dotPackedBlocks(const PackedE4M3Fp32BlockVec& a,
+                                     const PackedE4M3Fp32BlockVec& b,
+                                     size_t numBlocks)
         {
             static_assert(B % 16 == 0);
 
@@ -206,8 +206,8 @@ namespace bfp
 
             for (size_t i = 0; i < numBlocks; i++)
             {
-                float bd = blockDot<B>(reinterpret_cast<const __m128i*>(&a.elems[i * 16]),
-                                       reinterpret_cast<const __m128i*>(&b.elems[i * 16]));
+                float bd = blockDot<B>(reinterpret_cast<const __m128i*>(&a.elems[i * B]),
+                                       reinterpret_cast<const __m128i*>(&b.elems[i * B]));
                 result += bd * a.scales[i] * b.scales[i];
                 result += B * a.biases[i] * b.biases[i];
             }
