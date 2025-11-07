@@ -141,12 +141,12 @@ TEST(PackedTest, dotPackedBlocks)
 
     a.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
     b.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
-    BlockVector<N, BLOCK_SIZE, Float8_E4M3, float, float>
-        blockA(reinterpret_cast<Float8_E4M3*>(a.elems),
+    BlockVector<BLOCK_SIZE, Float8_E4M3, float, float>
+      blockA(N, reinterpret_cast<Float8_E4M3*>(a.elems),
                a.scales,
                a.biases);
-    BlockVector<N, BLOCK_SIZE, Float8_E4M3, float, float>
-        blockB(reinterpret_cast<Float8_E4M3*>(b.elems),
+    BlockVector<BLOCK_SIZE, Float8_E4M3, float, float>
+      blockB(N, reinterpret_cast<Float8_E4M3*>(b.elems),
                b.scales,
                b.biases);
 
@@ -168,7 +168,7 @@ TEST(PackedTest, dotPackedBlocks)
 
 
     float packedRes = PackedE4M3::dotPackedBlocks<BLOCK_SIZE>(a, b, N / BLOCK_SIZE);
-    float expected = blockA.dot_manual(blockB);
+    float expected = blockA.dot(blockB);
 
     EXPECT_NEAR(packedRes, expected, 1e-6 * abs(expected));
 }

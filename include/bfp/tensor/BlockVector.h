@@ -26,10 +26,10 @@ namespace bfp
         constexpr BlockVector() noexcept;
         constexpr BlockVector(std::size_t length,
                               bfp::MemoryType memType = bfp::MemoryType::HOST); // allocate new
-        constexpr BlockVector(Element_T* elements,
+        constexpr BlockVector(std::size_t length,
+                              Element_T* elements,
                               Scale_T* scales,
                               Bias_T* biases,
-                              std::size_t length,
                               bfp::MemoryType memType = bfp::MemoryType::HOST); // alias
         constexpr BlockVector(std::initializer_list<Element_T> initElements,
                               std::initializer_list<Scale_T> initScales = {},
@@ -68,7 +68,6 @@ namespace bfp
         // ===== Dot product =====
         constexpr float dot(const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other, bool useBlas = false) const noexcept;
 
-
         // ===== Value access =====
         constexpr float operator()(std::size_t i) const noexcept
         {
@@ -77,7 +76,6 @@ namespace bfp
                        static_cast<float>(storageScale[i / BlockSize]) +
                    static_cast<float>(storageBias[i / BlockSize]);
         }
-
     };
 
     // ===== Constructors =====
@@ -98,7 +96,7 @@ namespace bfp
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     constexpr BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::BlockVector(
-        Element_T* elements, Scale_T* scales, Bias_T* biases, std::size_t len, bfp::MemoryType memType)
+        std::size_t len, Element_T* elements, Scale_T* scales, Bias_T* biases, bfp::MemoryType memType)
         : length(len),
           storageElement(bfp::Memory<Element_T>::wrap(elements, len, false, memType)),
           storageScale(bfp::Memory<Scale_T>::wrap(scales, (len + BlockSize - 1) / BlockSize, false, memType)),
@@ -173,6 +171,8 @@ namespace bfp
             storageElement = std::move(other.storageElement);
             storageScale = std::move(other.storageScale);
             storageBias = std::move(other.storageBias);
+
+            other.length = 0;
         }
         return *this;
     }
@@ -274,13 +274,13 @@ namespace bfp
             kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
         }
         kernel->dot(length,
-                   storageElement.ptr(),
-                   storageScale.ptr(),
-                   storageBias.ptr(), 1,
-                   other.storageElement.ptr(),
-                   other.storageScale.ptr(),
-                   other.storageBias.ptr(), 1,
-                   &result);
+                    storageElement.ptr(),
+                    storageScale.ptr(),
+                    storageBias.ptr(), 1,
+                    other.storageElement.ptr(),
+                    other.storageScale.ptr(),
+                    other.storageBias.ptr(), 1,
+                    &result);
 
         return result;
     }
