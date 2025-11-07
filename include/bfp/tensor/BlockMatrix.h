@@ -72,7 +72,7 @@ namespace bfp
         constexpr std::size_t blockCount() const noexcept; // (Rows*Cols) / BlockSize
 
         // ===== Value access =====
-        constexpr const float operator()(std::size_t row, std::size_t col) const noexcept;
+        constexpr float operator()(std::size_t row, std::size_t col) const noexcept;
     };
 
     // ===== Constructors =====
@@ -259,7 +259,8 @@ namespace bfp
 
     // ===== Value access =====
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr const float BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::operator()(std::size_t row, std::size_t col) const noexcept
+    constexpr float BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T>::operator()(std::size_t row, std::size_t col) const noexcept
+
     {
         assert(row < m_rows && col < m_cols);
 

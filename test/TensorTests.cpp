@@ -1,9 +1,11 @@
+#include "benchmark/benchmark.h"
 #include "bfp/Memory.h"
 #include "bfp/storage/TensorData.h"
 #include "bfp/Tensor.h"
 
 #include <algorithm>
 #include <numeric>
+#include <random>
 #include <vector>
 
 using Float8_E4M3 = bfp::Float8_E4M3;

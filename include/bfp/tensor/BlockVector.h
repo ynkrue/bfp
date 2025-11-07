@@ -77,6 +77,7 @@ namespace bfp
                        static_cast<float>(storageScale[i / BlockSize]) +
                    static_cast<float>(storageBias[i / BlockSize]);
         }
+
     };
 
     // ===== Constructors =====

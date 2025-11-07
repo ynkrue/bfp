@@ -86,3 +86,4 @@ TEST(Scalar, FP8Calculations)
     a4 = (float)c4;
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
+
