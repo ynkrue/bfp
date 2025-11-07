@@ -1,8 +1,6 @@
-#include "benchmark/benchmark.h"
 #include "bfp/Types.h"
 
 #include "bfp/scalar/Float8_E4M3.h"
-#include <random>
 
 using Float8_E4M3 = bfp::Float8_E4M3;
 
