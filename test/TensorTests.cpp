@@ -342,6 +342,14 @@ static void BM_tensor_FP8_Packec_Vector_Dot(benchmark::State& state)
 
     // Optional: report items processed (1 dot product per iteration counts as N ops)
     state.SetItemsProcessed(state.iterations() * N);
+
+    delete[] a.elems;
+    delete[] a.scales;
+    delete[] a.biases;
+
+    delete[] b.elems;
+    delete[] b.scales;
+    delete[] b.biases;
 }
 BENCHMARK(BM_tensor_FP32_Vector_Dot)->Name("Tensor/FP32/Vector_Dot");
 BENCHMARK(BM_tensor_FP32_Vector_DotNaive)->Name("Tensor/FP32/Vector_DotNaive");

@@ -184,7 +184,7 @@ namespace bfp
             for (size_t i = 0; i < N / 16; i++)
             {
                 __m128i aVal = _mm_load_si128(&a[i]);
-                __m128i bVal = _mm_load_si128(&a[i]);
+                __m128i bVal = _mm_load_si128(&b[i]);
                 decode(aVal, &aHigh, &aLow);
                 decode(bVal, &bHigh, &bLow);
 

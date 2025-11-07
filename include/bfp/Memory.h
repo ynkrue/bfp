@@ -14,33 +14,8 @@
 #include <type_traits>
 #include <iomanip>
 
-/** Handle -Wunused-parameter warning when CUDA is disabled */
-#if BFP_CUDA_ENABLED
-#define BFP_USED_BY_CUDA
-#else
-#define BFP_USED_BY_CUDA [[maybe_unused]]
-#endif
-
-/** Indicate unreachable code to the compiler for optimization */
-#if defined(__GNUC__) || defined(__clang__)
-#define BFP_UNREACHABLE() __builtin_unreachable()
-#elif defined(_MSC_VER)
-#define BFP_UNREACHABLE() __assume(false)
-#else
-#define BFP_UNREACHABLE() std::unreachable()
-#endif
-
 namespace bfp
 {
-    /** Memory types supported by `Memory<T>` */
-    enum class MemoryType
-    {
-        HOST,
-#if BFP_CUDA_ENABLED
-        DEVICE
-#endif
-    };
-
     struct MemoryError : public Error
     {
         virtual ~MemoryError() = default;
