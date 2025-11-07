@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 project(block-float CXX)
 
 set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
 
 find_package(BLAS REQUIRED)
 
