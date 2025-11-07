@@ -89,7 +89,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
 
     bfp::BlockVector<128, Float8_E4M3, float, float> a(N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
-
+    
     Float8_E4M3* ae = a.elements();
     Float8_E4M3* be = b.elements();
     float* as = a.scales();

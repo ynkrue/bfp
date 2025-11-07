@@ -241,7 +241,7 @@ namespace bfp
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
                 const auto bytes = static_cast<std::size_t>(size) * sizeof(T);
-                T* newPtr = static_cast<T*>(malloc(bytes));
+                T* newPtr = static_cast<T*>(std::aligned_alloc(32, bytes));
                 if (!newPtr)
                     throw makeError<MemoryError>("malloc failed");
                 return Memory<T>::wrap(newPtr, size, true, memType);
@@ -330,9 +330,11 @@ namespace bfp
             case MemoryType::HOST:
             {
                 const auto bytes = static_cast<std::size_t>(newSize) * sizeof(T);
-                T* newMem = static_cast<T*>(::realloc(pointer, bytes));
+                T* newMem = reinterpret_cast<T*>(std::aligned_alloc(32, bytes));
                 if (!newMem)
-                    throw makeError<MemoryError>("realloc failed");
+                    throw makeError<MemoryError>("aligned realloc failed");
+                std::memcpy(newMem, pointer, std::min(newSize, size) * sizeof(T));
+                std::free(pointer);
                 pointer = newMem;
                 break;
             }
@@ -385,9 +387,11 @@ namespace bfp
             case MemoryType::HOST:
             {
                 const auto bytes = static_cast<std::size_t>(newSize) * sizeof(T);
-                T* newMem = static_cast<T*>(::realloc(pointer, bytes));
+                T* newMem = reinterpret_cast<T*>(std::aligned_alloc(32, bytes));
                 if (!newMem)
-                    throw makeError<MemoryError>("realloc failed");
+                    throw makeError<MemoryError>("aligned realloc failed");
+                std::memcpy(newMem, pointer, std::min(newSize, size) * sizeof(T));
+                std::free(pointer);
                 pointer = newMem;
                 break;
             }

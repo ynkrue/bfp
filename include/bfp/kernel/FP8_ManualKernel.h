@@ -1,11 +1,14 @@
 #pragma once
 
+#include "bfp/scalar/Float8_E4M3.h"
+#include "bfp/scalar/PackedE4M3.h"
 #include "bfp/kernel/KernelBase.h"
 
 #include <cblas.h>
 #include <omp.h>
 #include <cassert> // For assert()
 #include <complex> // For std::complex
+#include "immintrin.h"
 
 namespace bfp::kernel
 {
@@ -79,9 +82,10 @@ namespace bfp::kernel
                          const float* __restrict__ y_biases, int incy,
                          float* __restrict__ result) override
         {
+            static_assert(BlockSize % 16 == 0);
 
             float res = 0.f;
-	    const std::size_t blocks = n/BlockSize;
+            const std::size_t blocks = n / BlockSize;
 
 #pragma omp parallel for reduction(+ : res)
             for (std::size_t b = 0; b < blocks; ++b)
@@ -95,9 +99,34 @@ namespace bfp::kernel
                 float biasB = static_cast<float>(y_biases[b]);
 
                 float blockResult = 0.0f;
+
+#ifdef __AVX2__
+                __m256 resultVec1 = _mm256_setzero_ps();
+                __m256 resultVec2 = _mm256_setzero_ps();
+                __m256 aHigh, aLow, bHigh, bLow;
+                const __m128i* x_el = reinterpret_cast<const __m128i*>(&x_elements[start]);
+                const __m128i* y_el = reinterpret_cast<const __m128i*>(&y_elements[start]);
+		
+                for (std::size_t j = 0; j < BlockSize/16; ++j)
+                {
+                    __m128i aVal = _mm_load_si128(&x_el[j]);
+                    __m128i bVal = _mm_load_si128(&y_el[j]);
+
+                    bfp::PackedE4M3::decode(aVal, &aHigh, &aLow);
+                    bfp::PackedE4M3::decode(bVal, &bHigh, &bLow);
+
+                    resultVec1 = _mm256_fmadd_ps(aHigh, bHigh, resultVec1);
+                    resultVec2 = _mm256_fmadd_ps(aLow, bLow, resultVec2);
+                }
+                __m256 resultVec = _mm256_add_ps(resultVec1, resultVec2);
+                blockResult = bfp::PackedE4M3::hsum256PsFast(resultVec);
+#else // no __AVX2__
 #pragma omp unroll partial(16)
                 for (std::size_t j = start; j < end; ++j)
+                {
                     blockResult += static_cast<float>(x_elements[j]) * static_cast<float>(y_elements[j]);
+                }
+#endif //__AVX2__
 
                 res += blockResult * scaleA * scaleB;
                 res += (end - start) * biasA * biasB;
