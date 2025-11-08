@@ -17,7 +17,8 @@ endif()
 option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
-    set(CMAKE_CUDA_ARCHITECTURES 90)
+    # build cubins for multiple generations so kernels run on older GPUs too
+    set(CMAKE_CUDA_ARCHITECTURES 70 80 90)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
 else()
@@ -43,6 +44,13 @@ if(OpenMP_CXX_FOUND)
     target_link_libraries(bfp PUBLIC OpenMP::OpenMP_CXX)
 endif()
 set_target_properties(bfp PROPERTIES LINKER_LANGUAGE CXX)
+
+if(BFP_USE_CUDA)
+    target_compile_options(bfp
+        PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+    )
+endif()
 
 if (BFP_USE_CUDA)
     add_subdirectory(cuda)
@@ -110,5 +118,3 @@ if (TARGET venv)
 else()
     message(STATUS "'venv' target not found — 'readTheDocs' target will not be available.")
 endif()
-
-

@@ -5,9 +5,11 @@
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
 #include <cassert> // For assert()
+#include <algorithm>
 
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/Memory.h"
+#include "bfp/utils.h"
 
 /* ==========================================================================
  * Warning !!!
@@ -18,41 +20,40 @@
 
 namespace bfp::cu::kernel
 {
+    using bfp::kernel::KernelMatOp;
+
     namespace detail
     {
-        __global__ void decodeKernel(int n,
-                                    const Float8_E4M3* elements,
-                                    const float* scales,
-                                    const float* biases,
-                                    float* out) const
-        {
-            const int stride = blockDim.x * gridDim.x;
+        /**
+         * @brief Launches the device kernel that de-quantizes Float8 blocks into a float buffer.
+         * The block size is provided dynamically so the same kernel body works for any template instantiation.
+         */
+        void launchDecodeKernel(int blockSize,
+                                int gridSize,
+                                int blockSizeThreads,
+                                int n,
+                                const Float8_E4M3* elements,
+                                const float* scales,
+                                const float* biases,
+                                float* out,
+                                cudaStream_t stream);
 
-            for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride) {
-                const int block = idx / BlockSize;
-                const float decoded = static_cast<float>(elements[idx]);
-                out[idx] =  decoded * scales[block] + biases[block];
-            }
-        }
-
-        __global__ void encodeKernel(int n,
-                                    const float* in,
-                                    const float* scales,
-                                    const float* biases,
-                                    Float8_E4M3* elements) const
-        {
-            const int stride = blockDim.x * gridDim.x;
-
-            for (int entry = blockIdx.x * blockDim.x + threadIdx.x; entry < n; entry += stride)
-            {
-                const int block = entry / BlockSize;
-                float val = (in[i] - biases[block]) / scales[block];
-                elements[i].encode(val);
-            }
-        }
+        /**
+         * @brief Launches the device kernel that quantizes float data back into Float8 blocks.
+         */
+        void launchEncodeKernel(int blockSize,
+                                int gridSize,
+                                int blockSizeThreads,
+                                int n,
+                                const float* in,
+                                const float* scales,
+                                const float* biases,
+                                Float8_E4M3* elements,
+                                cudaStream_t stream);
     }
+
     template<int BlockSize>
-    class CuBlasKernelFloat8 : public KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
+    class CuBlasKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     {
     public:
         virtual ~CuBlasKernelFloat8() {}
@@ -65,28 +66,48 @@ namespace bfp::cu::kernel
         static constexpr int THREADS_PER_BLOCK = 256;
         static constexpr int MAX_BLOCKS = 65535;
 
-        inline void decode(int n,
-                            const Float8_E4M3* elements,
-                            const float* scales,
-                            const float* biases,
-                            float* out) const
+        /**
+         * @brief Decode a block-quantized vector to plain float values on the device.
+         */
+        void decode(int n,
+                    const Float8_E4M3* elements,
+                    const float* scales,
+                    const float* biases,
+                    float* out) const
         {
             if (n == 0) return;
             const int blocks = std::min((n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK, MAX_BLOCKS);
-            detail::decodeKernel<<<blocks, THREADS_PER_BLOCK, 0, stream_>>>(n, elements, scales, biases, out);
-            BFP_CUDA_CHECK(cudaGetLastError());
+            detail::launchDecodeKernel(BlockSize,
+                                       blocks,
+                                       THREADS_PER_BLOCK,
+                                       n,
+                                       elements,
+                                       scales,
+                                       biases,
+                                       out,
+                                       stream_);
         }
 
-        inline void encode(int n,
-                            const float* in,
-                            const float* scales,
-                            const float* biases,
-                            Float8_E4M3* elements) const
+        /**
+         * @brief Encode / re-quantize float values to Float8 blocks on the device.
+         */
+        void encode(int n,
+                    const float* in,
+                    const float* scales,
+                    const float* biases,
+                    Float8_E4M3* elements) const
         {
             if (n == 0) return;
             const int blocks = std::min((n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK, MAX_BLOCKS);
-            detail::encodeKernel<<<blocks, THREADS_PER_BLOCK, 0, stream_>>>(n, in, scales, biases, elements);
-            BFP_CUDA_CHECK(cudaGetLastError());
+            detail::launchEncodeKernel(BlockSize,
+                                       blocks,
+                                       THREADS_PER_BLOCK,
+                                       n,
+                                       in,
+                                       scales,
+                                       biases,
+                                       elements,
+                                       stream_);
         }
 
         cublasHandle_t handle_{nullptr};
@@ -171,14 +192,14 @@ namespace bfp::cu::kernel
             assert(handle_ && "cuBLAS handle must be set before calling dot()");
             
             float* tmp_x;
-            cudaMalloc(tmp_x, n);
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
             float* tmp_y;
-            cudaMalloc(tmp_x, n);
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_y, n * sizeof(float)));
 
             decode(n, x_elements, x_scales, x_biases, tmp_x);
             decode(n, y_elements, y_scales, y_biases, tmp_y);
 
-            BFP_CUBLAS_CHECK(cublasSdot(handle_, n, tmpX, incx, tmpY, incy, result));
+            BFP_CUBLAS_CHECK(cublasSdot(handle_, n, tmp_x, incx, tmp_y, incy, result));
 
             cudaFree(tmp_x);
             cudaFree(tmp_y);
@@ -252,6 +273,6 @@ namespace bfp::cu::kernel
 
             // encode(m, tmp_y, y_scales, y_biases, y_elements);
         }
-   
-    }
+
+    };
 }

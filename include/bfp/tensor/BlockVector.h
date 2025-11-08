@@ -10,6 +10,12 @@
 
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
+#include "bfp/utils.h"
+
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/FP8_CuBlasKernel.h"
+#include <cublas_v2.h>
+#endif
 
 namespace bfp
 {
@@ -262,18 +268,22 @@ namespace bfp
 
         float result;
 
+        const MemoryType memType = storageElement.memType();
+
         // TODO: to be called via Handler, also perhaps change the selection of function to compile time
         std::unique_ptr<kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>> kernel;
 
-        if (useBlas)
+        if (memType == MemoryType::HOST)
         {
-            kernel = std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
-        }
-        else
-        {
-            kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
-        }
-        kernel->dot(length,
+            if (useBlas)
+            {
+                kernel = std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+            }
+            else
+            {
+                kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
+            }
+            kernel->dot(length,
                     storageElement.ptr(),
                     storageScale.ptr(),
                     storageBias.ptr(), 1,
@@ -281,6 +291,27 @@ namespace bfp
                     other.storageScale.ptr(),
                     other.storageBias.ptr(), 1,
                     &result);
+        }
+#if BFP_CUDA_ENABLED
+        else
+        {
+            auto cudaKernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+            cublasHandle_t handle{};
+            BFP_CUBLAS_CHECK(cublasCreate(&handle));
+            cudaKernel->setContext(handle, /*stream=*/nullptr);
+
+            cudaKernel->dot(length,
+                            storageElement.ptr(),
+                            storageScale.ptr(),
+                            storageBias.ptr(), 1,
+                            other.storageElement.ptr(),
+                            other.storageScale.ptr(),
+                            other.storageBias.ptr(), 1,
+                            &result);
+
+            BFP_CUBLAS_CHECK(cublasDestroy(handle));
+        }
+#endif
 
         return result;
     }
