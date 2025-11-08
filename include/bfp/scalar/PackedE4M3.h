@@ -2,6 +2,9 @@
 
 #include "immintrin.h"
 
+
+#ifdef __AVX2__
+
 namespace bfp
 {
     inline std::ostream& operator<<(std::ostream& os, const __m256& vec)
@@ -216,3 +219,5 @@ namespace bfp
         }
     };
 }
+
+#endif //__AVX2__

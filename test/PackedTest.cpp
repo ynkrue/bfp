@@ -7,6 +7,8 @@
 
 using namespace bfp;
 
+#ifdef __AVX2__
+
 static std::mt19937 rng(42);
 
 TEST(PackedTest, DecodeAllNormalPositive)
@@ -276,3 +278,5 @@ BENCHMARK(BM_Packed_VectorDecode)
 BENCHMARK(BM_Packed_NaiveDecode)
     ->Name("Packed/NaiveDecode")
     ->Range(16, 1uz << 26);
+
+#endif //__AVX2__
