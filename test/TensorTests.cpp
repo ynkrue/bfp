@@ -362,7 +362,7 @@ TEST(Tensor, MatrixVectorMultiplication)
 
 TEST(Tensor, MatrixMatrixMultiplication)
 {
-    bfp::Matrix<float> A = {{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}}; // 2x3
+    bfp::Matrix<float> A = {{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}};      // 2x3
     bfp::Matrix<float> B = {{7.f, 8.f}, {9.f, 10.f}, {11.f, 12.f}}; // 3x2
 
     bfp::Matrix<float> C = A * B; // 2x2 result
@@ -509,3 +509,101 @@ TEST(Tensor, BlockMatrix)
 #endif
 }
 
+TEST(Tensor, BlockOperations)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BS = 2;
+
+    // Simple BlockVectors (2 blocks = 4 elements)
+    BlockVector<BS, E, float, float> a(
+        {1.f, 2.f, 3.f, 4.f},
+        {1.f, 2.f},
+        {0.f, 1.f});
+    BlockVector<BS, E, float, float> b(
+        {0.5f, 1.f, 1.5f, 2.f},
+        {1.f, 2.f},
+        {0.f, 1.f});
+
+    // ----- operator+ -----
+    BlockVector<BS, E, float, float> c = a + b;
+    EXPECT_FLOAT_EQ(c(0), a(0) + b(0));
+    EXPECT_FLOAT_EQ(c(1), a(1) + b(1));
+    EXPECT_FLOAT_EQ(c(2), a(2) + b(2));
+    EXPECT_FLOAT_EQ(c(3), a(3) + b(3));
+
+    // ----- operator- -----
+    BlockVector<BS, E, float, float> d = a - b;
+    EXPECT_FLOAT_EQ(d(0), a(0) - b(0));
+    EXPECT_FLOAT_EQ(d(1), a(1) - b(1));
+    EXPECT_FLOAT_EQ(d(2), a(2) - b(2));
+    EXPECT_FLOAT_EQ(d(3), a(3) - b(3));
+
+    // ----- operator+= -----
+    BlockVector<BS, E, float, float> e(
+        {1.f, 2.f, 3.f, 4.f},
+        {1.f, 2.f},
+        {0.f, 1.f}); // Same as a, but not alias
+    e += b;
+    EXPECT_FLOAT_EQ(e(0), a(0) + b(0));
+    EXPECT_FLOAT_EQ(e(3), a(3) + b(3));
+
+    // ----- operator-= -----
+    BlockVector<BS, E, float, float> f(
+        {1.f, 2.f, 3.f, 4.f},
+        {1.f, 2.f},
+        {0.f, 1.f}); // Same as a, but not alias
+    f -= b;
+    EXPECT_FLOAT_EQ(f(0), a(0) - b(0));
+    EXPECT_FLOAT_EQ(f(3), a(3) - b(3));
+
+    // ----- scalar * vector -----
+    BlockVector<BS, E, float, float> g = 2.0f * a;
+    EXPECT_NEAR(g(0), 2.0f * a(0), 2.f);
+    EXPECT_NEAR(g(3), 2.0f * a(3), 2.f);
+
+    // ----- matrix + matrix -----
+    BlockMatrix<BS, E, float, float> A(2, 2,
+                                       {1.f, 2.f, 3.f, 4.f},
+                                       {1.f, 1.f},
+                                       {0.f, 0.f});
+    BlockMatrix<BS, E, float, float> B(2, 2,
+                                       {5.f, 6.f, 7.f, 8.f},
+                                       {1.f, 1.f},
+                                       {0.f, 0.f});
+
+    auto C = A + B;
+    EXPECT_NEAR(C(0, 0), 6.f, 2.f);
+    EXPECT_NEAR(C(1, 1), 12.f, 2.f);
+
+    auto D = B - A;
+    EXPECT_NEAR(D(0, 0), 4.f, 2.f);
+    EXPECT_NEAR(D(1, 1), 4.f, 2.f);
+
+    // ----- matrix × matrix -----
+    BlockMatrix<BS, E, float, float> M1(2, 4,
+                                        {1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f},
+                                        {1.f, 1.f, 1.f, 1.f},
+                                        {0.f, 0.f, 0.f, 0.f});
+    BlockMatrix<BS, E, float, float> M2(4, 2,
+                                        {1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f},
+                                        {1.f, 1.f, 1.f, 1.f},
+                                        {0.f, 0.f, 0.f, 0.f});
+
+    auto M3 = M1 * M2;
+
+    // Expected result from float math
+    EXPECT_NEAR(M3(0, 0), 50.f, 2.f);
+    EXPECT_NEAR(M3(1, 0), 60.f, 2.f);
+
+    // ----- matrix × vector -----
+    BlockVector<BS, E, float, float> x(
+        {5.f, 7.f},
+        {1.f},
+        {0.f});
+    BlockVector<BS, E, float, float> y = A * x;
+    // y[0] = 1*5 + 3*7 = 26
+    // y[1] = 2*5 + 4*7 = 38
+    EXPECT_NEAR(y(0), 26.f, 2.f);
+    EXPECT_NEAR(y(1), 38.f, 2.f);
+}

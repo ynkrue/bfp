@@ -1,0 +1,228 @@
+#pragma once
+
+#include <memory>
+#include <cassert>
+#include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BlockMatrix.h"
+#include "bfp/kernel/FP8_CBlasKernel.h"
+#include "bfp/kernel/FP8_ManualKernel.h"
+
+namespace bfp
+{
+
+    // ==================== TYPE DEFINITIONS ====================
+
+    using ElementT = Float8_E4M3;
+    using ScaleT   = float;
+    using BiasT    = float;
+
+    // ==================== KERNEL FACTORY ====================
+
+    template<int BlockSize>
+    inline std::unique_ptr<kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>>
+    makeBlockKernel(bool useBlas = true)
+    {
+        if (useBlas)
+            return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+        else
+            return std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
+    }
+
+    // ==================== VECTOR OPERATORS ====================
+
+    // x = alpha * x
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>&
+    operator*=(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, float alpha) noexcept
+    {
+        auto kernel = makeBlockKernel<BlockSize>();
+        kernel->scale((int)x.size(),
+                      &alpha,
+                      x.elements(), x.scales(), x.biases(), 1);
+        return x;
+    }
+
+    // y = a + b
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>
+    operator+(const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& a,
+              const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
+    {
+        assert(a.size() == b.size());
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        const ScaleT alpha = 1.0f;
+        kernel->copy((int)a.size(),
+                     a.elements(), a.scales(), a.biases(), 1,
+                     c.elements(), c.scales(), c.biases(), 1);
+        kernel->axpy((int)b.size(),
+                     &alpha,
+                     b.elements(), b.scales(), b.biases(), 1,
+                     c.elements(), c.scales(), c.biases(), 1);
+        return std::move(c);
+    }
+
+    // y = a - b
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>
+    operator-(const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& a,
+              const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
+    {
+        assert(a.size() == b.size());
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        const ScaleT alpha = -1.0f;
+        kernel->copy((int)a.size(),
+                     a.elements(), a.scales(), a.biases(), 1,
+                     c.elements(), c.scales(), c.biases(), 1);
+        kernel->axpy((int)b.size(),
+                     &alpha,
+                     b.elements(), b.scales(), b.biases(), 1,
+                     c.elements(), c.scales(), c.biases(), 1);
+        return std::move(c);
+    }
+
+    // a += b
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>&
+    operator+=(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& a,
+               const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
+    {
+        assert(a.size() == b.size());
+        auto kernel = makeBlockKernel<BlockSize>();
+        const ScaleT alpha = 1.0f;
+        kernel->axpy((int)b.size(),
+                     &alpha,
+                     b.elements(), b.scales(), b.biases(), 1,
+                     a.elements(), a.scales(), a.biases(), 1);
+        return a;
+    }
+
+    // a -= b
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>&
+    operator-=(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& a,
+               const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
+    {
+        assert(a.size() == b.size());
+        auto kernel = makeBlockKernel<BlockSize>();
+        const ScaleT alpha = -1.0f;
+        kernel->axpy((int)b.size(),
+                     &alpha,
+                     b.elements(), b.scales(), b.biases(), 1,
+                     a.elements(), a.scales(), a.biases(), 1);
+        return a;
+    }
+
+    // scalar * vector
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>
+    operator*(float alpha, const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
+    {
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(x.size());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        kernel->copy((int)x.size(),
+                     x.elements(), x.scales(), x.biases(), 1,
+                     c.elements(), c.scales(), c.biases(), 1);
+        kernel->scale((int)x.size(),
+                      &alpha,
+                      c.elements(), c.scales(), c.biases(), 1);
+        return std::move(c);
+    }
+
+    // ==================== MATRIX OPERATORS ====================
+
+    template<int BlockSize>
+    inline BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>
+    operator+(const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& A,
+              const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& B) noexcept
+    {
+        assert(A.rows() == B.rows() && A.cols() == B.cols());
+        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        const ScaleT alpha = 1.0f;
+        kernel->copy((int)(A.rows() * A.cols()),
+                     A.elements(), A.scales(), A.biases(), 1,
+                     C.elements(), C.scales(), C.biases(), 1);
+        kernel->axpy((int)(B.rows() * B.cols()),
+                     &alpha,
+                     B.elements(), B.scales(), B.biases(), 1,
+                     C.elements(), C.scales(), C.biases(), 1);
+        return std::move(C);
+    }
+
+    template<int BlockSize>
+    inline BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>
+    operator-(const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& A,
+              const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& B) noexcept
+    {
+        assert(A.rows() == B.rows() && A.cols() == B.cols());
+        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        const ScaleT alpha = -1.0f;
+        kernel->copy((int)(A.rows() * A.cols()),
+                     A.elements(), A.scales(), A.biases(), 1,
+                     C.elements(), C.scales(), C.biases(), 1);
+        kernel->axpy((int)(B.rows() * B.cols()),
+                     &alpha,
+                     B.elements(), B.scales(), B.biases(), 1,
+                     C.elements(), C.scales(), C.biases(), 1);
+        return std::move(C);
+    }
+
+    // ==================== MATRIX × MATRIX ====================
+
+    template<int BlockSize>
+    inline BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>
+    operator*(const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& A,
+              const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& B) noexcept
+    {
+        assert(A.cols() == B.rows());
+        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), B.cols());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        const ScaleT alpha = 1.0f;
+        const ScaleT beta  = 0.0f;
+
+        kernel->gemm(kernel::KernelMatOp::N, kernel::KernelMatOp::N,
+                     (int)A.rows(), (int)B.cols(), (int)A.cols(),
+                     &alpha,
+                     A.elements(), A.scales(), A.biases(), (int)A.rows(),
+                     B.elements(), B.scales(), B.biases(), (int)B.rows(),
+                     &beta,
+                     C.elements(), C.scales(), C.biases(), (int)C.rows());
+
+        return std::move(C);
+    }
+
+    // ==================== MATRIX × VECTOR ====================
+
+    template<int BlockSize>
+    inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>
+    operator*(const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& A,
+              const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
+    {
+        assert(A.cols() == x.size());
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> y(A.rows());
+        auto kernel = makeBlockKernel<BlockSize>();
+
+        const ScaleT alpha = 1.0f;
+        const ScaleT beta  = 0.0f;
+
+        kernel->gemv(kernel::KernelMatOp::N,
+                     (int)A.rows(), (int)A.cols(),
+                     &alpha,
+                     A.elements(), A.scales(), A.biases(), (int)A.rows(),
+                     x.elements(), x.scales(), x.biases(), 1,
+                     &beta,
+                     y.elements(), y.scales(), y.biases(), 1);
+
+        return std::move(y);
+    }
+
+} // namespace bfp

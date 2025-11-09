@@ -6,3 +6,4 @@
 
 #include "bfp/tensor/BlockMatrix.h"
 #include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BlockOperations.h"
