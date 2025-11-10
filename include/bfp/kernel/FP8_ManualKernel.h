@@ -172,7 +172,7 @@ namespace bfp::kernel
                           float* __restrict__ y_scales,
                           float* __restrict__ y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
+            // TODO: also optimize for when BlockSize is small, especially false sharing between y_elements
 
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
@@ -180,7 +180,7 @@ namespace bfp::kernel
             const unsigned blocks_dim_n = n / BlockSize; // How many blocks are stored above each other in dimension n (for x)
             const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
 
-#pragma omp parallel for
+#pragma omp parallel for schedule(static) proc_bind(spread)
             for (unsigned col_block = 0; col_block < blocks_dim_n; ++col_block)
             {
 
@@ -190,7 +190,7 @@ namespace bfp::kernel
                 const unsigned col_start = col_block * BlockSize;
                 const unsigned col_end = col_block * BlockSize + BlockSize;
 
-                float result[BlockSize];  // TODO: Initalise result with values from y to get general MatVec mul;
+                float result[BlockSize]; // TODO: Initalise result with values from y to get general MatVec mul;
 
                 for (unsigned col = col_start; col < col_end; ++col)
                 {
@@ -211,6 +211,7 @@ namespace bfp::kernel
                         const float biasA = static_cast<float>(A_biases[row_block]);
 
                         float blockElementSum = 0.0f;
+
 #pragma omp unroll partial(16)
                         for (unsigned int row = row_start; row < row_end; ++row)
                         {
@@ -244,11 +245,11 @@ namespace bfp::kernel
                 for (int j = 0; j < BlockSize; ++j)
                 {
                     float abs_dev = fabsf(result[j] - t);
-                    if (abs_dev > s)
+                    if (abs_dev > s) [[unlikely]]
                         s = abs_dev;
                 }
-		
-                if (s == 0.f)
+
+                if (s == 0.f) [[unlikely]]
                 {
                     y_biases[col_block] = t;
                     y_scales[col_block] = 1.f;
@@ -259,11 +260,13 @@ namespace bfp::kernel
 
                 y_biases[col_block] = t;
                 y_scales[col_block] = s;
+#pragma omp unroll partial(16)
                 for (int j = 0; j < BlockSize; ++j)
                 {
                     y_elements[col_start + j] =
                         static_cast<Float8_E4M3>(roundf((result[j] - t) / s));
                 }
+                // end requantization
             }
         }
     };
