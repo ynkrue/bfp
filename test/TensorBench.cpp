@@ -70,7 +70,7 @@ static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
     for (auto _ : state)
     {
         // Compute dot product
-      float result = a.dot(b,true);
+        float result = a.dot(b, true);
 
         // Prevent compiler optimization
         benchmark::DoNotOptimize(result);
@@ -89,7 +89,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
 
     bfp::BlockVector<128, Float8_E4M3, float, float> a(N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
-    
+
     Float8_E4M3* ae = a.elements();
     Float8_E4M3* be = b.elements();
     float* as = a.scales();
@@ -124,7 +124,6 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     // Optional: report items processed (1 dot product per iteration counts as N ops)
     state.SetItemsProcessed(state.iterations() * N);
 }
-
 
 #ifdef __AVX2__
 static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
@@ -185,9 +184,153 @@ static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 }
 #endif //__AVX2__
 
+static void BM_tensor_FP32_MatVecBlas(benchmark::State& state)
+{
+    // Initialize two float vectors with random values
+    constexpr int N = 4096;
+
+    bfp::Matrix<float>
+        a(N, N);
+    bfp::Vector<float> b(N);
+    bfp::Vector<float> result(N);
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            a[i][j] = distrib(gen);
+        }
+        b[i] = distrib(gen);
+    }
+
+    for (auto _ : state)
+    {
+        // Compute Matrix Vector Porduct
+        result = a * b;
+
+        // Prevent compiler optimization
+        benchmark::DoNotOptimize(result);
+        benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(b);
+    }
+
+    // Optional: report items processed (1 Mat-Vec product per iteration counts as N^2 ops)
+    state.SetItemsProcessed(state.iterations() * N * N);
+}
+
+static void BM_tensor_FP8_MatVecBlas(benchmark::State& state)
+{
+    // Initialize two float vectors with random values
+    constexpr int N = 4096;
+
+    bfp::BlockMatrix<128, Float8_E4M3, float, float> a(N, N);
+    bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
+    bfp::BlockVector<128, Float8_E4M3, float, float> result(N);
+
+    Float8_E4M3* ae = a.elements();
+    Float8_E4M3* be = b.elements();
+    float* as = a.scales();
+    float* bs = b.scales();
+    float* ab = a.biases();
+    float* bb = b.biases();
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            ae[i * N + j] = distrib(gen);
+        }
+        be[i] = distrib(gen);
+    }
+    for (int i = 0; i < N / 128; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            as[i * N + j] = distrib(gen);
+            ab[i * N + j] = distrib(gen);
+        }
+        bs[i] = distrib(gen);
+        bb[i] = distrib(gen);
+    }
+
+    bfp::setUseBlas(true);
+
+    for (auto _ : state)
+    {
+        // Compute Matrix Vector Porduct
+        result = a * b;
+
+        // Prevent compiler optimization
+        benchmark::DoNotOptimize(result);
+        benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(b);
+    }
+
+    // Optional: report items processed (1 Mat-Vec product per iteration counts as N^2 ops)
+    state.SetItemsProcessed(state.iterations() * N * N);
+}
+
+static void BM_tensor_FP8_MatVecManual(benchmark::State& state)
+{
+    // Initialize two float vectors with random values
+    constexpr int N = 4096;
+
+    bfp::BlockMatrix<128, Float8_E4M3, float, float> a(N, N);
+    bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
+    bfp::BlockVector<128, Float8_E4M3, float, float> result(N);
+
+    Float8_E4M3* ae = a.elements();
+    Float8_E4M3* be = b.elements();
+    float* as = a.scales();
+    float* bs = b.scales();
+    float* ab = a.biases();
+    float* bb = b.biases();
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            ae[i * N + j] = distrib(gen);
+        }
+        be[i] = distrib(gen);
+    }
+    for (int i = 0; i < N / 128; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            as[i * N + j] = distrib(gen);
+            ab[i * N + j] = distrib(gen);
+        }
+        bs[i] = distrib(gen);
+        bb[i] = distrib(gen);
+    }
+
+    bfp::setUseBlas(false);
+
+    for (auto _ : state)
+    {
+        // Compute Matrix Vector Porduct
+        result = a * b;
+
+        // Prevent compiler optimization
+        benchmark::DoNotOptimize(result);
+        benchmark::DoNotOptimize(a);
+        benchmark::DoNotOptimize(b);
+    }
+
+    // Optional: report items processed (1 Mat-Vec product per iteration counts as N^2 ops)
+    state.SetItemsProcessed(state.iterations() * N * N);
+
+    bfp::setUseBlas(true);
+}
+
 BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
 BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
 BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
 #ifdef __AVX2__
 BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");
 #endif //__AVX2__
+
+BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/FP32/Matrix_Vector_Blas");
+BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/FP8/Matrix_Vector_Blas");
+BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/FP8/Matrix_Vector_Manual");

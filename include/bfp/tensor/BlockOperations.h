@@ -13,16 +13,23 @@ namespace bfp
     // ==================== TYPE DEFINITIONS ====================
 
     using ElementT = Float8_E4M3;
-    using ScaleT   = float;
-    using BiasT    = float;
+    using ScaleT = float;
+    using BiasT = float;
 
     // ==================== KERNEL FACTORY ====================
 
+    inline bool g_use_blas = true;
+
+    inline void setUseBlas(bool value)
+    {
+        g_use_blas = value;
+    }
+
     template<int BlockSize>
     inline std::unique_ptr<kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>>
-    makeBlockKernel(bool useBlas = true)
+    makeBlockKernel()
     {
-        if (useBlas)
+        if (g_use_blas)
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         else
             return std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
@@ -187,7 +194,7 @@ namespace bfp
         auto kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
-        const ScaleT beta  = 0.0f;
+        const ScaleT beta = 0.0f;
 
         kernel->gemm(kernel::KernelMatOp::N, kernel::KernelMatOp::N,
                      (int)A.rows(), (int)B.cols(), (int)A.cols(),
@@ -212,7 +219,7 @@ namespace bfp
         auto kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
-        const ScaleT beta  = 0.0f;
+        const ScaleT beta = 0.0f;
 
         kernel->gemv(kernel::KernelMatOp::N,
                      (int)A.rows(), (int)A.cols(),
