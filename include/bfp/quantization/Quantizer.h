@@ -15,6 +15,9 @@
 #  define BPF_RESTRICT
 #endif
 
+
+// TODO: quantized that exceed should be clamped, must support round to even
+
 namespace bfp::quantization
 {
     struct QuantParams
@@ -43,8 +46,8 @@ namespace bfp::quantization
       template<int Length, int BlockSize>
       static constexpr inline void quantize_f32_scale(
           float *BPF_RESTRICT input, 
-          Float8_E4M3 *BPF_RESTRICT elements, 
-          float *BPF_RESTRICT scales) noexcept 
+          Float8_E4M3 *BPF_RESTRICT out_elements, 
+          float *BPF_RESTRICT out_scales) noexcept 
       {
         assert(false);
       }
@@ -52,9 +55,9 @@ namespace bfp::quantization
       template<int Length, int BlockSize>
       static constexpr inline void quantize_f32_scale_bias(
           float *BPF_RESTRICT input,
-          Float8_E4M3 *BPF_RESTRICT elements,
-          float *BPF_RESTRICT scales,
-          float *BPF_RESTRICT biases) noexcept 
+          Float8_E4M3 *BPF_RESTRICT out_elements,
+          float *BPF_RESTRICT out_scales,
+          float *BPF_RESTRICT out_biases) noexcept 
       {
         assert(false);
       }
@@ -72,40 +75,44 @@ namespace bfp::quantization
        */
       template<int Length, int BlockSize>
       static constexpr inline void quantize_f32_scale(
-          float *BPF_RESTRICT input,
-          Float8_E4M3 *BPF_RESTRICT elements,
-          float *BPF_RESTRICT scales) noexcept 
+          const float *BPF_RESTRICT input,
+          Float8_E4M3 *BPF_RESTRICT out_elements,
+          float *BPF_RESTRICT out_scales) noexcept 
       {
         static_assert(Length % BlockSize == 0, "Length must be a multiple of BlockSize");
         constexpr int n_blocks = Length / BlockSize;
 
         for (int i = 0; i < n_blocks; i++) {
           int block_start = i * BlockSize;
-          float max_abs = 0.f;
+          float s = 0.f;
           for (int j = 0; j < BlockSize; ++j) {
             float elem = input[block_start + j];
             float elem_abs = fabs(elem);
-            if (elem_abs > max_abs) max_abs = elem_abs;
+            if (elem_abs > s) s = elem_abs;
           }
 
           
-          // TODO
-          if (max_abs == 0.0f) {
-            scales[i] = 1.0f;
-            for (int j = 0; j < BlockSize; ++j) elements[block_start + j] = static_cast<Float8_E4M3>(0);
+          // if s == 0 set scale = 1, Y_i = 0
+          if (s == 0.0f) {
+            out_scales[i] = 1.0f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
             continue;
           }
 
+          // out_scales[i] = s;
 
-          float highest_pow2_le = floor_pow2(max_abs);
-          // TODO
-          constexpr float ELEMENT_MAX_POW2     = 128.0f; // 2^7
-          float X = highest_pow2_le / ELEMENT_MAX_POW2;
-          scales[block_start] = X;
+          // // largest power-of-two less than or equal to max
+          // float highest_pow2_le = floor_pow2(s);
 
-          scales[i] = max_abs;
+          // // TODO
+          // // largest power-of-two representable in the element data type.
+          // constexpr float ELEMENT_MAX_POW2     = 256.0f; // 2^8
+          // float X = highest_pow2_le / ELEMENT_MAX_POW2;
+          // out_scales[block_start] = X;
+
+          out_scales[i] = s;
           for (int j = 0; j < BlockSize; ++j) {
-            elements[block_start + j] = static_cast<Float8_E4M3>(roundf(input[block_start + j] / max_abs));
+            out_elements[block_start + j] = static_cast<Float8_E4M3>(roundf(input[block_start + j] / s));
           }
         }
       }
@@ -119,10 +126,10 @@ namespace bfp::quantization
        */
       template<int Length, int BlockSize>
       static constexpr inline void quantize_f32_scale_bias(
-          float *BPF_RESTRICT input,
-          Float8_E4M3 *BPF_RESTRICT elements,
-          float *BPF_RESTRICT scales,
-          float *BPF_RESTRICT biases) noexcept 
+          const float *BPF_RESTRICT input,
+          Float8_E4M3 *BPF_RESTRICT out_elements,
+          float *BPF_RESTRICT out_scales,
+          float *BPF_RESTRICT out_biases) noexcept 
       {
         static_assert(Length % BlockSize == 0, "Length must be a multiple of BlockSize");
         constexpr int n_blocks = Length / BlockSize;
@@ -146,18 +153,17 @@ namespace bfp::quantization
             if (abs_dev > s) s = abs_dev;
           }
 
-          // TODO 
+          out_biases[i] = t;
+          // if s == 0 set scale = 1, Y_i = 0
           if (s == 0.f) {
-            biases[i] = t;
-            scales[i] = 1.f;
-            for (int j = 0; j < BlockSize; ++j) elements[block_start + j] = static_cast<Float8_E4M3>(0);
+            out_scales[i] = 1.f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
             continue;
           }
 
-          biases[i] = t;
-          scales[i] = s;
+          out_scales[i] = s;
           for (int j = 0; j < BlockSize; ++j) {
-            elements[block_start + j] =
+            out_elements[block_start + j] =
               static_cast<Float8_E4M3>(roundf((input[block_start + j] - t) / s));
           }
         }
@@ -187,8 +193,8 @@ namespace bfp::quantization
       template<int Length, int BlockSize>
       static constexpr inline void quantize_f32_scale(
           float *BPF_RESTRICT input,
-          Float8_E4M3 *BPF_RESTRICT elements,
-          float *BPF_RESTRICT scales) noexcept 
+          Float8_E4M3 *BPF_RESTRICT out_elements,
+          float *BPF_RESTRICT out_scales) noexcept 
       {
         static_assert(Length % BlockSize == 0, "Length must be a multiple of BlockSize");
         constexpr int n_blocks = Length / BlockSize;
@@ -203,16 +209,16 @@ namespace bfp::quantization
 
           float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
 
-          // TODO
+          // if s == 0 set scale = 1, Y_i = 0
           if (s == 0.f) {
-            scales[i] = 1.f;
-            for (int j = 0; j < BlockSize; ++j) elements[block_start + j] = static_cast<Float8_E4M3>(0);
+            out_scales[i] = 1.f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
             continue;
           }
 
-          scales[i] = s;
+          out_scales[i] = s;
           for (int j = 0; j < BlockSize; ++j) {
-            elements[block_start + j] =
+            out_elements[block_start + j] =
               static_cast<Float8_E4M3>(roundf(input[block_start + j] / s));
           }
         }
@@ -229,9 +235,9 @@ namespace bfp::quantization
       template<int Length, int BlockSize>
       static constexpr inline void quantize_f32_scale_bias(
           float *BPF_RESTRICT input,
-          Float8_E4M3 *BPF_RESTRICT elements,
-          float *BPF_RESTRICT scales,
-          float *BPF_RESTRICT biases) noexcept 
+          Float8_E4M3 *BPF_RESTRICT out_elements,
+          float *BPF_RESTRICT out_scales,
+          float *BPF_RESTRICT out_biases) noexcept 
       {
         static_assert(Length % BlockSize == 0, "Length must be a multiple of BlockSize");
         constexpr int n_blocks = Length / BlockSize;
@@ -257,18 +263,18 @@ namespace bfp::quantization
 
           float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
 
-          biases[i] = t;
+          out_biases[i] = t;
 
-          // TODO
+          // TODO 
           if (s == 0.f) {
-            scales[i] = 1.f;
-            for (int j = 0; j < BlockSize; ++j) elements[block_start + j] = static_cast<Float8_E4M3>(0);
+            out_scales[i] = 1.f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
             continue;
           }
 
-          scales[i] = s;
+          out_scales[i] = s;
           for (int j = 0; j < BlockSize; ++j) {
-            elements[block_start + j] =
+            out_elements[block_start + j] =
               static_cast<Float8_E4M3>(roundf((input[block_start + j] - t) / s));
           }
         }
