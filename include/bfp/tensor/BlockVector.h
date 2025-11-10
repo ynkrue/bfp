@@ -14,6 +14,7 @@
 
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CuBlasKernel.h"
+#include "bfp/cu/kernel/FP8_CudaKernel.h"
 #include <cublas_v2.h>
 #endif
 
@@ -295,21 +296,38 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         else
         {
-            auto cudaKernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
-            cublasHandle_t handle{};
-            BFP_CUBLAS_CHECK(cublasCreate(&handle));
-            cudaKernel->setContext(handle, /*stream=*/nullptr);
+            if (useBlas)
+            {
+                auto cudaKernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+                cublasHandle_t handle{};
+                BFP_CUBLAS_CHECK(cublasCreate(&handle));
+                cudaKernel->setContext(handle, /*stream=*/nullptr);
 
-            cudaKernel->dot(length,
-                            storageElement.ptr(),
-                            storageScale.ptr(),
-                            storageBias.ptr(), 1,
-                            other.storageElement.ptr(),
-                            other.storageScale.ptr(),
-                            other.storageBias.ptr(), 1,
-                            &result);
+                cudaKernel->dot(length,
+                                storageElement.ptr(),
+                                storageScale.ptr(),
+                                storageBias.ptr(), 1,
+                                other.storageElement.ptr(),
+                                other.storageScale.ptr(),
+                                other.storageBias.ptr(), 1,
+                                &result);
 
-            BFP_CUBLAS_CHECK(cublasDestroy(handle));
+                BFP_CUBLAS_CHECK(cublasDestroy(handle));
+            }
+            else
+            {
+                auto cudaKernel = std::make_unique<cu::kernel::CudaKernelFloat8<BlockSize>>();
+                cudaKernel->setContext(/*stream=*/nullptr);
+
+                cudaKernel->dot(length,
+                                storageElement.ptr(),
+                                storageScale.ptr(),
+                                storageBias.ptr(), 1,
+                                other.storageElement.ptr(),
+                                other.storageScale.ptr(),
+                                other.storageBias.ptr(), 1,
+                                &result);
+            }
         }
 #endif
 

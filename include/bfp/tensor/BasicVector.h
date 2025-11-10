@@ -7,6 +7,12 @@
 
 #include "bfp/Memory.h"
 #include "bfp/kernel/CBlasKernel.h"
+#include "bfp/utils.h"
+
+#if BFP_CUDA_ENABLED
+#include <cublas_v2.h>
+#include "bfp/cu/kernel/CuBlasKernel.h"
+#endif
 
 
 namespace bfp
@@ -61,7 +67,7 @@ namespace bfp
         constexpr const T& operator[](std::size_t i) const noexcept;
 
         // ===== Dot product =====
-      constexpr T dot(const Vector<T>& other) const noexcept;
+        constexpr T dot(const Vector<T>& other) const noexcept;
         template<typename U>
         constexpr T dot_naive(const Vector<U>& other) const noexcept;
 
@@ -239,17 +245,35 @@ namespace bfp
     {
         assert(length == other.size());
 
-	T result;
+        T result;
 
-	// TODO: to be called via Handler
-	
-	kernel::CBlasKernel<T> kernel;
+        // TODO: to be called via Handler
+#if BFP_CUDA_ENABLED
+        if (storage.memType() == MemoryType::DEVICE)
+        {
+            cu::kernel::CuBlasKernel<T> kernel;
+            cublasHandle_t handle{};
+            BFP_CUBLAS_CHECK(cublasCreate(&handle));
+            kernel.setContext(handle);
 
-	kernel.dot(length,
-					  storage.ptr(), 1,
-					  other.storage.ptr(), 1,
-					  &result);
-    
+            kernel.dot(length,
+                       storage.ptr(), 1,
+                       other.storage.ptr(), 1,
+                       &result);
+
+            BFP_CUBLAS_CHECK(cublasDestroy(handle));
+        }
+        else
+#endif
+        {
+            kernel::CBlasKernel<T> kernel;
+
+            kernel.dot(length,
+                        storage.ptr(), 1,
+                        other.storage.ptr(), 1,
+                        &result);
+        }
+        
         return result;
     }
 

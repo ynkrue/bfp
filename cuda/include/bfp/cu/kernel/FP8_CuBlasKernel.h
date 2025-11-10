@@ -22,6 +22,23 @@ namespace bfp::cu::kernel
 {
     using bfp::kernel::KernelMatOp;
 
+    inline cublasOperation_t toCublasTranspose(KernelMatOp op)
+    {
+        switch (op)
+        {
+        case KernelMatOp::N:
+            return CUBLAS_OP_N;
+        case KernelMatOp::T:
+            return CUBLAS_OP_T;
+        case KernelMatOp::C:
+            return CUBLAS_OP_C;
+        case KernelMatOp::CONJG:
+        default:
+            assert(false && "Unsupported KernelMatOp::CONJG or invalid value.");
+            return CUBLAS_OP_N;
+        }
+    }
+
     namespace detail
     {
         /**
@@ -62,6 +79,7 @@ namespace bfp::cu::kernel
             handle_ = handle;
             stream_ = stream;
         }
+        
     private:
         static constexpr int THREADS_PER_BLOCK = 256;
         static constexpr int MAX_BLOCKS = 65535;
@@ -124,10 +142,17 @@ namespace bfp::cu::kernel
                            float*  x_biases,
                            int incx) override
         {
-            // float tmp[n]; // stack array
-            // decode(n, x_elements, x_scales, x_biases, tmp);
-            // cblas_sscal(n, *alpha, tmp, incx);
-            // encode(n, tmp, x_scales, x_biases, x_elements);
+            if (n == 0) return;
+            assert(handle_ && "cuBLAS handle must be set before calling scale()");
+
+            float* tmp = nullptr;
+            BFP_CUDA_CHECK(cudaMalloc(&tmp, n * sizeof(float)));
+
+            decode(n, x_elements, x_scales, x_biases, tmp);
+            BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, tmp, incx));
+            encode(n, tmp, x_scales, x_biases, x_elements);
+
+            cudaFree(tmp);
         }
 
         virtual void axpy(int n,
@@ -139,13 +164,22 @@ namespace bfp::cu::kernel
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // float tmp_x[n], tmp_y[n];
-            // decode(n, x_elements, x_scales, x_biases, tmp_x);
-            // decode(n, y_elements, y_scales, y_biases, tmp_y);
+            if (n == 0) return;
+            assert(handle_ && "cuBLAS handle must be set before calling axpy()");
 
-            // cblas_saxpy(n, *alpha, tmp_x, incx, tmp_y, incy);
+            float *tmp_x = nullptr, *tmp_y = nullptr;
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_y, n * sizeof(float)));
 
-            // encode(n, tmp_y, y_scales, y_biases, y_elements);
+            decode(n, x_elements, x_scales, x_biases, tmp_x);
+            decode(n, y_elements, y_scales, y_biases, tmp_y);
+
+            BFP_CUBLAS_CHECK(cublasSaxpy(handle_, n, alpha, tmp_x, incx, tmp_y, incy));
+
+            encode(n, tmp_y, y_scales, y_biases, y_elements);
+
+            cudaFree(tmp_x);
+            cudaFree(tmp_y);
         }
 
         virtual void copy(int n,
@@ -156,10 +190,16 @@ namespace bfp::cu::kernel
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
-            // cblas_scopy(n, x_elements, incx, y_elements, incy);
-            // cblas_scopy(n, x_scales, incx, y_scales, incy);
-            // cblas_scopy(n, x_biases, incx, y_biases, incy);
+            // TODO: Implement copy kernel similar to CPU path if needed.
+            (void)n;
+            (void)x_elements;
+            (void)x_scales;
+            (void)x_biases;
+            (void)incx;
+            (void)y_elements;
+            (void)y_scales;
+            (void)y_biases;
+            (void)incy;
         }
 
         virtual void swap(int n,
@@ -170,14 +210,23 @@ namespace bfp::cu::kernel
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // float tmp_x[n], tmp_y[n];
-            // decode(n, x_elements, x_scales, x_biases, tmp_x);
-            // decode(n, y_elements, y_scales, y_biases, tmp_y);
+            if (n == 0) return;
+            assert(handle_ && "cuBLAS handle must be set before calling swap()");
 
-            // cblas_sswap(n, tmp_x, incx, tmp_y, incy);
+            float *tmp_x = nullptr, *tmp_y = nullptr;
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_y, n * sizeof(float)));
 
-            // encode(n, tmp_x, x_scales, x_biases, x_elements);
-            // encode(n, tmp_y, y_scales, y_biases, y_elements);
+            decode(n, x_elements, x_scales, x_biases, tmp_x);
+            decode(n, y_elements, y_scales, y_biases, tmp_y);
+
+            BFP_CUBLAS_CHECK(cublasSswap(handle_, n, tmp_x, incx, tmp_y, incy));
+
+            encode(n, tmp_x, x_scales, x_biases, x_elements);
+            encode(n, tmp_y, y_scales, y_biases, y_elements);
+
+            cudaFree(tmp_x);
+            cudaFree(tmp_y);
         }
 
         virtual void dot(int n,
@@ -223,21 +272,40 @@ namespace bfp::cu::kernel
                           float*  C_biases, int ldc) override
         {
             // float tmp_A[m * k], tmp_B[k * n], tmp_C[m * n];
-            // decode(m * k, A_elements, A_scales, A_biases, tmp_A);
-            // decode(k * n, B_elements, B_scales, B_biases, tmp_B);
-            // decode(m * n, C_elements, C_scales, C_biases, tmp_C);
+            if (m == 0 || n == 0 || k == 0) return;
+            assert(handle_ && "cuBLAS handle must be set before calling gemm()");
 
-            // cblas_sgemm(kCBlasOrder,
-            //             toCblasTranspose(transa),
-            //             toCblasTranspose(transb),
-            //             m, n, k,
-            //             *alpha,
-            //             tmp_A, lda,
-            //             tmp_B, ldb,
-            //             *beta,
-            //             tmp_C, ldc);
+            float *tmp_A = nullptr, *tmp_B = nullptr, *tmp_C = nullptr;
+            const int sizeA = m * k;
+            const int sizeB = k * n;
+            const int sizeC = m * n;
 
-            // encode(m * n, tmp_C, C_scales, C_biases, C_elements);
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_A, sizeA * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_B, sizeB * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_C, sizeC * sizeof(float)));
+
+            decode(sizeA, A_elements, A_scales, A_biases, tmp_A);
+            decode(sizeB, B_elements, B_scales, B_biases, tmp_B);
+            decode(sizeC, C_elements, C_scales, C_biases, tmp_C);
+
+            const cublasOperation_t opA = toCublasTranspose(transa);
+            const cublasOperation_t opB = toCublasTranspose(transb);
+
+            BFP_CUBLAS_CHECK(cublasSgemm(handle_,
+                                         opA,
+                                         opB,
+                                         m, n, k,
+                                         alpha,
+                                         tmp_A, lda,
+                                         tmp_B, ldb,
+                                         beta,
+                                         tmp_C, ldc));
+
+            encode(sizeC, tmp_C, C_scales, C_biases, C_elements);
+
+            cudaFree(tmp_A);
+            cudaFree(tmp_B);
+            cudaFree(tmp_C);
         }
 
         // ----------------------
@@ -258,20 +326,36 @@ namespace bfp::cu::kernel
                           float*  y_biases, int incy) override
         {
             // float tmp_A[m * n], tmp_x[n], tmp_y[m];
-            // decode(m * n, A_elements, A_scales, A_biases, tmp_A);
-            // decode(n, x_elements, x_scales, x_biases, tmp_x);
-            // decode(m, y_elements, y_scales, y_biases, tmp_y);
+            if (m == 0 || n == 0) return;
+            assert(handle_ && "cuBLAS handle must be set before calling gemv()");
 
-            // cblas_sgemv(kCBlasOrder,
-            //             toCblasTranspose(trans),
-            //             m, n,
-            //             *alpha,
-            //             tmp_A, lda,
-            //             tmp_x, incx,
-            //             *beta,
-            //             tmp_y, incy);
+            float *tmp_A = nullptr, *tmp_x = nullptr, *tmp_y = nullptr;
+            const int sizeA = m * n;
 
-            // encode(m, tmp_y, y_scales, y_biases, y_elements);
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_A, sizeA * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&tmp_y, m * sizeof(float)));
+
+            decode(sizeA, A_elements, A_scales, A_biases, tmp_A);
+            decode(n, x_elements, x_scales, x_biases, tmp_x);
+            decode(m, y_elements, y_scales, y_biases, tmp_y);
+
+            const cublasOperation_t op = toCublasTranspose(trans);
+
+            BFP_CUBLAS_CHECK(cublasSgemv(handle_,
+                                         op,
+                                         m, n,
+                                         alpha,
+                                         tmp_A, lda,
+                                         tmp_x, incx,
+                                         beta,
+                                         tmp_y, incy));
+
+            encode(m, tmp_y, y_scales, y_biases, y_elements);
+
+            cudaFree(tmp_A);
+            cudaFree(tmp_x);
+            cudaFree(tmp_y);
         }
 
     };
