@@ -3,6 +3,12 @@
 
 namespace bfp::cu::kernel::detail
 {
+    /**
+     * @brief Sums the values held by all lanes of the current warp.
+     *
+     * Uses shuffle intrinsics so the reduction stays entirely in registers
+     * (no shared-memory traffic and no extra synchronisation beyond the warp).
+     */
     __inline__ __device__ float warpReduceSum(float val)
     {
         for (int offset = 16; offset > 0; offset >>= 1)
@@ -12,7 +18,21 @@ namespace bfp::cu::kernel::detail
         return val;
     }
 
-    __global__ void dotKernel(int blockSize, int n,
+    /**
+     * @brief Fused FP8 decode + dot product.
+     *
+     * Parallel strategy:
+     *   - Each warp owns one tensor block (block of FP8 values with a single scale/bias pair).
+     *   - Within the warp, every lane strides through the block so 32 threads can cover any BlockSize.
+     *   - After accumulating its partial dot, the warp reduces via shuffles (register-only reduction).
+     *   - Warps deposit their partials into shared memory; CTA thread 0 sums them and does a single
+     *     atomic add to the global result.
+     *   - A grid-stride loop lets each warp process multiple tensor blocks so all SMs stay busy even
+     *     when the total number of blocks is small.
+     */
+    __global__ void dotKernel(int blockSize,
+                              int tensorBlockCount,
+                              int n,
                               const Float8_E4M3* __restrict__ x_elements,
                               const float* __restrict__ x_scales,
                               const float* __restrict__ x_biases,
@@ -21,58 +41,70 @@ namespace bfp::cu::kernel::detail
                               const float* __restrict__ y_biases,
                               float* __restrict__ result)
     {
-        // TODO optimizations:
-        //      - vectorized loads / shared-memory-staging
-        //      - remove atomic add
-        //      - use native __nv__fp8__e4m3 layout
-        //      - find optimal thread_per_block
+        const int warpsPerCTA = blockDim.x / 32;   // how many warps live in this CTA
+        const int warpId = threadIdx.x / 32;       // warp index within CTA
+        const int lane = threadIdx.x & 31;         // lane index within warp
+        const int warpStride = gridDim.x * warpsPerCTA; // how far to jump to reach the next block for this warp
 
-        const int tensorBlock = blockIdx.x;
-        const int blockStart = tensorBlock * blockSize;
+        extern __shared__ float warpSums[]; // CTA buffer: one slot per warp
 
-        if (blockStart >= n) return;
-
-        // One scale/bias pair per tensor block, cached in registers.
-        const float scale_x = x_scales[tensorBlock];
-        const float bias_x = x_biases[tensorBlock];
-        const float scale_y = y_scales[tensorBlock];
-        const float bias_y = y_biases[tensorBlock];
-
-        float partial = 0.f;
-
-        // Strided loop lets a fixed threads per block cover any BlockSize.
-        for (int local = threadIdx.x; local < blockSize; local += blockDim.x)
+        // Each warp loops over its tensor blocks in a grid-stride pattern.
+        for (int tensorBlock = blockIdx.x * warpsPerCTA + warpId;
+             tensorBlock < tensorBlockCount;
+             tensorBlock += warpStride)
         {
-            const int idx = blockStart + local;
-            if (idx < n)
+            float partial = 0.f;
+            const bool warpActive = tensorBlock < tensorBlockCount;
+
+            if (warpActive)
             {
-                const float val_x = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
-                const float val_y = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
-                partial = __fmaf_rn(val_x, val_y, partial);
+                const int blockStart = tensorBlock * blockSize;
+                // Load block metadata once per warp; reused by all lanes.
+                const float scale_x = x_scales[tensorBlock];
+                const float bias_x = x_biases[tensorBlock];
+                const float scale_y = y_scales[tensorBlock];
+                const float bias_y = y_biases[tensorBlock];
+
+                for (int local = lane; local < blockSize; local += 32)
+                {
+                    const int idx = blockStart + local;
+                    if (idx < n)
+                    {
+                        const float val_x = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
+                        const float val_y = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
+                        partial = __fmaf_rn(val_x, val_y, partial);
+                    }
+                }
             }
-        }
 
-        // reduce over local warp
-        partial = warpReduceSum(partial); // each warp now holds its sum
-        extern __shared__ float sharedSums[];
-        if ((threadIdx.x & 31) == 0) // one write per warp (lane 0)
-        {
-            sharedSums[threadIdx.x >> 5] = partial;
-        }
-        __syncthreads();
+        partial = warpReduceSum(partial); // warp-level reduction stays in registers
 
-        // reduce over all warps of block
-        const int warpCount = blockDim.x / 32;
-        if (threadIdx.x < warpCount) // only warp 0 sums
-        {
-            float sum = sharedSums[threadIdx.x];
-            sum = warpReduceSum(sum);
-
-            // TODO: find more efficient alternative to atomic add
-            if (threadIdx.x == 0) // one write per block
+            if (lane == 0)
             {
-                atomicAdd(result, sum);
+                warpSums[warpId] = warpActive ? partial : 0.0f;
             }
+            __syncthreads();
+
+            if (threadIdx.x == 0)
+            {
+                const int blockBase = tensorBlock - warpId;
+                int remaining = tensorBlockCount - blockBase;
+                if (remaining < 0) remaining = 0;
+                const int activeWarps =
+                    remaining < warpsPerCTA ? remaining : warpsPerCTA;
+
+                float ctaSum = 0.0f;
+                for (int w = 0; w < activeWarps; ++w)
+                {
+                    ctaSum += warpSums[w];
+                }
+                if (ctaSum != 0.0f)
+                {
+                    // One atomic add per CTA iteration keeps contention low.
+                    atomicAdd(result, ctaSum);
+                }
+            }
+            __syncthreads(); // ensure warpSums is safe for next iteration
         }
     }
 
@@ -89,10 +121,14 @@ namespace bfp::cu::kernel::detail
         if (n == 0) return;
 
         const int tensorBlocks = (n + blockSize - 1) / blockSize;
-        const int sharedBytes = (threadsPerBlock / 32) * sizeof(float);
+        const int warpsPerCTA = threadsPerBlock / 32;
+        const int gridSize = (tensorBlocks + warpsPerCTA - 1) / warpsPerCTA;
+        const size_t sharedBytes = warpsPerCTA * sizeof(float);
 
-        dotKernel<<<tensorBlocks, threadsPerBlock, sharedBytes, stream>>>(
-            blockSize, n,
+        dotKernel<<<gridSize, threadsPerBlock, sharedBytes, stream>>>(
+            blockSize,
+            tensorBlocks,
+            n,
             x_elements, x_scales, x_biases,
             y_elements, y_scales, y_biases,
             result);

@@ -30,7 +30,7 @@ namespace bfp::cu::kernel
         void setContext(cudaStream_t stream) { stream_ = stream; }
     
     private:
-        static constexpr int THREADS_PER_BLOCK = 128;
+        static constexpr int THREADS_PER_BLOCK = 256;
         cudaStream_t stream_{};
 
     public:
