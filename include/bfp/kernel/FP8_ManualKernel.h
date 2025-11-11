@@ -123,12 +123,14 @@ namespace bfp::kernel
                 blockResult = bfp::PackedE4M3::hsum256PsFast(resultVec);
 #else // no __AVX2__
 #pragma omp unroll partial(16)
-                for (std::size_t j = start; j < end; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
-                    blockResult += static_cast<float>(x_elements[j]) * static_cast<float>(y_elements[j]);
+		  const unsigned j_idx = start + j;
+                    blockResult += static_cast<float>(x_elements[j_idx]) * static_cast<float>(y_elements[j_idx]);
                 }
 #endif //__AVX2__
 
+		// TODO: add BiasA*ElementB*ScaleB contributions that are currently missing
                 res += blockResult * scaleA * scaleB;
                 res += (end - start) * biasA * biasB;
             }
@@ -181,48 +183,65 @@ namespace bfp::kernel
             const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
 
 #pragma omp parallel for schedule(static) proc_bind(spread)
-            for (unsigned col_block = 0; col_block < blocks_dim_n; ++col_block)
+            for (unsigned row_block = 0; row_block < blocks_dim_m; ++row_block)
             {
-
-                float scalex = static_cast<float>(x_scales[col_block]);
-                float biasx = static_cast<float>(x_biases[col_block]);
-
-                const unsigned col_start = col_block * BlockSize;
-                const unsigned col_end = col_block * BlockSize + BlockSize;
-
-                float result[BlockSize]; // TODO: Initalise result with values from y to get general MatVec mul;
-
-                for (unsigned col = col_start; col < col_end; ++col)
-                {
-                    float element_x = static_cast<float>(x_elements[col]);
-
-                    float elementScaleSum = 0.f;
-                    float biasSum = 0.f;
-
-                    const unsigned row_block_start = col * blocks_dim_m;
-                    const unsigned row_block_end = col * blocks_dim_m + blocks_dim_m;
-
-                    for (unsigned row_block = row_block_start; row_block < row_block_end; ++row_block)
-                    {
-                        const unsigned row_start = row_block * BlockSize;
-                        const unsigned row_end = row_block * BlockSize + BlockSize;
-
-                        const float scaleA = static_cast<float>(A_scales[row_block]);
-                        const float biasA = static_cast<float>(A_biases[row_block]);
-
-                        float blockElementSum = 0.0f;
+                // output block range (rows)
+                const unsigned row_start = row_block * BlockSize;
+                const unsigned row_end = row_start + BlockSize;
+                float result[BlockSize];
 
 #pragma omp unroll partial(16)
-                        for (unsigned int row = row_start; row < row_end; ++row)
+                for (unsigned j = 0; j < BlockSize; ++j)
+                    result[j] = 0.0f; // TODO: Instead Initalise result with values from y to get general MatVec mul;
+
+                for (unsigned col_block = 0; col_block < blocks_dim_n; ++col_block)
+                {
+
+                    const unsigned col_start = col_block * BlockSize;
+
+                    float scalex = static_cast<float>(x_scales[col_block]);
+                    float biasx = static_cast<float>(x_biases[col_block]);
+
+                    float sumA[BlockSize];  // Sum of A (A dequantizised (A_el*A_sc+A_bi))
+                    float dotAx[BlockSize]; // Sum of A*x (A dequantizised, x unscaled and unbiased  (A_el*A_sc+A_bi)*x_el)
+
+#pragma omp unroll partial(16)
+                    for (unsigned r = 0; r < BlockSize; ++r)
+                    {
+                        sumA[r] = 0.0f;
+                        dotAx[r] = 0.0f;
+                    }
+
+                    for (unsigned c = 0; c < BlockSize; ++c)
+                    {
+
+                        const unsigned col = c + col_start;
+                        const float elementx = static_cast<float>(x_elements[col]);
+			
+                        const unsigned A_block_index = col * blocks_dim_m + row_block;
+			const unsigned A_block_base  = A_block_index * BlockSize;
+			
+                        const float scaleA = A_scales[A_block_index];
+                        const float biasA = A_biases[A_block_index];
+
+#pragma omp unroll partial(16)
+                        for (unsigned r = 0; r < BlockSize; ++r)
                         {
-                            blockElementSum += static_cast<float>(A_elements[row]);
+                            const unsigned A_idx = A_block_base + c * BlockSize + r; // column-major within block
+                            const float elementA = static_cast<float>(A_elements[A_idx]);
+                            const float valueA = elementA * scaleA + biasA;
+                            sumA[r] += valueA;
+                            dotAx[r] += valueA * elementx;
                         }
-                        elementScaleSum += blockElementSum * scaleA;
-                        biasSum += biasA;
+                    }
+
+#pragma omp unroll partial(16)
+                    for (unsigned r = 0; r < BlockSize; ++r)
+                    {
+                        result[r] += biasx * sumA[r];
+                        result[r] += scalex * dotAx[r];
                     }
                     // one element of the result is now done
-
-                    result[col % BlockSize] = (element_x * scalex + biasx) * (elementScaleSum + biasSum);
                 }
 
                 // TODO: change to use requantization kernel
@@ -251,19 +270,19 @@ namespace bfp::kernel
 
                 if (s == 0.f) [[unlikely]]
                 {
-                    y_biases[col_block] = t;
-                    y_scales[col_block] = 1.f;
+                    y_biases[row_block] = t;
+                    y_scales[row_block] = 1.f;
                     for (int j = 0; j < BlockSize; ++j)
-                        y_elements[col_start + j] = static_cast<Float8_E4M3>(0);
+                        y_elements[row_start + j] = static_cast<Float8_E4M3>(0);
                     continue;
                 }
 
-                y_biases[col_block] = t;
-                y_scales[col_block] = s;
+                y_biases[row_block] = t;
+                y_scales[row_block] = s;
 #pragma omp unroll partial(16)
                 for (int j = 0; j < BlockSize; ++j)
                 {
-                    y_elements[col_start + j] =
+                    y_elements[row_start + j] =
                         static_cast<Float8_E4M3>(roundf((result[j] - t) / s));
                 }
                 // end requantization

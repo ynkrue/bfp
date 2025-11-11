@@ -607,3 +607,57 @@ TEST(Tensor, BlockOperations)
     EXPECT_NEAR(y(0), 26.f, 2.f);
     EXPECT_NEAR(y(1), 38.f, 2.f);
 }
+
+TEST(Tensor, BlockMatVec_LowerTriangular_Block128)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BlockSize = 128;
+
+    const int N = 256; // total rows/cols (multiple of BlockSize)
+    const int blocks_per_dim = N / BlockSize;
+
+    // --- Allocate BlockMatrix and BlockVector ---
+    BlockMatrix<BlockSize, E, float, float> mat(N, N);
+    BlockVector<BlockSize, E, float, float> x(N);
+    BlockVector<BlockSize, E, float, float> y(N);
+
+    // --- Initialize vector x to ones ---
+    for (int b = 0; b < blocks_per_dim; ++b)
+    {
+        int block_start = b * BlockSize;
+        for (int i = 0; i < BlockSize; ++i)
+        {
+            x.elements()[b * BlockSize + i] = 1.f;
+        }
+        x.scales()[b] = 1.f;
+        x.biases()[b] = 0.f;
+    }
+
+    // --- Initialize lower-triangular matrix with scales=1, biases=0 ---
+    for (int i = 0; i < N * N / BlockSize; ++i)
+    {
+        mat.scales()[i] = 1.f;
+        mat.biases()[i] = 0.f;
+    }
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+	  float val = i<j?1.f:0.f;
+	  mat.elements()[i*N+j]=val;
+        }
+    }
+
+    // --- Perform matrix-vector product ---
+    y = mat * x;
+
+    // --- Verify results ---
+    for (int r = 0; r < N; ++r)
+    {
+        float expected = static_cast<float>(r + 1); // sum of first (r+1) ones
+        EXPECT_NEAR(y(r), expected, 10.f) // What a fault tolerance :)
+            << "Failed at row " << r;
+    }
+}
