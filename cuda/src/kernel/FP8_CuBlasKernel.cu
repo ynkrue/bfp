@@ -20,7 +20,7 @@ namespace bfp::cu::kernel
                 for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride)
                 {
                     const int block = idx / blockSize;
-                    const float decoded = static_cast<float>(elements[idx]);
+                    const float decoded = bfp::fp8_e4m3_decode_raw(elements[idx].value);
                     out[idx] = decoded * scales[block] + biases[block];
                 }
             }
@@ -39,7 +39,7 @@ namespace bfp::cu::kernel
                 {
                     const int block = idx / blockSize;
                     const float val = (in[idx] - biases[block]) / scales[block];
-                    elements[idx].encode(val);
+                    elements[idx].value = bfp::fp8_e4m3_encode_raw(val);
                 }
             }
         }
