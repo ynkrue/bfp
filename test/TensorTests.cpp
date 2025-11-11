@@ -651,8 +651,9 @@ TEST(Tensor, BlockMatVec_LowerTriangular_Block128)
     }
 
     // --- Perform matrix-vector product ---
+    bfp::setUseBlas(false);
     y = mat * x;
-
+    bfp::setUseBlas(true);
     // --- Verify results ---
     for (int r = 0; r < N; ++r)
     {

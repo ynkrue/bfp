@@ -125,12 +125,12 @@ namespace bfp::kernel
 #pragma omp unroll partial(16)
                 for (std::size_t j = 0; j < BlockSize; ++j)
                 {
-		  const unsigned j_idx = start + j;
+                    const unsigned j_idx = start + j;
                     blockResult += static_cast<float>(x_elements[j_idx]) * static_cast<float>(y_elements[j_idx]);
                 }
 #endif //__AVX2__
 
-		// TODO: add BiasA*ElementB*ScaleB contributions that are currently missing
+                // TODO: add BiasA*ElementB*ScaleB contributions that are currently missing
                 res += blockResult * scaleA * scaleB;
                 res += (end - start) * biasA * biasB;
             }
@@ -187,7 +187,6 @@ namespace bfp::kernel
             {
                 // output block range (rows)
                 const unsigned row_start = row_block * BlockSize;
-                const unsigned row_end = row_start + BlockSize;
                 float result[BlockSize];
 
 #pragma omp unroll partial(16)
@@ -217,17 +216,17 @@ namespace bfp::kernel
 
                         const unsigned col = c + col_start;
                         const float elementx = static_cast<float>(x_elements[col]);
-			
+
                         const unsigned A_block_index = col * blocks_dim_m + row_block;
-			const unsigned A_block_base  = A_block_index * BlockSize;
-			
+                        const unsigned A_block_base = A_block_index * BlockSize;
+
                         const float scaleA = A_scales[A_block_index];
                         const float biasA = A_biases[A_block_index];
 
 #pragma omp unroll partial(16)
                         for (unsigned r = 0; r < BlockSize; ++r)
                         {
-                            const unsigned A_idx = A_block_base + c * BlockSize + r; // column-major within block
+                            const unsigned A_idx = A_block_base + r; // column-major within block
                             const float elementA = static_cast<float>(A_elements[A_idx]);
                             const float valueA = elementA * scaleA + biasA;
                             sumA[r] += valueA;
@@ -242,6 +241,11 @@ namespace bfp::kernel
                         result[r] += scalex * dotAx[r];
                     }
                     // one element of the result is now done
+                }
+
+                for (unsigned r = 0; r < BlockSize; ++r)
+                {
+		  std::cout << "Row: " <<  row_start + r << " " << result[r] << "\n";
                 }
 
                 // TODO: change to use requantization kernel
@@ -267,6 +271,8 @@ namespace bfp::kernel
                     if (abs_dev > s) [[unlikely]]
                         s = abs_dev;
                 }
+
+		s /= 8; //TODO: in normal quantization, perhaps rescale according to that;
 
                 if (s == 0.f) [[unlikely]]
                 {
