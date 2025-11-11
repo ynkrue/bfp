@@ -1,6 +1,6 @@
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
 #include "bfp/utils.h"
-#include "bfp/scalar/Float8_E4M3.h"
+#include "bfp/cu/Float8_E4M3_Utils.cuh"
 
 namespace bfp::cu::kernel::detail
 {
@@ -71,8 +71,8 @@ namespace bfp::cu::kernel::detail
                     {
                         const uint8_t raw_x = x_elements[idx].value;
                         const uint8_t raw_y = y_elements[idx].value;
-                        const float decoded_x = bfp::fp8_e4m3_decode_raw(raw_x);
-                        const float decoded_y = bfp::fp8_e4m3_decode_raw(raw_y);
+                        const float decoded_x = bfp::cu::detail::fp8_e4m3_decode_raw(raw_x);
+                        const float decoded_y = bfp::cu::detail::fp8_e4m3_decode_raw(raw_y);
                         const float val_x = fmaf(decoded_x, scale_x, bias_x);
                         const float val_y = fmaf(decoded_y, scale_y, bias_y);
                         partial = __fmaf_rn(val_x, val_y, partial);

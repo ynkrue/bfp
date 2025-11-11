@@ -1,5 +1,6 @@
 #include "bfp/cu/kernel/FP8_CuBlasKernel.h"
 #include "bfp/utils.h"
+#include "bfp/cu/Float8_E4M3_Utils.cuh"
 
 namespace bfp::cu::kernel
 {
@@ -20,7 +21,7 @@ namespace bfp::cu::kernel
                 for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride)
                 {
                     const int block = idx / blockSize;
-                    const float decoded = bfp::fp8_e4m3_decode_raw(elements[idx].value);
+                    const float decoded = bfp::cu::detail::fp8_e4m3_decode_raw(elements[idx].value);
                     out[idx] = decoded * scales[block] + biases[block];
                 }
             }
@@ -39,7 +40,7 @@ namespace bfp::cu::kernel
                 {
                     const int block = idx / blockSize;
                     const float val = (in[idx] - biases[block]) / scales[block];
-                    elements[idx].value = bfp::fp8_e4m3_encode_raw(val);
+                    elements[idx].value = bfp::cu::detail::fp8_e4m3_encode_raw(val);
                 }
             }
         }

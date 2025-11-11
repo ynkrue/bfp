@@ -281,20 +281,6 @@ namespace bfp
         return out;
     }
 
-BFP_HOST_DEVICE inline float fp8_e4m3_decode_raw(uint8_t raw) noexcept
-{
-    Float8_E4M3 tmp;
-    tmp.value = raw;
-    return tmp.fp8_to_fp32();
-}
-
-BFP_HOST_DEVICE inline uint8_t fp8_e4m3_encode_raw(float value) noexcept
-{
-    Float8_E4M3 tmp;
-    tmp.fp32_to_fp8(value);
-    return tmp.value;
-}
-
 } // namespace bfp
 
 #undef BFP_HOST_DEVICE
