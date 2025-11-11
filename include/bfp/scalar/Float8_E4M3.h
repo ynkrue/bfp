@@ -20,30 +20,30 @@ namespace bfp
     public:
         uint8_t value;
 
-        BFP_HOST_DEVICE constexpr inline void encode(float f) noexcept;
-        BFP_HOST_DEVICE constexpr inline float decode() const noexcept;
+        BFP_HOST_DEVICE constexpr inline void fp32_to_fp8(float f) noexcept;
+        BFP_HOST_DEVICE constexpr inline float fp8_to_fp32() const noexcept;
 
         // Constructor
         BFP_HOST_DEVICE Float8_E4M3() = default;
-        BFP_HOST_DEVICE constexpr inline Float8_E4M3(float f) noexcept { encode(f); };
+        BFP_HOST_DEVICE constexpr inline Float8_E4M3(float f) noexcept { fp32_to_fp8(f); };
         BFP_HOST_DEVICE constexpr inline Float8_E4M3(const Float8_E4M3& other) noexcept = default;
 
         // Assignment
         BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator=(const Float8_E4M3& other) noexcept = default;
         BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator=(float f) noexcept
         {
-            encode(f);
+            fp32_to_fp8(f);
             return *this;
         };
 
         // Conversion to flaot
-        BFP_HOST_DEVICE constexpr inline operator float() const noexcept { return decode(); };
+        BFP_HOST_DEVICE constexpr inline operator float() const noexcept { return fp8_to_fp32(); };
 
         // Helper Function
         BFP_HOST_DEVICE constexpr inline bool isnan() const { return ((value & 0x7F) == 0x7F); };
     };
 
-    BFP_HOST_DEVICE constexpr inline void Float8_E4M3::encode(float input) noexcept
+    BFP_HOST_DEVICE constexpr inline void Float8_E4M3::fp32_to_fp8(float input) noexcept
     {
 
         uint32_t inputBit = std::bit_cast<uint32_t>(input);
@@ -93,7 +93,7 @@ namespace bfp
         this->value |= static_cast<uint8_t>(sign >> 24);
     }
 
-    BFP_HOST_DEVICE constexpr inline float Float8_E4M3::decode(void) const noexcept
+    BFP_HOST_DEVICE constexpr inline float Float8_E4M3::fp8_to_fp32(void) const noexcept
     {
 
         // interpret value as bits and shift
@@ -280,6 +280,79 @@ namespace bfp
         out << (float)value;
         return out;
     }
+
+#if defined(BFP_CUDA_ENABLED) && BFP_CUDA_ENABLED && defined(__CUDA_ARCH__)
+    __device__ __forceinline__ float fp8_e4m3_decode_raw(uint8_t raw) noexcept
+    {
+        const uint32_t sign = (raw & 0x80u) ? 0x80000000u : 0u;
+        const uint32_t exp = (raw >> 3) & 0x0Fu;
+        const uint32_t mant = raw & 0x07u;
+
+        if (exp == 0)
+        {
+            if (mant == 0u)
+            {
+                return __uint_as_float(sign);
+            }
+
+            const float base = static_cast<float>(mant) * (1.0f / 512.0f);
+            return (sign != 0u) ? -base : base;
+        }
+
+        if (exp == 0x0Fu && mant == 0x07u)
+        {
+            return __uint_as_float(0x7fc00000u);
+        }
+
+        const uint32_t fp32Exp = exp + (127 - 7);
+        const uint32_t bits = sign | (fp32Exp << 23) | (mant << 20);
+        return __uint_as_float(bits);
+    }
+
+    __device__ __forceinline__ uint8_t fp8_e4m3_encode_raw(float value) noexcept
+    {
+        constexpr uint32_t signMask = 0x80000000u;
+        constexpr uint32_t fp8Max = 1087u << 20;
+        constexpr uint32_t fp8Small = 121u << 23;
+        constexpr uint32_t denormMask = 141u << 23;
+        constexpr uint32_t exponentBiasAdjust = static_cast<uint32_t>(7 - 127) << 23;
+
+        uint32_t bits = __float_as_uint(value);
+        const uint32_t sign = bits & signMask;
+        bits ^= sign;
+
+        uint8_t encoded;
+
+        if (bits >= fp8Max)
+        {
+            encoded = 0x7f;
+        }
+        else if (bits < fp8Small)
+        {
+            if (bits == 0)
+            {
+                encoded = 0;
+            }
+            else
+            {
+                const float denorm = fabsf(__uint_as_float(bits)) +
+                                     __uint_as_float(denormMask);
+                const uint32_t denormBits = __float_as_uint(denorm);
+                encoded = static_cast<uint8_t>(denormBits - denormMask);
+            }
+        }
+        else
+        {
+            bits += exponentBiasAdjust;
+            const uint8_t mantOdd = (bits >> 20) & 1u;
+            bits += 0x7FFFFu + mantOdd;
+            encoded = static_cast<uint8_t>(bits >> 20);
+        }
+
+        encoded |= static_cast<uint8_t>(sign >> 24);
+        return encoded;
+    }
+#endif
 
 } // namespace bfp::scalar
 
