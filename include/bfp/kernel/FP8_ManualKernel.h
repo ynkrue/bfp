@@ -112,8 +112,8 @@ namespace bfp::kernel
                     __m128i aVal = _mm_load_si128(&x_el[j]);
                     __m128i bVal = _mm_load_si128(&y_el[j]);
 
-                    bfp::PackedE4M3::decode(aVal, &aHigh, &aLow);
-                    bfp::PackedE4M3::decode(bVal, &bHigh, &bLow);
+                    bfp::PackedE4M3::fp8_to_fp32(aVal, &aHigh, &aLow);
+                    bfp::PackedE4M3::fp8_to_fp32(bVal, &bHigh, &bLow);
 
                     resultVec1 = _mm256_fmadd_ps(aHigh, bHigh, resultVec1);
                     resultVec2 = _mm256_fmadd_ps(aLow, bLow, resultVec2);

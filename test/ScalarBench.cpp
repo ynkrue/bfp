@@ -14,7 +14,7 @@ static void BM_Scalar_FP8_Encode(benchmark::State& state)
     Float8_E4M3 b = 0;
     for (auto _ : state)
     {
-        b.encode(a);
+        b.fp32_to_fp8(a);
         benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
@@ -27,7 +27,7 @@ static void BM_Scalar_FP8_Decode(benchmark::State& state)
     Float8_E4M3 b = a;
     for (auto _ : state)
     {
-        a = b.decode();
+        a = b.fp8_to_fp32();
         benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
@@ -198,17 +198,17 @@ static void BM_Scalar_FP8_AssignDiv(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * 2);
 }
 
-BENCHMARK(BM_Scalar_FP8_Encode)->Name("Scalar/FP8/Encode");
-BENCHMARK(BM_Scalar_FP8_Decode)->Name("Scalar/FP8/Decode");
-BENCHMARK(BM_Scalar_FP32_Add)->Name("Scalar/FP32/Add");
-BENCHMARK(BM_Scalar_FP8_Add)->Name("Scalar/FP8/Add");
-BENCHMARK(BM_Scalar_FP32_AssignAdd)->Name("Scalar/FP32/AssignAdd");
-BENCHMARK(BM_Scalar_FP8_AssignAdd)->Name("Scalar/FP8/AssignAdd");
-BENCHMARK(BM_Scalar_FP32_Mult)->Name("Scalar/FP32/Mult");
-BENCHMARK(BM_Scalar_FP8_Mult)->Name("Scalar/FP8/Mult");
-BENCHMARK(BM_Scalar_FP32_AssignMult)->Name("Scalar/FP32/AssignMult");
-BENCHMARK(BM_Scalar_FP8_AssignMult)->Name("Scalar/FP8/AssignMult");
-BENCHMARK(BM_Scalar_FP32_Div)->Name("Scalar/FP32/Div");
-BENCHMARK(BM_Scalar_FP8_Div)->Name("Scalar/FP8/Div");
-BENCHMARK(BM_Scalar_FP32_AssignDiv)->Name("Scalar/FP32/AssignDiv");
-BENCHMARK(BM_Scalar_FP8_AssignDiv)->Name("Scalar/FP8/AssignDiv");
+// BENCHMARK(BM_Scalar_FP8_Encode)->Name("Scalar/FP8/Encode");
+// BENCHMARK(BM_Scalar_FP8_Decode)->Name("Scalar/FP8/Decode");
+// BENCHMARK(BM_Scalar_FP32_Add)->Name("Scalar/FP32/Add");
+// BENCHMARK(BM_Scalar_FP8_Add)->Name("Scalar/FP8/Add");
+// BENCHMARK(BM_Scalar_FP32_AssignAdd)->Name("Scalar/FP32/AssignAdd");
+// BENCHMARK(BM_Scalar_FP8_AssignAdd)->Name("Scalar/FP8/AssignAdd");
+// BENCHMARK(BM_Scalar_FP32_Mult)->Name("Scalar/FP32/Mult");
+// BENCHMARK(BM_Scalar_FP8_Mult)->Name("Scalar/FP8/Mult");
+// BENCHMARK(BM_Scalar_FP32_AssignMult)->Name("Scalar/FP32/AssignMult");
+// BENCHMARK(BM_Scalar_FP8_AssignMult)->Name("Scalar/FP8/AssignMult");
+// BENCHMARK(BM_Scalar_FP32_Div)->Name("Scalar/FP32/Div");
+// BENCHMARK(BM_Scalar_FP8_Div)->Name("Scalar/FP8/Div");
+// BENCHMARK(BM_Scalar_FP32_AssignDiv)->Name("Scalar/FP32/AssignDiv");
+// BENCHMARK(BM_Scalar_FP8_AssignDiv)->Name("Scalar/FP8/AssignDiv");

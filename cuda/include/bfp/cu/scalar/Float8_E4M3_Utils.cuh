@@ -1,10 +1,8 @@
 #pragma once
 
-#if defined(__CUDA_ARCH__)
-
 namespace bfp::cu::detail
 {
-    __device__ __forceinline__ float fp8_e4m3_decode_raw(uint8_t raw) noexcept
+    __device__ __forceinline__ float fp8_to_fp32_device(uint8_t raw) noexcept
     {
         const uint32_t sign = (raw & 0x80u) ? 0x80000000u : 0u;
         const uint32_t exp = (raw >> 3) & 0x0Fu;
@@ -31,7 +29,7 @@ namespace bfp::cu::detail
         return __uint_as_float(bits);
     }
 
-    __device__ __forceinline__ uint8_t fp8_e4m3_encode_raw(float value) noexcept
+    __device__ __forceinline__ uint8_t fp32_to_fp8_device(float value) noexcept
     {
         constexpr uint32_t signMask = 0x80000000u;
         constexpr uint32_t fp8Max = 1087u << 20;
@@ -75,5 +73,3 @@ namespace bfp::cu::detail
         return encoded;
     }
 } // namespace bfp::cu::detail
-
-#endif

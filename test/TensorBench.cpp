@@ -14,7 +14,7 @@ using Float8_E4M3 = bfp::Float8_E4M3;
 static void BM_tensor_FP32_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
     bfp::Vector<float> a(N);
     bfp::Vector<float> b(N);
 
@@ -42,7 +42,7 @@ static void BM_tensor_FP32_Vector_DotBlas(benchmark::State& state)
 static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
 
     bfp::BlockVector<128, Float8_E4M3, float, float> a(N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
@@ -85,7 +85,7 @@ static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
 static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
 
     bfp::BlockVector<128, Float8_E4M3, float, float> a(N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
@@ -128,7 +128,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
 static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
     constexpr size_t BLOCK_SIZE = 128;
 
     // bfp::BlockVector<N, 128, Float8_E4M3, float, float> a;
@@ -183,7 +183,7 @@ static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 }
 
 
-BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
-BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
-BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
-BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");
+BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas")->Range(64, 1uz << 26);
+BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas")->Range(64, 1uz << 26);
+BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual")->Range(64, 1uz << 26);
+BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock")->Range(64, 1uz << 26);

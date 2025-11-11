@@ -148,7 +148,7 @@ TEST(Scalar, DecodeEncodeAllCases)
         Float8_E4M3 a;
         a.value = bits;
 
-        float decoded = a.decode();
+        float decoded = a.fp8_to_fp32();
         Float8_E4M3 aPrime(decoded);
 
         if (std::isnan(decoded))

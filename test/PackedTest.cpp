@@ -23,7 +23,7 @@ TEST(PackedTest, DecodeAllNormalPositive)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::decode(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -49,7 +49,7 @@ TEST(PackedTest, DecodeAllNormalNegative)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::decode(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -75,7 +75,7 @@ TEST(PackedTest, DecodeNormalDenormal)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::decode(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -96,7 +96,7 @@ TEST(PackedTest, DecodeAllNan)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::decode(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -185,7 +185,7 @@ RC_GTEST_PROP(PackedTest, DecodeRandom, ())
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::decode(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -224,7 +224,7 @@ static void BM_Packed_VectorDecode(benchmark::State& state)
             __m256 low;
             __m256 high;
 
-            PackedE4M3::decode(in, &high, &low);
+            PackedE4M3::fp8_to_fp32(in, &high, &low);
 
             _mm256_store_ps(reinterpret_cast<float*>(&packedOut[2 * i]), low);
             _mm256_store_ps(reinterpret_cast<float*>(&packedOut[2 * i + 1]), high);
@@ -257,7 +257,7 @@ static void BM_Packed_NaiveDecode(benchmark::State& state)
     {
         for (size_t i = 0; i < N; i++)
         {
-            result[i] = input[i].decode();
+            result[i] = input[i].fp8_to_fp32();
         }
 
         benchmark::DoNotOptimize(result);

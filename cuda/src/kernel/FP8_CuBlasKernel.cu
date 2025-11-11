@@ -1,6 +1,6 @@
 #include "bfp/cu/kernel/FP8_CuBlasKernel.h"
 #include "bfp/utils.h"
-#include "bfp/cu/Float8_E4M3_Utils.cuh"
+#include "bfp/cu/scalar/Float8_E4M3_Utils.cuh"
 
 namespace bfp::cu::kernel
 {
