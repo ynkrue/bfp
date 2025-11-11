@@ -94,12 +94,11 @@ namespace bfp::kernel
             for (std::size_t b = 0; b < blocks; ++b)
             {
                 const int start = b * BlockSize;
-                const int end = std::min(start + BlockSize, n);
 
-                float scaleA = static_cast<float>(x_scales[b]);
-                float scaleB = static_cast<float>(y_scales[b]);
-                float biasA = static_cast<float>(x_biases[b]);
-                float biasB = static_cast<float>(y_biases[b]);
+                float scale_x = static_cast<float>(x_scales[b]);
+                float scale_y = static_cast<float>(y_scales[b]);
+                float bias_x = static_cast<float>(x_biases[b]);
+                float bias_y = static_cast<float>(y_biases[b]);
 
                 float xy_dot = 0.0f; // Sum of x_elem * y_elem
                 float x_sum = 0.0f;  // Sum of x_elem
@@ -112,25 +111,25 @@ namespace bfp::kernel
                 __m256 x_acc2 = _mm256_setzero_ps();
                 __m256 y_acc1 = _mm256_setzero_ps();
                 __m256 y_acc2 = _mm256_setzero_ps();
-                __m256 aHigh, aLow, bHigh, bLow;
+                __m256 xHigh, xLow, yHigh, yLow;
                 const __m128i* x_el = reinterpret_cast<const __m128i*>(&x_elements[start]);
                 const __m128i* y_el = reinterpret_cast<const __m128i*>(&y_elements[start]);
 
                 for (std::size_t j = 0; j < BlockSize / 16; ++j)
                 {
-                    __m128i aVal = _mm_load_si128(&x_el[j]);
-                    __m128i bVal = _mm_load_si128(&y_el[j]);
+                    __m128i xVal = _mm_load_si128(&x_el[j]);
+                    __m128i yVal = _mm_load_si128(&y_el[j]);
 
-                    bfp::PackedE4M3::decode(aVal, &aHigh, &aLow);
-                    bfp::PackedE4M3::decode(bVal, &bHigh, &bLow);
+                    bfp::PackedE4M3::decode(xVal, &xHigh, &xLow);
+                    bfp::PackedE4M3::decode(yVal, &yHigh, &yLow);
 
-                    resultVec1 = _mm256_fmadd_ps(aHigh, bHigh, resultVec1);
-                    resultVec2 = _mm256_fmadd_ps(aLow, bLow, resultVec2);
+                    resultVec1 = _mm256_fmadd_ps(xHigh, yHigh, resultVec1);
+                    resultVec2 = _mm256_fmadd_ps(xLow, yLow, resultVec2);
 
-                    x_acc1 = _mm256_add_ps(x_acc1, aHigh);
-                    x_acc2 = _mm256_add_ps(x_acc2, aLow);
-                    y_acc1 = _mm256_add_ps(y_acc1, bHigh);
-                    y_acc2 = _mm256_add_ps(y_acc2, bLow);
+                    x_acc1 = _mm256_add_ps(x_acc1, xHigh);
+                    x_acc2 = _mm256_add_ps(x_acc2, xLow);
+                    y_acc1 = _mm256_add_ps(y_acc1, yHigh);
+                    y_acc2 = _mm256_add_ps(y_acc2, yLow);
                 }
                 __m256 resultVec = _mm256_add_ps(resultVec1, resultVec2);
                 __m256 x_acc = _mm256_add_ps(x_acc1, x_acc2);
@@ -154,10 +153,10 @@ namespace bfp::kernel
 #endif //__AVX2__
 
                 // TODO: add BiasA*ElementB*ScaleB contributions that are currently missing
-                res += xy_dot * scaleA * scaleB;
-                res += (end - start) * biasA * biasB;
-                res += biasA * scaleB * y_sum;
-                res += biasB * scaleA * x_sum;
+                res += xy_dot * scale_x * scale_y;
+                res += BlockSize * bias_x * bias_y;
+                res += bias_x * scale_y * y_sum;
+                res += bias_y * scale_x * x_sum;
             }
             *result = res;
         }
