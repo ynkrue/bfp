@@ -101,11 +101,17 @@ namespace bfp::kernel
                 float biasA = static_cast<float>(x_biases[b]);
                 float biasB = static_cast<float>(y_biases[b]);
 
-                float blockResult = 0.0f;
+                float xy_dot = 0.0f; // Sum of x_elem * y_elem
+                float x_sum = 0.0f;  // Sum of x_elem
+                float y_sum = 0.0f;  // Sum of y_elem
 
 #ifdef __AVX2__
                 __m256 resultVec1 = _mm256_setzero_ps();
                 __m256 resultVec2 = _mm256_setzero_ps();
+                __m256 x_acc1 = _mm256_setzero_ps();
+                __m256 x_acc2 = _mm256_setzero_ps();
+                __m256 y_acc1 = _mm256_setzero_ps();
+                __m256 y_acc2 = _mm256_setzero_ps();
                 __m256 aHigh, aLow, bHigh, bLow;
                 const __m128i* x_el = reinterpret_cast<const __m128i*>(&x_elements[start]);
                 const __m128i* y_el = reinterpret_cast<const __m128i*>(&y_elements[start]);
@@ -120,21 +126,38 @@ namespace bfp::kernel
 
                     resultVec1 = _mm256_fmadd_ps(aHigh, bHigh, resultVec1);
                     resultVec2 = _mm256_fmadd_ps(aLow, bLow, resultVec2);
+
+                    x_acc1 = _mm256_add_ps(x_acc1, aHigh);
+                    x_acc2 = _mm256_add_ps(x_acc2, aLow);
+                    y_acc1 = _mm256_add_ps(y_acc1, bHigh);
+                    y_acc2 = _mm256_add_ps(y_acc2, bLow);
                 }
                 __m256 resultVec = _mm256_add_ps(resultVec1, resultVec2);
-                blockResult = bfp::PackedE4M3::hsum256PsFast(resultVec);
+                __m256 x_acc = _mm256_add_ps(x_acc1, x_acc2);
+                __m256 y_acc = _mm256_add_ps(y_acc1, y_acc2);
+                xy_dot = bfp::PackedE4M3::hsum256PsFast(resultVec);
+                x_sum = bfp::PackedE4M3::hsum256PsFast(x_acc);
+                y_sum = bfp::PackedE4M3::hsum256PsFast(y_acc);
+
+                // TODO: x_sum and y_sum
 #else // no __AVX2__
 #pragma omp unroll partial(16)
                 for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     const unsigned j_idx = start + j;
-                    blockResult += static_cast<float>(x_elements[j_idx]) * static_cast<float>(y_elements[j_idx]);
+                    const float elementx = static_cast<float>(x_elements[j_idx]);
+                    const float elementy = static_cast<float>(y_elements[j_idx]);
+                    xy_dot += elementx * elementy;
+                    x_sum += elementx;
+                    y_sum += elementy;
                 }
 #endif //__AVX2__
 
                 // TODO: add BiasA*ElementB*ScaleB contributions that are currently missing
-                res += blockResult * scaleA * scaleB;
+                res += xy_dot * scaleA * scaleB;
                 res += (end - start) * biasA * biasB;
+                res += biasA * scaleB * y_sum;
+                res += biasB * scaleA * x_sum;
             }
             *result = res;
         }
@@ -269,7 +292,7 @@ namespace bfp::kernel
                         s = abs_dev;
                 }
 
-		s /= 8; //TODO: in normal quantization, perhaps rescale according to that;
+                s /= 8; // TODO: in normal quantization, perhaps rescale according to that;
 
                 if (s == 0.f) [[unlikely]]
                 {

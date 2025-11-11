@@ -164,8 +164,8 @@ TEST(PackedTest, dotPackedBlocks)
         a.scales[i] = distrib(rng);
         b.scales[i] = distrib(rng);
 
-        a.biases[i] = distrib(rng);
-        b.biases[i] = distrib(rng);
+        a.biases[i] = 0; //biases have to be 0 as Packed vecotr does not implement biases
+        b.biases[i] = 0;
     }
 
 

@@ -432,6 +432,53 @@ TEST(Tensor, BlockVector)
     EXPECT_EQ(e.size(), 0) << "Move assignment: moved-from vector not empty";
 }
 
+TEST(Tensor, BlockVec_Dot_Block128_Manual)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BlockSize = 128;
+
+    const int N = 256; // total Elements (multiple of BlockSize)
+    const int blocks_per_dim = N / BlockSize;
+
+    // --- Allocate BlockMatrix and BlockVector ---
+    BlockVector<BlockSize, E, float, float> x(N);
+    BlockVector<BlockSize, E, float, float> y(N);
+
+    // --- Initialize vector x to 2 ---
+    for (int b = 0; b < blocks_per_dim; ++b)
+    {
+        int block_start = b * BlockSize;
+        for (int i = 0; i < BlockSize; ++i)
+        {
+            x.elements()[b * BlockSize + i] = 1.f;
+        }
+        x.scales()[b] = 1.f;
+        x.biases()[b] = 1.f;
+    }
+
+        // --- Initialize vector x to 4 ---
+    for (int b = 0; b < blocks_per_dim; ++b)
+    {
+        int block_start = b * BlockSize;
+        for (int i = 0; i < BlockSize; ++i)
+        {
+            y.elements()[b * BlockSize + i] = 2.f;
+        }
+        y.scales()[b] = 2.f;
+        y.biases()[b] = 0.f;
+    }
+
+
+    // --- Perform matrix-vector product ---
+    float result = x.dot(y, false);
+    // --- Verify results ---
+
+        EXPECT_NEAR(result, N*2*4, 0.1f) 
+            << "Failed Block Dot product";
+   
+}
+
 TEST(Tensor, BlockMatrix)
 {
     // --- Test initializer-list constructor ---
@@ -608,7 +655,7 @@ TEST(Tensor, BlockOperations)
     EXPECT_NEAR(y(1), 38.f, 2.f);
 }
 
-TEST(Tensor, BlockMatVec_LowerTriangular_Block128)
+TEST(Tensor, BlockMatVec_LowerTriangular_Block128_Manual)
 {
     using namespace bfp;
     using E = Float8_E4M3;
