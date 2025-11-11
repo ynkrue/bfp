@@ -243,11 +243,6 @@ namespace bfp::kernel
                     // one element of the result is now done
                 }
 
-                for (unsigned r = 0; r < BlockSize; ++r)
-                {
-		  std::cout << "Row: " <<  row_start + r << " " << result[r] << "\n";
-                }
-
                 // TODO: change to use requantization kernel
 
                 // requantisation
