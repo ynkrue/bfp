@@ -64,6 +64,132 @@ namespace bfp::quantization
       }
     };
 
+    // Helper function for max-abs scaling per block
+    template<int BlockSize>
+    constexpr inline void quantize_block_max_abs(
+        const float *BPF_RESTRICT input,
+        Float8_E4M3 *BPF_RESTRICT out_elements,
+        float &scale) noexcept
+    {
+        float s = 0.f;
+        for (int j = 0; j < BlockSize; ++j) {
+            float elem = input[j];
+            float elem_abs = fabs(elem);
+            if (elem_abs > s) s = elem_abs;
+        }
+
+        if (s == 0.0f) {
+            scale = 1.0f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[j] = static_cast<Float8_E4M3>(0);
+            return;
+        }
+
+        scale = s;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(roundf(input[j] / s));
+        }
+    }
+
+    // Helper function for max-abs scaling with bias per block
+    template<int BlockSize>
+    constexpr inline void quantize_block_max_abs_bias(
+        const float *BPF_RESTRICT input,
+        Float8_E4M3 *BPF_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        float min_val = input[0];
+        float max_val = input[0];
+        for (int j = 0; j < BlockSize; ++j) {
+            float v = input[j];
+            if (v < min_val) min_val = v;
+            if (v > max_val) max_val = v;
+        }
+
+        bias = 0.5f * (max_val + min_val);
+
+        float s = 0.f;
+        for (int j = 0; j < BlockSize; ++j) {
+            float abs_dev = fabsf(input[j] - bias);
+            if (abs_dev > s) s = abs_dev;
+        }
+
+        if (s == 0.f) {
+            scale = 1.f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[j] = static_cast<Float8_E4M3>(0);
+            return;
+        }
+
+        scale = s;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(roundf((input[j] - bias) / s));
+        }
+    }
+
+    // Helper function for L2-norm scaling per block
+    template<int BlockSize>
+    constexpr inline void quantize_block_l2_norm(
+        const float *BPF_RESTRICT input,
+        Float8_E4M3 *BPF_RESTRICT out_elements,
+        float &scale) noexcept
+    {
+        float sum_sq = 0.f;
+        for (int j = 0; j < BlockSize; ++j) {
+            float v = input[j];
+            sum_sq += v * v;
+        }
+
+        float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
+
+        if (s == 0.f) {
+            scale = 1.f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[j] = static_cast<Float8_E4M3>(0);
+            return;
+        }
+
+        scale = s;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(roundf(input[j] / s));
+        }
+    }
+
+    // Helper function for L2-norm scaling with bias per block
+    template<int BlockSize>
+    constexpr inline void quantize_block_l2_norm_bias(
+        const float *BPF_RESTRICT input,
+        Float8_E4M3 *BPF_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        float min_val = input[0];
+        float max_val = input[0];
+        for (int j = 0; j < BlockSize; ++j) {
+            float v = input[j];
+            if (v < min_val) min_val = v;
+            if (v > max_val) max_val = v;
+        }
+
+        bias = 0.5f * (max_val + min_val);
+
+        float sum_sq = 0.f;
+        for (int j = 0; j < BlockSize; ++j) {
+            float centered = input[j] - bias;
+            sum_sq += centered * centered;
+        }
+
+        float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
+
+        if (s == 0.f) {
+            scale = 1.f;
+            for (int j = 0; j < BlockSize; ++j) out_elements[j] = static_cast<Float8_E4M3>(0);
+            return;
+        }
+
+        scale = s;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(roundf((input[j] - bias) / s));
+        }
+    }
 
     template<>
     struct Quantizer<QuantPolicy::MaxAbs> {
@@ -85,26 +211,10 @@ namespace bfp::quantization
         int n_blocks = length / BlockSize;
 
         for (int i = 0; i < n_blocks; i++) {
-          int block_start = i * BlockSize;
-          float s = 0.f;
-          for (int j = 0; j < BlockSize; ++j) {
-            float elem = input[block_start + j];
-            float elem_abs = fabs(elem);
-            if (elem_abs > s) s = elem_abs;
-          }
-
-          
-          // if s == 0 set scale = 1, Y_i = 0
-          if (s == 0.0f) {
-            out_scales[i] = 1.0f;
-            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
-            continue;
-          }
-
-          out_scales[i] = s;
-          for (int j = 0; j < BlockSize; ++j) {
-            out_elements[block_start + j] = static_cast<Float8_E4M3>(roundf(input[block_start + j] / s));
-          }
+          quantize_block_max_abs<BlockSize>(
+              input + i * BlockSize,
+              out_elements + i * BlockSize,
+              out_scales[i]);
         }
       }
 
@@ -127,39 +237,12 @@ namespace bfp::quantization
         int n_blocks = length / BlockSize;
 
         for (int i = 0; i < n_blocks; i++) {
-          int block_start = i * BlockSize;
-
-          float min_val = input[block_start];
-          float max_val = input[block_start];
-          for (int j = 0; j < BlockSize; ++j) {
-            float v = input[block_start + j];
-            if (v < min_val) min_val = v;
-            if (v > max_val) max_val = v;
-          }
-
-          float t = 0.5f * (max_val + min_val);
-
-          float s = 0.f;
-          for (int j = 0; j < BlockSize; ++j) {
-            float abs_dev = fabsf(input[block_start + j] - t);
-            if (abs_dev > s) s = abs_dev;
-          }
-
-          out_biases[i] = t;
-          // if s == 0 set scale = 1, Y_i = 0
-          if (s == 0.f) {
-            out_scales[i] = 1.f;
-            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
-            continue;
-          }
-
-          out_scales[i] = s;
-          for (int j = 0; j < BlockSize; ++j) {
-            out_elements[block_start + j] =
-              static_cast<Float8_E4M3>(roundf((input[block_start + j] - t) / s));
-          }
+          quantize_block_max_abs_bias<BlockSize>(
+              input + i * BlockSize,
+              out_elements + i * BlockSize,
+              out_scales[i],
+              out_biases[i]);
         }
-
       }
 
       private:
@@ -184,7 +267,7 @@ namespace bfp::quantization
      */
       template<int BlockSize>
       static constexpr inline void quantize_f32_scale(
-          float *BPF_RESTRICT input,
+          const float *BPF_RESTRICT input,
           Float8_E4M3 *BPF_RESTRICT out_elements,
           float *BPF_RESTRICT out_scales,
           int length) noexcept 
@@ -193,29 +276,11 @@ namespace bfp::quantization
         int n_blocks = length / BlockSize;
 
         for (int i = 0; i < n_blocks; i++) {
-          int block_start = i * BlockSize;
-          float sum_sq = 0.f;
-          for (int j = 0; j < BlockSize; ++j) {
-            float v = input[block_start + j];
-            sum_sq += v * v;
-          }
-
-          float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
-
-          // if s == 0 set scale = 1, Y_i = 0
-          if (s == 0.f) {
-            out_scales[i] = 1.f;
-            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
-            continue;
-          }
-
-          out_scales[i] = s;
-          for (int j = 0; j < BlockSize; ++j) {
-            out_elements[block_start + j] =
-              static_cast<Float8_E4M3>(roundf(input[block_start + j] / s));
-          }
+          quantize_block_l2_norm<BlockSize>(
+              input + i * BlockSize,
+              out_elements + i * BlockSize,
+              out_scales[i]);
         }
-
       }
 
       /**
@@ -227,7 +292,7 @@ namespace bfp::quantization
        */
       template<int BlockSize>
       static constexpr inline void quantize_f32_scale_bias(
-          float *BPF_RESTRICT input,
+          const float *BPF_RESTRICT input,
           Float8_E4M3 *BPF_RESTRICT out_elements,
           float *BPF_RESTRICT out_scales,
           float *BPF_RESTRICT out_biases,
@@ -237,42 +302,12 @@ namespace bfp::quantization
         int n_blocks = length / BlockSize;
 
         for (int i = 0; i < n_blocks; i++) {
-          int block_start = i * BlockSize;
-
-          float min_val = input[block_start];
-          float max_val = input[block_start];
-          for (int j = 0; j < BlockSize; ++j) {
-            float v = input[block_start + j];
-            if (v < min_val) min_val = v;
-            if (v > max_val) max_val = v;
-          }
-
-          float t = 0.5f * (max_val + min_val);
-
-          float sum_sq = 0.f;
-          for (int j = 0; j < BlockSize; ++j) {
-            float centered = input[block_start + j] - t;
-            sum_sq += centered * centered;
-          }
-
-          float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
-
-          out_biases[i] = t;
-
-          // TODO 
-          if (s == 0.f) {
-            out_scales[i] = 1.f;
-            for (int j = 0; j < BlockSize; ++j) out_elements[block_start + j] = static_cast<Float8_E4M3>(0);
-            continue;
-          }
-
-          out_scales[i] = s;
-          for (int j = 0; j < BlockSize; ++j) {
-            out_elements[block_start + j] =
-              static_cast<Float8_E4M3>(roundf((input[block_start + j] - t) / s));
-          }
+          quantize_block_l2_norm_bias<BlockSize>(
+              input + i * BlockSize,
+              out_elements + i * BlockSize,
+              out_scales[i],
+              out_biases[i]);
         }
-
       }
     };
 
