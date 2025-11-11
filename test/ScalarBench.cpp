@@ -8,26 +8,26 @@ using Float8_E4M3 = bfp::Float8_E4M3;
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);
 
-static void BM_Scalar_FP8_Encode(benchmark::State& state)
+static void BM_Scalar_FP32_to_FP8_Cast(benchmark::State& state)
 {
     float a = distrib(gen);
     Float8_E4M3 b = 0;
     for (auto _ : state)
     {
-        b.encode(a);
+        b.fp32_to_fp8(a);
         benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
     state.SetItemsProcessed(state.iterations());
 }
 
-static void BM_Scalar_FP8_Decode(benchmark::State& state)
+static void BM_Scalar_FP8_to_FP32_Cast(benchmark::State& state)
 {
     float a = distrib(gen);
     Float8_E4M3 b = a;
     for (auto _ : state)
     {
-        a = b.decode();
+        a = b.fp8_to_fp32();
         benchmark::DoNotOptimize(a);
         benchmark::DoNotOptimize(b);
     }
@@ -198,8 +198,8 @@ static void BM_Scalar_FP8_AssignDiv(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * 2);
 }
 
-BENCHMARK(BM_Scalar_FP8_Encode)->Name("Scalar/FP8/Encode");
-BENCHMARK(BM_Scalar_FP8_Decode)->Name("Scalar/FP8/Decode");
+BENCHMARK(BM_Scalar_FP32_to_FP8_Cast)->Name("Scalar/FP8/FP32toFP8");
+BENCHMARK(BM_Scalar_FP8_to_FP32_Cast)->Name("Scalar/FP8/FP8toFP32");
 BENCHMARK(BM_Scalar_FP32_Add)->Name("Scalar/FP32/Add");
 BENCHMARK(BM_Scalar_FP8_Add)->Name("Scalar/FP8/Add");
 BENCHMARK(BM_Scalar_FP32_AssignAdd)->Name("Scalar/FP32/AssignAdd");

@@ -141,14 +141,14 @@ TEST(Scalar, FP8Calculations)
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
 
-TEST(Scalar, DecodeEncodeAllCases)
+TEST(Scalar, CastFP32FP8FP32AllCases)
 {
     for (int bits = 0; bits <= 0xff; bits++)
     {
         Float8_E4M3 a;
         a.value = bits;
 
-        float decoded = a.decode();
+        float decoded = a.fp8_to_fp32();
         Float8_E4M3 aPrime(decoded);
 
         if (std::isnan(decoded))

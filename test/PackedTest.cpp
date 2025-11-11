@@ -259,7 +259,7 @@ static void BM_Packed_NaiveDecode(benchmark::State& state)
     {
         for (size_t i = 0; i < N; i++)
         {
-            result[i] = input[i].decode();
+            result[i] = input[i].fp8_to_fp32();
         }
 
         benchmark::DoNotOptimize(result);

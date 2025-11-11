@@ -12,30 +12,30 @@ namespace bfp
     public:
         uint8_t value;
 
-        constexpr inline void encode(float f) noexcept;
-        constexpr inline float decode() const noexcept;
+        constexpr inline void fp32_to_fp8(float f) noexcept;
+        constexpr inline float fp8_to_fp32() const noexcept;
 
         // Constructor
         Float8_E4M3() = default;
-        constexpr inline Float8_E4M3(float f) noexcept { encode(f); };
+        constexpr inline Float8_E4M3(float f) noexcept { fp32_to_fp8(f); };
         constexpr inline Float8_E4M3(const Float8_E4M3& other) noexcept = default;
 
         // Assignment
         constexpr inline Float8_E4M3& operator=(const Float8_E4M3& other) noexcept = default;
         constexpr inline Float8_E4M3& operator=(float f) noexcept
         {
-            encode(f);
+            fp32_to_fp8(f);
             return *this;
         };
 
         // Conversion to flaot
-        constexpr inline operator float() const noexcept { return decode(); };
+        constexpr inline operator float() const noexcept { return fp8_to_fp32(); };
 
         // Helper Function
         constexpr inline bool isnan() const { return ((value & 0x7F) == 0x7F); };
     };
 
-    constexpr inline void Float8_E4M3::encode(float input) noexcept
+    constexpr inline void Float8_E4M3::fp32_to_fp8(float input) noexcept
     {
 
         uint32_t inputBit = std::bit_cast<uint32_t>(input);
@@ -85,7 +85,7 @@ namespace bfp
         this->value |= static_cast<uint8_t>(sign >> 24);
     }
 
-    constexpr inline float Float8_E4M3::decode(void) const noexcept
+    constexpr inline float Float8_E4M3::fp8_to_fp32(void) const noexcept
     {
 
         // interpret value as bits and shift
