@@ -7,6 +7,7 @@
 
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicVector.h"
+#include "bfp/quantization/Quantizer.h"
 
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
@@ -42,9 +43,9 @@ namespace bfp
         constexpr BlockVector(BlockVector&& other) noexcept;
         constexpr BlockVector& operator=(BlockVector&& other) noexcept;
 
-        // Copy from Vector (Quantizise)
         template<typename T>
         constexpr BlockVector(const Vector<T>& vec);
+
         template<typename T>
         constexpr BlockVector& operator=(const Vector<T>& vec);
 
@@ -174,6 +175,38 @@ namespace bfp
 
             other.length = 0;
         }
+        return *this;
+    }
+
+    // ===== Copy from normal Vector (quantize / expand) =====
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<typename T>
+    constexpr BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::BlockVector(const Vector<T>& vec)
+        : BlockVector()
+    {
+        assert(vec.data() != nullptr);
+        // TODO: Fill in the definitve function call
+        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<typename T>
+    constexpr BlockVector<BlockSize, Element_T, Scale_T, Bias_T>&
+    BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::operator=(const Vector<T>& vec)
+    {
+        assert(vec.data() != nullptr);
+
+        // Maybe instead of freeing and then allocate, check if currently not owning and allocate in that case. This way no free is needed.
+        storageElement.free();
+        storageScale.free();
+        storageBias.free();
+
+        storageElement = bfp::Memory<Element_T>::alloc(static_cast<size_t>(length), bfp::MemoryType::HOST);
+        storageScale = bfp::Memory<Scale_T>::alloc(static_cast<size_t>(length / BlockSize), bfp::MemoryType::HOST);
+        storageBias = bfp::Memory<Bias_T>::alloc(static_cast<size_t>(length / BlockSize), bfp::MemoryType::HOST);
+
+        // TODO: Fill in the definitve function call
+        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
         return *this;
     }
 
