@@ -109,6 +109,9 @@ TEST(Quantization, BlockVectorReconstruction)
     int start = b * BlockSize;
     for (int j = 0; j < BlockSize; ++j) {
       int idx = start + j;
+      if (idx >= Length) { // Add bounds checking to prevent out-of-bounds access
+        FAIL() << "Index out of bounds: " << idx;
+      }
       float elem = static_cast<float>(res.elements()[idx]);
       float recon = res.scales()[b] * elem + res.biases()[b];
       ASSERT_NEAR(input[idx], recon, 1e-3) << "Mismatch at index " << idx;

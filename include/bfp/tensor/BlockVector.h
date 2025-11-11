@@ -182,7 +182,7 @@ namespace bfp
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     template<typename T>
     constexpr BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::BlockVector(const Vector<T>& vec)
-        : BlockVector()
+        : BlockVector(vec.size())
     {
         assert(vec.data() != nullptr);
         // TODO: Fill in the definitve function call
