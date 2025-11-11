@@ -189,7 +189,10 @@ namespace bfp::kernel
                           float* __restrict__ y_scales,
                           float* __restrict__ y_biases, int incy) override
         {
-            float tmp_A[m * n], tmp_x[n], tmp_y[m];
+            float* tmp_A = (float*)malloc(sizeof(float) * m * n);
+            float* tmp_x = (float*)malloc(sizeof(float) * n);
+            float* tmp_y = (float*)malloc(sizeof(float) * m);
+
             decode(m * n, A_elements, A_scales, A_biases, tmp_A);
             decode(n, x_elements, x_scales, x_biases, tmp_x);
             decode(m, y_elements, y_scales, y_biases, tmp_y);
@@ -208,8 +211,12 @@ namespace bfp::kernel
                 y_scales[i] = 1;
                 y_biases[i] = 0;
             }
-	    
+
             encode(m, tmp_y, y_scales, y_biases, y_elements);
+
+            free(tmp_A);
+            free(tmp_x);
+            free(tmp_y);
         }
     };
 

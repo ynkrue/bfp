@@ -1,10 +1,10 @@
 #pragma once
-
+#ifdef __AVX2__
 #include "immintrin.h"
+#endif // __AVX2__
 
 
 #ifdef __AVX2__
-
 namespace bfp
 {
     inline std::ostream& operator<<(std::ostream& os, const __m256& vec)
