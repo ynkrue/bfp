@@ -12,6 +12,7 @@ namespace quant = bfp::quantization;
 using MaxAbsQuant = quant::Quantizer<quant::QuantPolicy::MaxAbs>;
 using L2Quant = quant::Quantizer<quant::QuantPolicy::L2Norm>;
 
+std::mt19937 gen(42);
 
 TEST(Quantization, test)
 {
@@ -19,15 +20,15 @@ TEST(Quantization, test)
   constexpr int BlockSize = 3;
   constexpr int n_blocks = Length / BlockSize;
 
-  float input[Length] = {
+  alignas(32) float input[Length] = {
     1.0f, 2.0f, 3.0f,
     6.0f, 6.0f, 8.0f,
     3.0f, 110.0f, 50.0f,
     6.0f, 6234.0f, 2000.0f,
   };
 
-  float scales[n_blocks] = { 0.0f };
-  bfp::Float8_E4M3 out[Length] = {};
+  alignas(32) float scales[n_blocks] = { 0.0f };
+  alignas(32) bfp::Float8_E4M3 out[Length] = {};
 
   MaxAbsQuant::quantize_f32_scale<BlockSize>(input, out, scales, Length);
 
@@ -79,9 +80,9 @@ TEST(Quantization, MaxAbsQuantization)
   constexpr int BlockSize = 2;
   constexpr int n_blocks = Length / BlockSize;
 
-  float input[Length] = { 1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f };
-  float scales[n_blocks] = { 0.0f };
-  bfp::Float8_E4M3 out[Length] = {};
+  alignas(32) float input[Length] = { 1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f };
+  alignas(32) float scales[n_blocks] = { 0.0f };
+  alignas(32) bfp::Float8_E4M3 out[Length] = {};
 
   MaxAbsQuant::quantize_f32_scale<BlockSize>(input, out, scales, Length);
 
@@ -91,9 +92,10 @@ TEST(Quantization, MaxAbsQuantization)
       int idx = start + j;
       float q = static_cast<float>(out[idx]);
       float recon = scales[b] * q;
-      // TODO: how to test?
       ASSERT_NEAR(input[idx], recon, 1.0) << "Mismatch at index " << idx;
     }
+    // Add assertions to verify scale values
+    ASSERT_GT(scales[b], 0.0f) << "Scale should be positive for block " << b;
   }
 }
 
@@ -102,7 +104,7 @@ TEST(Quantization, BlockVectorReconstruction)
   constexpr int Length = 6;
   constexpr int BlockSize = 2;
 
-  bfp::Vector input { 1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f };
+  bfp::Vector input { 1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f, -4.0f, 8.0f };
   bfp::BlockVector<BlockSize, bfp::Float8_E4M3, float, float> res(input);
 
   int num_blocks = Length / BlockSize;
@@ -146,12 +148,10 @@ TEST(Quantization, MaxAbsQuantizationDifferentRanges)
   };
 
   for (auto& [range_desc, dist] : ranges) {
-    float input[length];
-    float scales[n_blocks] = { 0.0f };
-    bfp::Float8_E4M3 out[length] = {};
+    alignas(32) float input[length];
+    alignas(32) float scales[n_blocks] = { 0.0f };
+    alignas(32) bfp::Float8_E4M3 out[length] = {};
 
-    std::random_device rd;
-    std::mt19937 gen(rd());
     for (int i = 0; i < length; ++i) {
       input[i] = dist(gen);
     }
@@ -205,12 +205,10 @@ TEST(Quantization, L2NormQuantizationDifferentRanges)
   };
 
   for (auto& [range_desc, dist] : ranges) {
-    float input[length];
-    float scales[n_blocks] = { 0.0f };
-    bfp::Float8_E4M3 out[length] = {};
+    alignas(32) float input[length];
+    alignas(32) float scales[n_blocks] = { 0.0f };
+    alignas(32) bfp::Float8_E4M3 out[length] = {};
 
-    std::random_device rd;
-    std::mt19937 gen(rd());
     for (int i = 0; i < length; ++i) {
       input[i] = dist(gen);
     }
@@ -218,6 +216,7 @@ TEST(Quantization, L2NormQuantizationDifferentRanges)
     // Scale-only quantization
     std::ofstream scaleOnlyFile("L2Norm_ScaleOnlyError_" + range_desc + ".txt");
     write_metadata(scaleOnlyFile, range_desc, "L2Norm", "Scale Only");
+
     L2Quant::quantize_f32_scale<BlockSize>(input, out, scales, length);
     for (int b = 0; b < n_blocks; ++b) {
       int start = b * BlockSize;
@@ -248,6 +247,87 @@ TEST(Quantization, L2NormQuantizationDifferentRanges)
     }
     scaleBiasFile.close();
   }
+}
+
+
+TEST(Quantization, MaxAbsQuantizationDetails)
+{
+  constexpr int length = 1024;
+  constexpr int BlockSize = 16;
+  constexpr int n_blocks = length / BlockSize;
+
+  alignas(32) float input[length];
+  alignas(32) float scales[n_blocks] = { 0.0f };
+  alignas(32) bfp::Float8_E4M3 out[length] = {};
+
+  std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+  for (int i = 0; i < length; ++i) {
+    input[i] = dist(gen);
+  }
+
+  MaxAbsQuant::quantize_f32_scale<BlockSize>(input, out, scales, length);
+
+  std::ofstream file("MaxAbsQuantizationDetailsAVX2.txt");
+  if (!file.is_open()) {
+    FAIL() << "Failed to open file for writing.";
+  }
+
+  file << "# Index, Input, Element, Scale, Reconstructed\n";
+  for (int b = 0; b < n_blocks; ++b) {
+    int start = b * BlockSize;
+    for (int j = 0; j < BlockSize; ++j) {
+      int idx = start + j;
+      float q = static_cast<float>(out[idx]);
+      float recon = scales[b] * q;
+      file << std::setw(5) << idx
+           << std::setw(12) << input[idx]
+           << std::setw(5) << q
+           << std::setw(12) << scales[b]
+           << std::setw(16) << recon << "\n";
+    }
+  }
+
+  file.close();
+}
+
+TEST(Quantization, L2NormQuantizationDetails)
+{
+  constexpr int length = 1024;
+  constexpr int BlockSize = 16;
+  constexpr int n_blocks = length / BlockSize;
+
+  alignas(32) float input[length];
+  alignas(32) float scales[n_blocks] = { 0.0f };
+  alignas(32) bfp::Float8_E4M3 out[length] = {};
+
+  std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+  for (int i = 0; i < length; ++i) {
+    input[i] = dist(gen);
+  }
+
+  L2Quant::quantize_f32_scale<BlockSize>(input, out, scales, length);
+
+  std::ofstream file("L2NormQuantizationDetails.txt");
+  if (!file.is_open()) {
+    FAIL() << "Failed to open file for writing.";
+  }
+
+  file << "# Index, Input, Element, Scale, Reconstructed\n";
+  for (int b = 0; b < n_blocks; ++b) {
+    int start = b * BlockSize;
+    for (int j = 0; j < BlockSize; ++j) {
+      int idx = start + j;
+      float q = static_cast<float>(out[idx]);
+      float recon = scales[b] * q;
+      file << std::setw(5) << idx
+           << std::setw(12) << input[idx]
+           << std::setw(5) << q
+           << std::setw(12) << scales[b]
+           << std::setw(16) << recon << "\n";
+    }
+  }
+
+  file.close();
 }
 
 #endif
