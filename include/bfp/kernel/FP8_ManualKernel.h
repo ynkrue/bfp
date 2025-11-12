@@ -27,11 +27,17 @@ namespace bfp::kernel
         // ----------------------
         virtual void scale(int n,
                            const float* __restrict__ alpha,
-                           Float8_E4M3* __restrict__ x_elements,
-                           float* __restrict__ x_scales,
-                           float* __restrict__ x_biases,
+                           Float8_E4M3* __restrict__ x_elements_param,
+                           float* __restrict__ x_scales_param,
+                           float* __restrict__ x_biases_param,
                            int incx) override
         {
+            Float8_E4M3* __restrict__ x_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+            float* __restrict__ x_scales =
+                static_cast<float*>(__builtin_assume_aligned(x_scales_param, 32));
+            float* __restrict__ x_biases =
+                static_cast<float*>(__builtin_assume_aligned(x_biases_param, 32));
 
             const std::size_t end = n / BlockSize;
 #pragma omp unroll partial(16)
@@ -43,47 +49,102 @@ namespace bfp::kernel
 
         virtual void axpy(int n,
                           const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ x_elements,
-                          const float* __restrict__ x_scales,
-                          const float* __restrict__ x_biases, int incx,
-                          Float8_E4M3* __restrict__ y_elements,
-                          float* __restrict__ y_scales,
-                          float* __restrict__ y_biases, int incy) override
+                          const Float8_E4M3* __restrict__ x_elements_param,
+                          const float* __restrict__ x_scales_param,
+                          const float* __restrict__ x_biases_param, int incx,
+                          Float8_E4M3* __restrict__ y_elements_param,
+                          float* __restrict__ y_scales_param,
+                          float* __restrict__ y_biases_param, int incy) override
         {
+            const Float8_E4M3* __restrict__ x_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+            const float* __restrict__ x_scales =
+                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+            const float* __restrict__ x_biases =
+                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+            Float8_E4M3* __restrict__ y_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+            float* __restrict__ y_scales =
+                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+            float* __restrict__ y_biases =
+                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+
             // TODO: Not implmeneted yet
         }
 
         virtual void copy(int n,
-                          const Float8_E4M3* __restrict__ x_elements,
-                          const float* __restrict__ x_scales,
-                          const float* __restrict__ x_biases, int incx,
-                          Float8_E4M3* __restrict__ y_elements,
-                          float* __restrict__ y_scales,
-                          float* __restrict__ y_biases, int incy) override
+                          const Float8_E4M3* __restrict__ x_elements_param,
+                          const float* __restrict__ x_scales_param,
+                          const float* __restrict__ x_biases_param, int incx,
+                          Float8_E4M3* __restrict__ y_elements_param,
+                          float* __restrict__ y_scales_param,
+                          float* __restrict__ y_biases_param, int incy) override
         {
-            // TODO: Not implmeneted yet
+
+            // Tell compiler that parameters are alligned
+            const Float8_E4M3* __restrict__ x_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+            const float* __restrict__ x_scales =
+                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+            const float* __restrict__ x_biases =
+                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+            Float8_E4M3* __restrict__ y_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+            float* __restrict__ y_scales =
+                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+            float* __restrict__ y_biases =
+                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+            std::copy_n(x_elements, n, y_elements);
+            std::copy_n(x_scales, n / BlockSize, y_scales);
+            std::copy_n(x_biases, n / BlockSize, y_biases);
         }
 
         virtual void swap(int n,
-                          Float8_E4M3* __restrict__ x_elements,
-                          float* __restrict__ x_scales,
-                          float* __restrict__ x_biases, int incx,
-                          Float8_E4M3* __restrict__ y_elements,
-                          float* __restrict__ y_scales,
-                          float* __restrict__ y_biases, int incy) override
+                          Float8_E4M3* __restrict__ x_elements_param,
+                          float* __restrict__ x_scales_param,
+                          float* __restrict__ x_biases_param, int incx,
+                          Float8_E4M3* __restrict__ y_elements_param,
+                          float* __restrict__ y_scales_param,
+                          float* __restrict__ y_biases_param, int incy) override
         {
+            Float8_E4M3* __restrict__ x_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+            float* __restrict__ x_scales =
+                static_cast<float*>(__builtin_assume_aligned(x_scales_param, 32));
+            float* __restrict__ x_biases =
+                static_cast<float*>(__builtin_assume_aligned(x_biases_param, 32));
+            Float8_E4M3* __restrict__ y_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+            float* __restrict__ y_scales =
+                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+            float* __restrict__ y_biases =
+                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+
             // TODO: Not implmeneted yet
         }
 
         virtual void dot(int n,
-                         const Float8_E4M3* __restrict__ x_elements,
-                         const float* __restrict__ x_scales,
-                         const float* __restrict__ x_biases, int incx,
-                         const Float8_E4M3* __restrict__ y_elements,
-                         const float* __restrict__ y_scales,
-                         const float* __restrict__ y_biases, int incy,
+                         const Float8_E4M3* __restrict__ x_elements_param,
+                         const float* __restrict__ x_scales_param,
+                         const float* __restrict__ x_biases_param, int incx,
+                         const Float8_E4M3* __restrict__ y_elements_param,
+                         const float* __restrict__ y_scales_param,
+                         const float* __restrict__ y_biases_param, int incy,
                          float* __restrict__ result) override
         {
+            const Float8_E4M3* __restrict__ x_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+            const float* __restrict__ x_scales =
+                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+            const float* __restrict__ x_biases =
+                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+            const Float8_E4M3* __restrict__ y_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+            const float* __restrict__ y_scales =
+                static_cast<const float*>(__builtin_assume_aligned(y_scales_param, 32));
+            const float* __restrict__ y_biases =
+                static_cast<const float*>(__builtin_assume_aligned(y_biases_param, 32));
+
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
@@ -167,17 +228,36 @@ namespace bfp::kernel
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
                           int m, int n, int k,
                           const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ A_elements,
-                          const float* __restrict__ A_scales,
-                          const float* __restrict__ A_biases, int lda,
-                          const Float8_E4M3* __restrict__ B_elements,
-                          const float* __restrict__ B_scales,
-                          const float* __restrict__ B_biases, int ldb,
+                          const Float8_E4M3* __restrict__ A_elements_param,
+                          const float* __restrict__ A_scales_param,
+                          const float* __restrict__ A_biases_param, int lda,
+                          const Float8_E4M3* __restrict__ B_elements_param,
+                          const float* __restrict__ B_scales_param,
+                          const float* __restrict__ B_biases_param, int ldb,
                           const float* __restrict__ beta,
-                          Float8_E4M3* __restrict__ C_elements,
-                          float* __restrict__ C_scales,
-                          float* __restrict__ C_biases, int ldc) override
+                          Float8_E4M3* __restrict__ C_elements_param,
+                          float* __restrict__ C_scales_param,
+                          float* __restrict__ C_biases_param, int ldc) override
         {
+            const Float8_E4M3* __restrict__ A_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(A_elements_param, 32));
+            const float* __restrict__ A_scales =
+                static_cast<const float*>(__builtin_assume_aligned(A_scales_param, 32));
+            const float* __restrict__ A_biases =
+                static_cast<const float*>(__builtin_assume_aligned(A_biases_param, 32));
+            const Float8_E4M3* __restrict__ B_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(B_elements_param, 32));
+            const float* __restrict__ B_scales =
+                static_cast<const float*>(__builtin_assume_aligned(B_scales_param, 32));
+            const float* __restrict__ B_biases =
+                static_cast<const float*>(__builtin_assume_aligned(B_biases_param, 32));
+            Float8_E4M3* __restrict__ C_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(C_elements_param, 32));
+            float* __restrict__ C_scales =
+                static_cast<float*>(__builtin_assume_aligned(C_scales_param, 32));
+            float* __restrict__ C_biases =
+                static_cast<float*>(__builtin_assume_aligned(C_biases_param, 32));
+
             // TODO: Not implmeneted yet
         }
 
@@ -187,17 +267,36 @@ namespace bfp::kernel
         virtual void gemv(KernelMatOp trans,
                           int m, int n,
                           const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ A_elements,
-                          const float* __restrict__ A_scales,
-                          const float* __restrict__ A_biases, int lda,
-                          const Float8_E4M3* __restrict__ x_elements,
-                          const float* __restrict__ x_scales,
-                          const float* __restrict__ x_biases, int incx,
+                          const Float8_E4M3* __restrict__ A_elements_param,
+                          const float* __restrict__ A_scales_param,
+                          const float* __restrict__ A_biases_param, int lda,
+                          const Float8_E4M3* __restrict__ x_elements_param,
+                          const float* __restrict__ x_scales_param,
+                          const float* __restrict__ x_biases_param, int incx,
                           const float* __restrict__ beta,
-                          Float8_E4M3* __restrict__ y_elements,
-                          float* __restrict__ y_scales,
-                          float* __restrict__ y_biases, int incy) override
+                          Float8_E4M3* __restrict__ y_elements_param,
+                          float* __restrict__ y_scales_param,
+                          float* __restrict__ y_biases_param, int incy) override
         {
+            const Float8_E4M3* __restrict__ A_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(A_elements_param, 32));
+            const float* __restrict__ A_scales =
+                static_cast<const float*>(__builtin_assume_aligned(A_scales_param, 32));
+            const float* __restrict__ A_biases =
+                static_cast<const float*>(__builtin_assume_aligned(A_biases_param, 32));
+            const Float8_E4M3* __restrict__ x_elements =
+                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+            const float* __restrict__ x_scales =
+                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+            const float* __restrict__ x_biases =
+                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+            Float8_E4M3* __restrict__ y_elements =
+                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+            float* __restrict__ y_scales =
+                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+            float* __restrict__ y_biases =
+                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+
             // TODO: also optimize for when BlockSize is small, especially false sharing between y_elements
 
             assert(BlockSize % 16 == 0 &&
