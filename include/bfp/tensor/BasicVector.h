@@ -10,7 +10,6 @@
 #include "bfp/utils.h"
 
 #if BFP_CUDA_ENABLED
-#include <cublas_v2.h>
 #include "bfp/cu/kernel/CuBlasKernel.h"
 #endif
 

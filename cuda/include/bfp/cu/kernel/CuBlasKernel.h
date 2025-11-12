@@ -57,6 +57,7 @@ namespace bfp::cu::kernel
             assert(handle_ && "cuBLAS handle must be set before calling scale()");
             BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, x, incx));
         }
+        
         virtual void axpy(int n,
                           const float* alpha,
                           const float* x, int incx,

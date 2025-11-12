@@ -274,27 +274,10 @@ namespace bfp
         // TODO: to be called via Handler, also perhaps change the selection of function to compile time
         std::unique_ptr<kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>> kernel;
 
-        if (memType == MemoryType::HOST)
-        {
-            if (useBlas)
-            {
-                kernel = std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
-            }
-            else
-            {
-                kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
-            }
-            kernel->dot(length,
-                    storageElement.ptr(),
-                    storageScale.ptr(),
-                    storageBias.ptr(), 1,
-                    other.storageElement.ptr(),
-                    other.storageScale.ptr(),
-                    other.storageBias.ptr(), 1,
-                    &result);
-        }
+
+        // TODO: discuss about return types host / device memory return
 #if BFP_CUDA_ENABLED
-        else
+        if (memType == MemoryType::DEVICE)
         {
             if (useBlas)
             {
@@ -310,7 +293,7 @@ namespace bfp
                                 other.storageElement.ptr(),
                                 other.storageScale.ptr(),
                                 other.storageBias.ptr(), 1,
-                                &result);
+                                &result); // result is host memory
 
                 BFP_CUBLAS_CHECK(cublasDestroy(handle));
             }
@@ -326,11 +309,29 @@ namespace bfp
                                 other.storageElement.ptr(),
                                 other.storageScale.ptr(),
                                 other.storageBias.ptr(), 1,
-                                &result);
+                                &result); // result is host memory
             }
         }
+        else
 #endif
-
+        {
+            if (useBlas)
+            {
+                kernel = std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+            }
+            else
+            {
+                kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
+            }
+            kernel->dot(length,
+                storageElement.ptr(),
+                storageScale.ptr(),
+                storageBias.ptr(), 1,
+                other.storageElement.ptr(),
+                other.storageScale.ptr(),
+                other.storageBias.ptr(), 1,
+                &result);
+        }
         return result;
     }
 }

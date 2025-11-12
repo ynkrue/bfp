@@ -183,7 +183,7 @@ static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 }
 
 
-BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas")->Range(64, 1uz << 26);
-BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas")->Range(64, 1uz << 26);
-BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual")->Range(64, 1uz << 26);
-BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock")->Range(64, 1uz << 26);
+// BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas")->Range(64, 1uz << 26);
+// BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas")->Range(64, 1uz << 26);
+// BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual")->Range(64, 1uz << 26);
+// BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock")->Range(64, 1uz << 26);

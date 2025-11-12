@@ -47,8 +47,6 @@ namespace bfp::cu::kernel
 
         // Host helper that configures and launches decodeKernel with basic range checks.
         void launchDecodeKernel(int blockSize,
-                                int gridSize,
-                                int blockSizeThreads,
                                 int n,
                                 const Float8_E4M3* elements,
                                 const float* scales,
@@ -56,15 +54,14 @@ namespace bfp::cu::kernel
                                 float* out,
                                 cudaStream_t stream)
         {
-            if (n == 0 || gridSize == 0 || blockSizeThreads == 0) return;
-            decodeKernel<<<gridSize, blockSizeThreads, 0, stream>>>(blockSize, n, elements, scales, biases, out);
+            if (n == 0) return;
+            const int blocks = std::min((n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK, MAX_BLOCKS);
+            decodeKernel<<<blocks, THREADS_PER_BLOCK, 0, stream>>>(blockSize, n, elements, scales, biases, out);
             BFP_CUDA_CHECK(cudaGetLastError());
         }
 
         // Host helper that configures and launches encodeKernel.
         void launchEncodeKernel(int blockSize,
-                                int gridSize,
-                                int blockSizeThreads,
                                 int n,
                                 const float* in,
                                 const float* scales,
@@ -72,8 +69,9 @@ namespace bfp::cu::kernel
                                 Float8_E4M3* elements,
                                 cudaStream_t stream)
         {
-            if (n == 0 || gridSize == 0 || blockSizeThreads == 0) return;
-            encodeKernel<<<gridSize, blockSizeThreads, 0, stream>>>(blockSize, n, in, scales, biases, elements);
+            if (n == 0) return;
+            const int blocks = std::min((n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK, MAX_BLOCKS);
+            encodeKernel<<<blocks, THREADS_PER_BLOCK, 0, stream>>>(blockSize, n, in, scales, biases, elements);
             BFP_CUDA_CHECK(cudaGetLastError());
         }
     }
