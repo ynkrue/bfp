@@ -15,11 +15,6 @@ namespace bfp
         using bias_t = float;
     }
 
-    namespace storage
-    {
-        using size_t = std::uint64_t;
-    }
-
     namespace tensor
     {
         using size_t = std::uint64_t;

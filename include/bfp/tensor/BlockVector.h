@@ -293,7 +293,7 @@ namespace bfp
                                 other.storageElement.ptr(),
                                 other.storageScale.ptr(),
                                 other.storageBias.ptr(), 1,
-                                &result); // result is host memory
+                                &result); // result is in host memory
 
                 BFP_CUBLAS_CHECK(cublasDestroy(handle));
             }
@@ -309,7 +309,7 @@ namespace bfp
                                 other.storageElement.ptr(),
                                 other.storageScale.ptr(),
                                 other.storageBias.ptr(), 1,
-                                &result); // result is host memory
+                                &result); // result is in host memory
             }
         }
         else

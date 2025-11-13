@@ -1,6 +1,5 @@
 #include "bfp/Memory.h"
 #include "bfp/scalar/PackedE4M3.h"
-#include "bfp/storage/TensorData.h"
 #include "bfp/Tensor.h"
 
 #include <algorithm>
