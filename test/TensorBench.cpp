@@ -324,6 +324,147 @@ static void BM_tensor_FP8_MatVecManual(benchmark::State& state)
     bfp::setUseBlas(true);
 }
 
+static void BM_tensor_FP32_MatMatBlas(benchmark::State& state)
+{
+    // Initialize two float matrices with random values
+    constexpr int N = 1024;
+
+    bfp::Matrix<float> A(N, N);
+    bfp::Matrix<float> B(N, N);
+    bfp::Matrix<float> C(N, N);
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            A[i][j] = distrib(gen);
+            B[i][j] = distrib(gen);
+        }
+    }
+
+    for (auto _ : state)
+    {
+        // Compute Matrix-Matrix Product
+        C = A * B;
+
+        // Prevent compiler optimization
+        benchmark::DoNotOptimize(C);
+        benchmark::DoNotOptimize(A);
+        benchmark::DoNotOptimize(B);
+    }
+
+    // Report items processed (1 Mat-Mat product counts as N^3 ops)
+    state.SetItemsProcessed(state.iterations() * N * N * N);
+}
+
+static void BM_tensor_FP8_MatMatBlas(benchmark::State& state)
+{
+    // Initialize two FP8 BlockMatrices with random values
+    constexpr int BlockSize = 128;
+    constexpr int N = 1024;
+
+    bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> A(N, N);
+    bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> B(N, N);
+    bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> C(N, N);
+
+    Float8_E4M3* Ae = A.elements();
+    Float8_E4M3* Be = B.elements();
+    float* As = A.scales();
+    float* Bs = B.scales();
+    float* Ab = A.biases();
+    float* Bb = B.biases();
+
+    // Fill elements and scales/biases
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            Ae[i * N + j] = distrib(gen);
+            Be[i * N + j] = distrib(gen);
+        }
+    }
+
+    for (int i = 0; i < N / BlockSize; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            As[i * N + j] = distrib(gen);
+            Ab[i * N + j] = distrib(gen);
+        }
+        Bs[i] = distrib(gen);
+        Bb[i] = distrib(gen);
+    }
+
+    bfp::setUseBlas(true);
+
+    for (auto _ : state)
+    {
+        // Compute Matrix-Matrix Product
+        C = A * B;
+
+        benchmark::DoNotOptimize(C);
+        benchmark::DoNotOptimize(A);
+        benchmark::DoNotOptimize(B);
+    }
+
+    state.SetItemsProcessed(state.iterations() * N * N * N);
+}
+
+static void BM_tensor_FP8_MatMatManual(benchmark::State& state)
+{
+    // Initialize two FP8 BlockMatrices with random values
+    constexpr int BlockSize = 128;
+    constexpr int N = 1024;
+
+    bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> A(N, N);
+    bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> B(N, N);
+    bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> C(N, N);
+
+    Float8_E4M3* Ae = A.elements();
+    Float8_E4M3* Be = B.elements();
+    float* As = A.scales();
+    float* Bs = B.scales();
+    float* Ab = A.biases();
+    float* Bb = B.biases();
+
+    // Fill elements and scales/biases
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            Ae[i * N + j] = distrib(gen);
+            Be[i * N + j] = distrib(gen);
+        }
+    }
+
+    for (int i = 0; i < N / BlockSize; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            As[i * N + j] = distrib(gen);
+            Ab[i * N + j] = distrib(gen);
+        }
+        Bs[i] = distrib(gen);
+        Bb[i] = distrib(gen);
+    }
+
+    bfp::setUseBlas(false);
+
+    for (auto _ : state)
+    {
+        // Compute Matrix-Matrix Product
+        C = A * B;
+
+        benchmark::DoNotOptimize(C);
+        benchmark::DoNotOptimize(A);
+        benchmark::DoNotOptimize(B);
+    }
+
+    state.SetItemsProcessed(state.iterations() * N * N * N);
+
+    bfp::setUseBlas(true);
+}
+
 BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
 BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
 BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
@@ -334,3 +475,7 @@ BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPac
 BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/FP32/Matrix_Vector_Blas");
 BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/FP8/Matrix_Vector_Blas");
 BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/FP8/Matrix_Vector_Manual");
+
+BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/FP32/Matrix_Matrix_Blas");
+BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/FP8/Matrix_Matrix_Blas");
+BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/FP8/Matrix_Matrix_Manual");

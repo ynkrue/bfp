@@ -7,7 +7,7 @@
 #include <cblas.h>
 #include <omp.h>
 #include <cassert> // For assert()
-#include <complex> // For std::complex
+#include <memory>  // For std::assume_alligned
 #ifdef __AVX2__
 #include "immintrin.h"
 #endif //__AVX2__
@@ -32,12 +32,13 @@ namespace bfp::kernel
                            float* __restrict__ x_biases_param,
                            int incx) override
         {
+            // Tell compiler that parameters are alligned
             Float8_E4M3* __restrict__ x_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+                std::assume_aligned<32>(x_elements_param);
             float* __restrict__ x_scales =
-                static_cast<float*>(__builtin_assume_aligned(x_scales_param, 32));
+                std::assume_aligned<32>(x_scales_param);
             float* __restrict__ x_biases =
-                static_cast<float*>(__builtin_assume_aligned(x_biases_param, 32));
+                std::assume_aligned<32>(x_biases_param);
 
             const std::size_t end = n / BlockSize;
 #pragma omp unroll partial(16)
@@ -56,18 +57,19 @@ namespace bfp::kernel
                           float* __restrict__ y_scales_param,
                           float* __restrict__ y_biases_param, int incy) override
         {
+            // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ x_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+                std::assume_aligned<32>(x_elements_param);
             const float* __restrict__ x_scales =
-                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+                std::assume_aligned<32>(x_scales_param);
             const float* __restrict__ x_biases =
-                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+                std::assume_aligned<32>(x_biases_param);
             Float8_E4M3* __restrict__ y_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+                std::assume_aligned<32>(y_elements_param);
             float* __restrict__ y_scales =
-                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+                std::assume_aligned<32>(y_scales_param);
             float* __restrict__ y_biases =
-                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+                std::assume_aligned<32>(y_biases_param);
 
             // TODO: Not implmeneted yet
         }
@@ -80,20 +82,19 @@ namespace bfp::kernel
                           float* __restrict__ y_scales_param,
                           float* __restrict__ y_biases_param, int incy) override
         {
-
             // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ x_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+                std::assume_aligned<32>(x_elements_param);
             const float* __restrict__ x_scales =
-                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+                std::assume_aligned<32>(x_scales_param);
             const float* __restrict__ x_biases =
-                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+                std::assume_aligned<32>(x_biases_param);
             Float8_E4M3* __restrict__ y_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+                std::assume_aligned<32>(y_elements_param);
             float* __restrict__ y_scales =
-                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+                std::assume_aligned<32>(y_scales_param);
             float* __restrict__ y_biases =
-                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+                std::assume_aligned<32>(y_biases_param);
             std::copy_n(x_elements, n, y_elements);
             std::copy_n(x_scales, n / BlockSize, y_scales);
             std::copy_n(x_biases, n / BlockSize, y_biases);
@@ -107,18 +108,19 @@ namespace bfp::kernel
                           float* __restrict__ y_scales_param,
                           float* __restrict__ y_biases_param, int incy) override
         {
+            // Tell compiler that parameters are alligned
             Float8_E4M3* __restrict__ x_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+                std::assume_aligned<32>(x_elements_param);
             float* __restrict__ x_scales =
-                static_cast<float*>(__builtin_assume_aligned(x_scales_param, 32));
+                std::assume_aligned<32>(x_scales_param);
             float* __restrict__ x_biases =
-                static_cast<float*>(__builtin_assume_aligned(x_biases_param, 32));
+                std::assume_aligned<32>(x_biases_param);
             Float8_E4M3* __restrict__ y_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+                std::assume_aligned<32>(y_elements_param);
             float* __restrict__ y_scales =
-                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+                std::assume_aligned<32>(y_scales_param);
             float* __restrict__ y_biases =
-                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+                std::assume_aligned<32>(y_biases_param);
 
             // TODO: Not implmeneted yet
         }
@@ -132,18 +134,19 @@ namespace bfp::kernel
                          const float* __restrict__ y_biases_param, int incy,
                          float* __restrict__ result) override
         {
+            // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ x_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+                std::assume_aligned<32>(x_elements_param);
             const float* __restrict__ x_scales =
-                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+                std::assume_aligned<32>(x_scales_param);
             const float* __restrict__ x_biases =
-                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+                std::assume_aligned<32>(x_biases_param);
             const Float8_E4M3* __restrict__ y_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+                std::assume_aligned<32>(y_elements_param);
             const float* __restrict__ y_scales =
-                static_cast<const float*>(__builtin_assume_aligned(y_scales_param, 32));
+                std::assume_aligned<32>(y_scales_param);
             const float* __restrict__ y_biases =
-                static_cast<const float*>(__builtin_assume_aligned(y_biases_param, 32));
+                std::assume_aligned<32>(y_biases_param);
 
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
@@ -240,62 +243,233 @@ namespace bfp::kernel
                           float* __restrict__ C_biases_param, int ldc) override
         {
             const Float8_E4M3* __restrict__ A_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(A_elements_param, 32));
+                std::assume_aligned<32>(A_elements_param);
             const float* __restrict__ A_scales =
-                static_cast<const float*>(__builtin_assume_aligned(A_scales_param, 32));
+                std::assume_aligned<32>(A_scales_param);
             const float* __restrict__ A_biases =
-                static_cast<const float*>(__builtin_assume_aligned(A_biases_param, 32));
+                std::assume_aligned<32>(A_biases_param);
             const Float8_E4M3* __restrict__ B_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(B_elements_param, 32));
+                std::assume_aligned<32>(B_elements_param);
             const float* __restrict__ B_scales =
-                static_cast<const float*>(__builtin_assume_aligned(B_scales_param, 32));
+                std::assume_aligned<32>(B_scales_param);
             const float* __restrict__ B_biases =
-                static_cast<const float*>(__builtin_assume_aligned(B_biases_param, 32));
+                std::assume_aligned<32>(B_biases_param);
             Float8_E4M3* __restrict__ C_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(C_elements_param, 32));
+                std::assume_aligned<32>(C_elements_param);
             float* __restrict__ C_scales =
-                static_cast<float*>(__builtin_assume_aligned(C_scales_param, 32));
+                std::assume_aligned<32>(C_scales_param);
             float* __restrict__ C_biases =
-                static_cast<float*>(__builtin_assume_aligned(C_biases_param, 32));
+                std::assume_aligned<32>(C_biases_param);
 
             // TODO: Not implmeneted yet
+
+            // TODO: also optimize for when BlockSize is small, especially false sharing between y_elements
+
+            constexpr unsigned CACHE_LINE = 64;
+
+            assert(BlockSize % 16 == 0 &&
+                   "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
+
+            const unsigned blocks_dim_k = k / BlockSize; // How many blocks are stored above each other in each col of B;
+            const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
+            const unsigned tiles_dim_n = n / CACHE_LINE; // How many tiles out of collums of B are necessary to fully calcualte the reult
+
+#pragma omp parallel
+            {
+                float* result = static_cast<float*>(std::aligned_alloc(32, BlockSize * CACHE_LINE * sizeof(float))); // each thread has its own temporary storage for the result
+                float* dotAbi = static_cast<float*>(std::aligned_alloc(32, BlockSize * CACHE_LINE * sizeof(float))); // each thread has its own temporary storage for the result, holding A*B_elements[:,i] in its i-th collum
+                alignas(32) float sumA[BlockSize];                                                                   // each thread has its own temporary storage for holding the sum over j of of A[i,j] in its j'th enthry
+
+#pragma omp for schedule(static)
+                for (unsigned row_block = 0; row_block < blocks_dim_m; ++row_block)
+                {
+
+                    for (unsigned tile = 0; tile < tiles_dim_n; ++tile)
+                    {
+                        // output block range (rows)
+                        const unsigned row_start = row_block * BlockSize;
+
+#pragma omp unroll partial(16)
+                        for (unsigned i = 0; i < CACHE_LINE * BlockSize; ++i)
+                        {
+
+                            result[i] = 0.0f; // TODO: Instead Initalise result with values from C to get general MatMat mul;
+                        }
+
+                        for (unsigned col_block = 0; col_block < blocks_dim_k; ++col_block)
+                        {
+
+                            const unsigned col_start = col_block * BlockSize;
+
+                            alignas(32) float scaleB[CACHE_LINE];
+                            alignas(32) float biasB[CACHE_LINE];
+
+#pragma omp unroll partial(16)
+                            for (unsigned c = 0; c < CACHE_LINE; ++c)
+                            {
+                                scaleB[c] = static_cast<float>(B_scales[col_block + tile * CACHE_LINE * blocks_dim_k]);
+                                biasB[c] = static_cast<float>(B_biases[col_block + tile * CACHE_LINE * blocks_dim_k]);
+                            }
+
+                            // Initalise accumulators to 0
+#pragma omp unroll partial(16)
+                            for (unsigned r = 0; r < BlockSize; ++r)
+                            {
+                                sumA[r] = 0.0f;
+                            }
+#pragma omp unroll partial(16)
+                            for (unsigned i = 0; i < BlockSize * CACHE_LINE; ++i)
+                            {
+
+                                dotAbi[i] = 0.0f;
+                            }
+
+                            for (unsigned c = 0; c < BlockSize; ++c)
+                            {
+
+                                const unsigned col = c + col_start;
+
+                                alignas(32) float elementB[CACHE_LINE];
+                                const unsigned B_tile_base = tile * CACHE_LINE * k;
+#pragma omp unroll partial(16)
+                                for (unsigned t = 0; t < CACHE_LINE; ++t)
+                                {
+                                    elementB[t] = static_cast<float>(B_elements[col + B_tile_base + k * t]);
+                                }
+
+                                const unsigned A_block_index = col * blocks_dim_m + row_block;
+                                const unsigned A_block_base = A_block_index * BlockSize;
+
+                                const float scaleA = A_scales[A_block_index];
+                                const float biasA = A_biases[A_block_index];
+
+                                for (unsigned r = 0; r < BlockSize; ++r)
+                                {
+                                    const unsigned A_idx = A_block_base + r; // column-major within block
+                                    const float elementA = static_cast<float>(A_elements[A_idx]);
+                                    const float valueA = elementA * scaleA + biasA;
+                                    sumA[r] += valueA;
+#pragma omp unroll partial(16)
+                                    for (unsigned t = 0; t < CACHE_LINE; ++t)
+                                    {
+                                        dotAbi[r * CACHE_LINE + t] += valueA * elementB[t];
+                                    }
+                                }
+                            }
+
+                            for (unsigned r = 0; r < BlockSize; ++r)
+                            {
+#pragma omp unroll partial(16)
+                                for (unsigned t = 0; t < CACHE_LINE; ++t)
+                                {
+                                    result[r * CACHE_LINE + t] += biasB[t] * sumA[r];
+                                    result[r * CACHE_LINE + t] += scaleB[t] * dotAbi[r * CACHE_LINE + t];
+                                }
+                            }
+                            // one Block as part of the result is now done
+                        }
+                        // Result now contains A[B,:]*B[:,C], saved in row major
+
+                        // TODO: change to use requantization kernel.
+
+                        // requantisation
+                        alignas(32) float min_val[CACHE_LINE];
+                        alignas(32) float max_val[CACHE_LINE];
+#pragma omp unroll partial(16)
+                        for (int t = 0; t < CACHE_LINE; ++t)
+                        {
+                            min_val[t] = result[t];
+                            max_val[t] = result[t];
+                        }
+                        for (int j = 0; j < BlockSize; ++j)
+                        {
+#pragma omp unroll partial(16)
+                            for (int t = 0; t < CACHE_LINE; ++t)
+                            {
+                                float v = result[j * CACHE_LINE + t];
+                                if (v < min_val[t])
+                                    min_val[t] = v;
+                                if (v > max_val[t])
+                                    max_val[t] = v;
+                            }
+                        }
+
+#pragma omp unroll partial(16)
+                        for (int t = 0; t < CACHE_LINE; ++t)
+                        {
+                            float average = 0.5f * (max_val[t] + min_val[t]);
+                            float s = 0.f;
+                            for (int j = 0; j < BlockSize; ++j)
+                            {
+                                float abs_dev = fabsf(result[j * CACHE_LINE + t] - average);
+                                if (abs_dev > s) [[unlikely]]
+                                    s = abs_dev;
+                            }
+
+                            s /= 8; // TODO: in normal quantization, perhaps rescale according to that;
+
+                            if (s == 0.f) [[unlikely]]
+                            {
+                                C_biases[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = average;
+                                C_scales[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = 1.f;
+                                for (int j = 0; j < BlockSize; ++j)
+                                    C_elements[row_start + j + (tile * CACHE_LINE + t) * m] = static_cast<Float8_E4M3>(0);
+                                continue;
+                            }
+                            C_biases[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = average;
+                            C_scales[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = s;
+#pragma omp unroll partial(16)
+                            for (int j = 0; j < BlockSize; ++j)
+                            {
+                                C_elements[row_start + j + (tile * CACHE_LINE + t) * m] =
+                                    static_cast<Float8_E4M3>(roundf((result[j * CACHE_LINE + t] - average) / s));
+                            }
+                        }
+                        // end requantization
+                    }
+                }
+                std::free(result);
+                std::free(dotAbi);
+            }
         }
 
         // ----------------------
         // GEMV
         // ----------------------
-        virtual void gemv(KernelMatOp trans,
-                          int m, int n,
-                          const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ A_elements_param,
-                          const float* __restrict__ A_scales_param,
-                          const float* __restrict__ A_biases_param, int lda,
-                          const Float8_E4M3* __restrict__ x_elements_param,
-                          const float* __restrict__ x_scales_param,
-                          const float* __restrict__ x_biases_param, int incx,
-                          const float* __restrict__ beta,
-                          Float8_E4M3* __restrict__ y_elements_param,
-                          float* __restrict__ y_scales_param,
-                          float* __restrict__ y_biases_param, int incy) override
+        virtual void
+        gemv(KernelMatOp trans,
+             int m, int n,
+             const float* __restrict__ alpha,
+             const Float8_E4M3* __restrict__ A_elements_param,
+             const float* __restrict__ A_scales_param,
+             const float* __restrict__ A_biases_param, int lda,
+             const Float8_E4M3* __restrict__ x_elements_param,
+             const float* __restrict__ x_scales_param,
+             const float* __restrict__ x_biases_param, int incx,
+             const float* __restrict__ beta,
+             Float8_E4M3* __restrict__ y_elements_param,
+             float* __restrict__ y_scales_param,
+             float* __restrict__ y_biases_param, int incy) override
         {
+            // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ A_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(A_elements_param, 32));
+                std::assume_aligned<32>(A_elements_param);
             const float* __restrict__ A_scales =
-                static_cast<const float*>(__builtin_assume_aligned(A_scales_param, 32));
+                std::assume_aligned<32>(A_scales_param);
             const float* __restrict__ A_biases =
-                static_cast<const float*>(__builtin_assume_aligned(A_biases_param, 32));
+                std::assume_aligned<32>(A_biases_param);
             const Float8_E4M3* __restrict__ x_elements =
-                static_cast<const Float8_E4M3*>(__builtin_assume_aligned(x_elements_param, 32));
+                std::assume_aligned<32>(x_elements_param);
             const float* __restrict__ x_scales =
-                static_cast<const float*>(__builtin_assume_aligned(x_scales_param, 32));
+                std::assume_aligned<32>(x_scales_param);
             const float* __restrict__ x_biases =
-                static_cast<const float*>(__builtin_assume_aligned(x_biases_param, 32));
+                std::assume_aligned<32>(x_biases_param);
             Float8_E4M3* __restrict__ y_elements =
-                static_cast<Float8_E4M3*>(__builtin_assume_aligned(y_elements_param, 32));
+                std::assume_aligned<32>(y_elements_param);
             float* __restrict__ y_scales =
-                static_cast<float*>(__builtin_assume_aligned(y_scales_param, 32));
+                std::assume_aligned<32>(y_scales_param);
             float* __restrict__ y_biases =
-                static_cast<float*>(__builtin_assume_aligned(y_biases_param, 32));
+                std::assume_aligned<32>(y_biases_param);
 
             // TODO: also optimize for when BlockSize is small, especially false sharing between y_elements
 
@@ -310,7 +484,7 @@ namespace bfp::kernel
             {
                 // output block range (rows)
                 const unsigned row_start = row_block * BlockSize;
-                float result[BlockSize];
+                alignas(32) float result[BlockSize];
 
 #pragma omp unroll partial(16)
                 for (unsigned j = 0; j < BlockSize; ++j)
@@ -324,8 +498,8 @@ namespace bfp::kernel
                     float scalex = static_cast<float>(x_scales[col_block]);
                     float biasx = static_cast<float>(x_biases[col_block]);
 
-                    float sumA[BlockSize];  // Sum of A (A dequantizised (A_el*A_sc+A_bi))
-                    float dotAx[BlockSize]; // Sum of A*x (A dequantizised, x unscaled and unbiased  (A_el*A_sc+A_bi)*x_el)
+                    alignas(32) float sumA[BlockSize];  // Sum of A (A dequantizised (A_el*A_sc+A_bi))
+                    alignas(32) float dotAx[BlockSize]; // Sum of A*x (A dequantizised, x unscaled and unbiased  (A_el*A_sc+A_bi)*x_el)
 
 #pragma omp unroll partial(16)
                     for (unsigned r = 0; r < BlockSize; ++r)

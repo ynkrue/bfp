@@ -457,7 +457,7 @@ TEST(Tensor, BlockVec_Dot_Block128_Manual)
         x.biases()[b] = 1.f;
     }
 
-        // --- Initialize vector x to 4 ---
+    // --- Initialize vector x to 4 ---
     for (int b = 0; b < blocks_per_dim; ++b)
     {
         int block_start = b * BlockSize;
@@ -469,14 +469,12 @@ TEST(Tensor, BlockVec_Dot_Block128_Manual)
         y.biases()[b] = 0.f;
     }
 
-
     // --- Perform matrix-vector product ---
     float result = x.dot(y, false);
     // --- Verify results ---
 
-        EXPECT_NEAR(result, N*2*4, 0.1f) 
-            << "Failed Block Dot product";
-   
+    EXPECT_NEAR(result, N * 2 * 4, 0.1f)
+        << "Failed Block Dot product";
 }
 
 TEST(Tensor, BlockMatrix)
@@ -692,8 +690,8 @@ TEST(Tensor, BlockMatVec_LowerTriangular_Block128_Manual)
     {
         for (int j = 0; j < N; ++j)
         {
-	  float val = i<j?1.f:0.f;
-	  mat.elements()[i*N+j]=val;
+            float val = i < j ? 1.f : 0.f;
+            mat.elements()[i * N + j] = val;
         }
     }
 
@@ -705,7 +703,110 @@ TEST(Tensor, BlockMatVec_LowerTriangular_Block128_Manual)
     for (int r = 0; r < N; ++r)
     {
         float expected = static_cast<float>(r + 1); // sum of first (r+1) ones
-        EXPECT_NEAR(y(r), expected, 10.f) // What a fault tolerance :)
+        EXPECT_NEAR(y(r), expected, 10.f)           // What a fault tolerance :)
             << "Failed at row " << r;
+    }
+}
+
+TEST(Tensor, BlockMatMat_LowerTriangular_Block128_Manual)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BlockSize = 128;
+
+    const int N = 256; // total rows/cols (multiple of BlockSize)
+    const int blocks_per_dim = N / BlockSize;
+
+    // --- Allocate BlockMatrices ---
+    BlockMatrix<BlockSize, E, float, float> A(N, N);
+    BlockMatrix<BlockSize, E, float, float> B(N, N);
+    BlockMatrix<BlockSize, E, float, float> C(N, N);
+
+    // --- Initialize lower-triangular matrix A and B ---
+    for (int i = 0; i < N * N / BlockSize; ++i)
+    {
+        A.scales()[i] = 1.f;
+        A.biases()[i] = 0.f;
+        B.scales()[i] = 1.f;
+        B.biases()[i] = 0.f;
+    }
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            float val = (i >= j) ? 1.f : 0.f; // lower-triangular
+            A.elements()[i + j * N] = val;
+            B.elements()[i + j * N] = val;
+        }
+    }
+
+    // --- Perform matrix-matrix product ---
+    bfp::setUseBlas(false);
+    C = A * B;
+    bfp::setUseBlas(true);
+
+    // --- Verify results ---
+    for (int r = 0; r < N; ++r)
+    {
+        for (int c = 0; c < N; ++c)
+        {
+            float expected = static_cast<float>(std::max(r + 1 - c, 0)); // sum of ones in row r up to column r
+            EXPECT_NEAR(C(r, c), expected, 10.f)
+                << "Failed at C(" << r << "," << c << ")";
+        }
+    }
+}
+
+TEST(Tensor, BlockMatMat_LowerTriangular_Block128_ManualBias)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BlockSize = 128;
+
+    const int N = 256; // total rows/cols (multiple of BlockSize)
+    const int blocks_per_dim = N / BlockSize;
+
+    // --- Allocate BlockMatrices ---
+    BlockMatrix<BlockSize, E, float, float> A(N, N);
+    BlockMatrix<BlockSize, E, float, float> B(N, N);
+    BlockMatrix<BlockSize, E, float, float> C(N, N);
+
+    // --- Initialize lower-triangular matrix A and B---
+    // a = 2 * 1 - 1 = 1 or 2 * 0.5 - 1 = 0
+    // b = 0.25 * 2 + 0.5 = 1 or 0.25 * -2 + 0.5
+    for (int i = 0; i < N * N / BlockSize; ++i)
+    {
+        A.scales()[i] = 2.f;
+        A.biases()[i] = -1.f;
+        B.scales()[i] = 0.25f;
+        B.biases()[i] = 0.5f;
+    }
+
+    for (int i = 0; i < N; ++i)
+    {
+        for (int j = 0; j < N; ++j)
+        {
+            float valA = (i >= j) ? 1.f : 0.5f; // lower-triangular
+            float valB = (i >= j) ? 2.f : -2.f; // lower-triangular
+            A.elements()[i + j * N] = valA;
+            B.elements()[i + j * N] = valB;
+        }
+    }
+
+    // --- Perform matrix-matrix product ---
+    bfp::setUseBlas(false);
+    C = A * B;
+    bfp::setUseBlas(true);
+
+    // --- Verify results ---
+    for (int r = 0; r < N; ++r)
+    {
+        for (int c = 0; c < N; ++c)
+        {
+            float expected = static_cast<float>(std::max(r + 1 - c, 0)); // sum of ones in row r up to column r
+            EXPECT_NEAR(C(r, c), expected, 10.f)
+                << "Failed at C(" << r << "," << c << ")";
+        }
     }
 }
