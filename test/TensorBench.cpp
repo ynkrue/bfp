@@ -14,7 +14,7 @@ using Float8_E4M3 = bfp::Float8_E4M3;
 static void BM_tensor_FP32_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
     bfp::Vector<float> a(N);
     bfp::Vector<float> b(N);
 
@@ -42,7 +42,7 @@ static void BM_tensor_FP32_Vector_DotBlas(benchmark::State& state)
 static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
 
     bfp::BlockVector<128, Float8_E4M3, float, float> a(N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
@@ -85,7 +85,7 @@ static void BM_tensor_FP8_Vector_DotBlas(benchmark::State& state)
 static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
 
     bfp::BlockVector<128, Float8_E4M3, float, float> a(N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
@@ -129,7 +129,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
 static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 65536;
+    const size_t N = state.range(0);
     constexpr size_t BLOCK_SIZE = 128;
 
     // bfp::BlockVector<N, 128, Float8_E4M3, float, float> a;
@@ -187,7 +187,7 @@ static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 static void BM_tensor_FP32_MatVecBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 4096;
+    const size_t N = state.range(0);
 
     bfp::Matrix<float>
         a(N, N);
@@ -221,7 +221,7 @@ static void BM_tensor_FP32_MatVecBlas(benchmark::State& state)
 static void BM_tensor_FP8_MatVecBlas(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 4096;
+    const size_t N = state.range(0);
 
     bfp::BlockMatrix<128, Float8_E4M3, float, float> a(N, N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
@@ -273,7 +273,8 @@ static void BM_tensor_FP8_MatVecBlas(benchmark::State& state)
 static void BM_tensor_FP8_MatVecManual(benchmark::State& state)
 {
     // Initialize two float vectors with random values
-    constexpr int N = 4096;
+    const size_t N = state.range(0);
+    ;
 
     bfp::BlockMatrix<128, Float8_E4M3, float, float> a(N, N);
     bfp::BlockVector<128, Float8_E4M3, float, float> b(N);
@@ -327,7 +328,7 @@ static void BM_tensor_FP8_MatVecManual(benchmark::State& state)
 static void BM_tensor_FP32_MatMatBlas(benchmark::State& state)
 {
     // Initialize two float matrices with random values
-    constexpr int N = 1024;
+    const size_t N = state.range(0);
 
     bfp::Matrix<float> A(N, N);
     bfp::Matrix<float> B(N, N);
@@ -361,7 +362,7 @@ static void BM_tensor_FP8_MatMatBlas(benchmark::State& state)
 {
     // Initialize two FP8 BlockMatrices with random values
     constexpr int BlockSize = 128;
-    constexpr int N = 1024;
+    const size_t N = state.range(0);
 
     bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> A(N, N);
     bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> B(N, N);
@@ -414,7 +415,7 @@ static void BM_tensor_FP8_MatMatManual(benchmark::State& state)
 {
     // Initialize two FP8 BlockMatrices with random values
     constexpr int BlockSize = 128;
-    constexpr int N = 1024;
+    const size_t N = state.range(0);
 
     bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> A(N, N);
     bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> B(N, N);
@@ -465,17 +466,37 @@ static void BM_tensor_FP8_MatMatManual(benchmark::State& state)
     bfp::setUseBlas(true);
 }
 
-BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
-BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
-BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
+BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/CPU/Vector_Dot/FP32/Blas")
+    ->RangeMultiplier(2)
+    ->Range(256, 262144);
+BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/CPU/Vector_Dot/FP8/BlockVector_Decode")
+    ->RangeMultiplier(2)
+    ->Range(256, 262144);
+BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/CPU/Vector_Dot/FP8/BlockVector_Manual")
+    ->RangeMultiplier(2)
+    ->Range(256, 262144);
 #ifdef __AVX2__
-BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");
+BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/CPU/Vector_Dot/FP8/PackedVector_DotPackedBlock")
+    ->RangeMultiplier(2)
+    ->Range(256, 262144);
 #endif //__AVX2__
 
-BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/FP32/Matrix_Vector_Blas");
-BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/FP8/Matrix_Vector_Blas");
-BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/FP8/Matrix_Vector_Manual");
+BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP32/Blas")
+    ->RangeMultiplier(2)
+    ->Range(256, 4096);
+BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP8/Deconde_Encode")
+    ->RangeMultiplier(2)
+    ->Range(256, 4096);
+BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/CPU/Matrix_Vector/FP8/Manual")
+    ->RangeMultiplier(2)
+    ->Range(256, 4096);
 
-BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/FP32/Matrix_Matrix_Blas");
-BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/FP8/Matrix_Matrix_Blas");
-BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/FP8/Matrix_Matrix_Manual");
+BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP32/Blas")
+    ->RangeMultiplier(2)
+    ->Range(256, 4096);
+BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP8/Deconde_Encode")
+    ->RangeMultiplier(2)
+    ->Range(256, 4096);
+BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/CPU/Matrix_Matrix/FP8/Manual")
+    ->RangeMultiplier(2)
+    ->Range(256, 4096);
