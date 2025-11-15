@@ -6,11 +6,14 @@
 
 #include <cblas.h>
 #include <omp.h>
-#include <cassert> // For assert()
-#include <memory>  // For std::assume_alligned
+#include "math.h"
+#include <cassert>   // For assert()
+#include <memory>    // For std::assume_alligned
+#include <algorithm> //for max()
 #ifdef __AVX2__
 #include "immintrin.h"
-#endif //__AVX2__
+#endif                 //__AVX2__
+#include <xmmintrin.h> // or immintrin.h for _mm_prefetch
 
 namespace bfp::kernel
 {
@@ -225,6 +228,35 @@ namespace bfp::kernel
             *result = res;
         }
 
+        // Small quantization helper, TODO: delete and change to actual quantization
+        constexpr inline void quantize_block_max_abs_bias(
+            const float* __restrict__ input,
+            Float8_E4M3* __restrict__ out_elements,
+            float& scale,
+            float& bias) noexcept
+        {
+            float min_val = input[0], max_val = input[0];
+            for (int j = 0; j < BlockSize; ++j)
+            {
+                min_val = std::min(min_val, input[j]);
+                max_val = std::max(max_val, input[j]);
+            }
+
+            bias = 0.5f * (max_val + min_val);
+            float s = 0.f;
+            for (int j = 0; j < BlockSize; ++j)
+            {
+                s = std::max(s, fabs(input[j] - bias));
+            }
+
+            scale = (s == 0.0f) ? 1.0f : s / 8;
+            const float inv_scale = 1.0f / scale;
+            for (int j = 0; j < BlockSize; ++j)
+            {
+                out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint((input[j] - bias) * inv_scale));
+            }
+        }
+
         // ----------------------
         // GEMM
         // ----------------------
@@ -265,167 +297,148 @@ namespace bfp::kernel
 
             // TODO: also optimize for when BlockSize is small, especially false sharing between y_elements
 
-            constexpr unsigned CACHE_LINE = 64;
+            constexpr unsigned MICRO_BLOCK_COLS = 64;
+            constexpr unsigned MACRO_BLOCK_ROWS = 256; // Rows of A at the same time
+            constexpr unsigned MACRO_BLOCK_COLS = 256; // Rows of B at the same time
+
+            constexpr unsigned prefetch_distance = 4;
 
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
-            const unsigned blocks_dim_k = k / BlockSize; // How many blocks are stored above each other in each col of B;
-            const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
-            const unsigned tiles_dim_n = n / CACHE_LINE; // How many tiles out of collums of B are necessary to fully calcualte the reult
+            const unsigned tiles_dim_n = n / MICRO_BLOCK_COLS; // How many tiles out of collums of B are necessary to fully calcualte the reult
+
+            const unsigned blocks_dim_k = k / BlockSize;             // How many blocks are stored above each other in each col of B;
+            const unsigned blocks_dim_m = m / BlockSize;             // How many blocks are stored above each other in each col of A;
+            const unsigned macro_tiles_dim_m = m / MACRO_BLOCK_ROWS; // How many tiles out of collums of B are necessary to fully calcualte the reult
+            const unsigned macro_tiles_dim_n = n / MACRO_BLOCK_COLS; // How many tiles out of collums of B are necessary to fully calcualte the reult
 
 #pragma omp parallel
             {
-                float* result = static_cast<float*>(std::aligned_alloc(32, BlockSize * CACHE_LINE * sizeof(float))); // each thread has its own temporary storage for the result
-                float* dotAbi = static_cast<float*>(std::aligned_alloc(32, BlockSize * CACHE_LINE * sizeof(float))); // each thread has its own temporary storage for the result, holding A*B_elements[:,i] in its i-th collum
-                alignas(32) float sumA[BlockSize];                                                                   // each thread has its own temporary storage for holding the sum over j of of A[i,j] in its j'th enthry
+                float* result = static_cast<float*>(std::aligned_alloc(32, MACRO_BLOCK_ROWS * MACRO_BLOCK_COLS * sizeof(float))); // each thread has its own temporary storage for the result
+                float* dotAbi = static_cast<float*>(std::aligned_alloc(32, BlockSize * MICRO_BLOCK_COLS * sizeof(float)));        // each thread has its own temporary storage for the result, holding A*B_elements[:,i] in its i-th collum
+                alignas(32) float sumA[BlockSize];                                                                                // each thread has its own temporary storage for holding the sum over j of of A[i,j] in its j'th enthry
 
 #pragma omp for schedule(static)
-                for (unsigned row_block = 0; row_block < blocks_dim_m; ++row_block)
+                for (unsigned row_macro_tile = 0; row_macro_tile < m; row_macro_tile += MACRO_BLOCK_ROWS)
                 {
-
-                    for (unsigned tile = 0; tile < tiles_dim_n; ++tile)
+                    for (unsigned col_macro_tile = 0; col_macro_tile < n; col_macro_tile += MACRO_BLOCK_COLS)
                     {
-                        // output block range (rows)
-                        const unsigned row_start = row_block * BlockSize;
 
 #pragma omp unroll partial(16)
-                        for (unsigned i = 0; i < CACHE_LINE * BlockSize; ++i)
+                        for (unsigned i = 0; i < MACRO_BLOCK_ROWS * MACRO_BLOCK_COLS; ++i)
                         {
 
                             result[i] = 0.0f; // TODO: Instead Initalise result with values from C to get general MatMat mul;
                         }
 
-                        for (unsigned col_block = 0; col_block < blocks_dim_k; ++col_block)
+                        for (unsigned row_block = 0; row_block < MACRO_BLOCK_ROWS; row_block += BlockSize)
                         {
 
-                            const unsigned col_start = col_block * BlockSize;
+                            const unsigned row_start = row_macro_tile + row_block;
 
-                            alignas(32) float scaleB[CACHE_LINE];
-                            alignas(32) float biasB[CACHE_LINE];
-
-#pragma omp unroll partial(16)
-                            for (unsigned c = 0; c < CACHE_LINE; ++c)
+                            for (unsigned col_tile = 0; col_tile < MACRO_BLOCK_COLS; col_tile += MICRO_BLOCK_COLS)
                             {
-                                scaleB[c] = static_cast<float>(B_scales[col_block + tile * CACHE_LINE * blocks_dim_k]);
-                                biasB[c] = static_cast<float>(B_biases[col_block + tile * CACHE_LINE * blocks_dim_k]);
-                            }
+                                const unsigned B_tile_base = (col_tile + col_macro_tile) * k;
 
-                            // Initalise accumulators to 0
-#pragma omp unroll partial(16)
-                            for (unsigned r = 0; r < BlockSize; ++r)
-                            {
-                                sumA[r] = 0.0f;
-                            }
-#pragma omp unroll partial(16)
-                            for (unsigned i = 0; i < BlockSize * CACHE_LINE; ++i)
-                            {
-
-                                dotAbi[i] = 0.0f;
-                            }
-
-                            for (unsigned c = 0; c < BlockSize; ++c)
-                            {
-
-                                const unsigned col = c + col_start;
-
-                                alignas(32) float elementB[CACHE_LINE];
-                                const unsigned B_tile_base = tile * CACHE_LINE * k;
-#pragma omp unroll partial(16)
-                                for (unsigned t = 0; t < CACHE_LINE; ++t)
+                                for (unsigned k_block = 0; k_block < blocks_dim_k; ++k_block)
                                 {
-                                    elementB[t] = static_cast<float>(B_elements[col + B_tile_base + k * t]);
-                                }
 
-                                const unsigned A_block_index = col * blocks_dim_m + row_block;
-                                const unsigned A_block_base = A_block_index * BlockSize;
+                                    const unsigned k_start = k_block * BlockSize;
 
-                                const float scaleA = A_scales[A_block_index];
-                                const float biasA = A_biases[A_block_index];
-
-                                for (unsigned r = 0; r < BlockSize; ++r)
-                                {
-                                    const unsigned A_idx = A_block_base + r; // column-major within block
-                                    const float elementA = static_cast<float>(A_elements[A_idx]);
-                                    const float valueA = elementA * scaleA + biasA;
-                                    sumA[r] += valueA;
+                                    // Initalise accumulators to 0
 #pragma omp unroll partial(16)
-                                    for (unsigned t = 0; t < CACHE_LINE; ++t)
+                                    for (unsigned r = 0; r < BlockSize; ++r)
                                     {
-                                        dotAbi[r * CACHE_LINE + t] += valueA * elementB[t];
+                                        sumA[r] = 0.0f;
+                                    }
+#pragma omp unroll partial(16)
+                                    for (unsigned i = 0; i < BlockSize * MICRO_BLOCK_COLS; ++i)
+                                    {
+
+                                        dotAbi[i] = 0.0f;
+                                    }
+
+                                    for (unsigned c = 0; c < BlockSize; ++c)
+                                    {
+
+                                        const unsigned kcol = c + k_start;
+
+                                        alignas(32) float elementB[MICRO_BLOCK_COLS];
+
+#pragma omp unroll partial(16)
+                                        for (unsigned t = 0; t < MICRO_BLOCK_COLS; ++t)
+                                        {
+                                            if (t + prefetch_distance < MICRO_BLOCK_COLS)
+                                                _mm_prefetch((const char*)&B_elements[kcol + B_tile_base + k * (t + prefetch_distance)], _MM_HINT_T0);
+                                            elementB[t] = static_cast<float>(B_elements[kcol + B_tile_base + k * t]);
+                                        }
+
+                                        const unsigned A_block_base = kcol * m + row_start;
+                                        const unsigned A_block_index = A_block_base / BlockSize; // Index of scale and bias
+
+                                        const float scaleA = A_scales[A_block_index];
+                                        const float biasA = A_biases[A_block_index];
+
+                                        // Fetch Block, stating that A_elements will never be read again
+                                        _mm_prefetch((const char*)&A_elements[A_block_base], _MM_HINT_NTA);
+                                        _mm_prefetch((const char*)&A_elements[A_block_base + 64], _MM_HINT_NTA);
+
+                                        for (unsigned r = 0; r < BlockSize; ++r)
+                                        {
+                                            const unsigned A_idx = A_block_base + r; // column-major within block
+                                            const float elementA = static_cast<float>(A_elements[A_idx]);
+                                            const float valueA = elementA * scaleA + biasA;
+                                            sumA[r] += valueA;
+#pragma omp unroll
+                                            for (unsigned t = 0; t < MICRO_BLOCK_COLS; ++t)
+                                            {
+                                                dotAbi[r * MICRO_BLOCK_COLS + t] += valueA * elementB[t]; // dotAbi is row major
+                                            }
+                                        }
+                                    }
+
+                                    // Copy data over and transpose back to collum Major
+                                    for (unsigned t = 0; t < MICRO_BLOCK_COLS; ++t)
+                                    {
+                                        const unsigned result_col_major_index = (col_tile + t) * MACRO_BLOCK_ROWS + row_block;
+
+                                        const unsigned B_tile_index_base = (col_tile + col_macro_tile + t) * blocks_dim_k + k_block;
+                                        const float scaleB = static_cast<float>(B_scales[B_tile_index_base]);
+                                        const float biasB = static_cast<float>(B_biases[B_tile_index_base]);
+
+#pragma omp unroll
+                                        for (unsigned r = 0; r < BlockSize; ++r)
+                                        {
+                                            // result in collum major, dotAbi in row major
+                                            result[r + result_col_major_index] += biasB * sumA[r];
+                                            result[r + result_col_major_index] += scaleB * dotAbi[r * MICRO_BLOCK_COLS + t];
+                                        }
+                                    }
+                                    // one Block as part of the result is now done
+                                }
+                                // Result now contains A[B,:]*B[:,C], saved in collum major
+
+                                // TODO: change to use requantization kernel.
+
+                                // requantisation
+                                const unsigned base_offset = col_macro_tile * m + row_macro_tile;
+                                const unsigned base_block_index = base_offset / BlockSize;
+                                for (unsigned c = 0; c < MACRO_BLOCK_COLS; ++c)
+                                {
+#pragma omp unroll
+                                    for (unsigned r = 0; r < MACRO_BLOCK_ROWS / BlockSize; ++r)
+                                    {
+                                        quantize_block_max_abs_bias(
+                                            result + c * MACRO_BLOCK_ROWS + r * BlockSize,
+                                            C_elements + base_offset + c * m + r * BlockSize,
+                                            C_scales[base_block_index + c * blocks_dim_m + r],
+                                            C_biases[base_block_index + c * blocks_dim_m + r]);
+                                        // end requantization
                                     }
                                 }
                             }
-
-                            for (unsigned r = 0; r < BlockSize; ++r)
-                            {
-#pragma omp unroll partial(16)
-                                for (unsigned t = 0; t < CACHE_LINE; ++t)
-                                {
-                                    result[r * CACHE_LINE + t] += biasB[t] * sumA[r];
-                                    result[r * CACHE_LINE + t] += scaleB[t] * dotAbi[r * CACHE_LINE + t];
-                                }
-                            }
-                            // one Block as part of the result is now done
                         }
-                        // Result now contains A[B,:]*B[:,C], saved in row major
-
-                        // TODO: change to use requantization kernel.
-
-                        // requantisation
-                        alignas(32) float min_val[CACHE_LINE];
-                        alignas(32) float max_val[CACHE_LINE];
-#pragma omp unroll partial(16)
-                        for (int t = 0; t < CACHE_LINE; ++t)
-                        {
-                            min_val[t] = result[t];
-                            max_val[t] = result[t];
-                        }
-                        for (int j = 0; j < BlockSize; ++j)
-                        {
-#pragma omp unroll partial(16)
-                            for (int t = 0; t < CACHE_LINE; ++t)
-                            {
-                                float v = result[j * CACHE_LINE + t];
-                                if (v < min_val[t])
-                                    min_val[t] = v;
-                                if (v > max_val[t])
-                                    max_val[t] = v;
-                            }
-                        }
-
-#pragma omp unroll partial(16)
-                        for (int t = 0; t < CACHE_LINE; ++t)
-                        {
-                            float average = 0.5f * (max_val[t] + min_val[t]);
-                            float s = 0.f;
-                            for (int j = 0; j < BlockSize; ++j)
-                            {
-                                float abs_dev = fabsf(result[j * CACHE_LINE + t] - average);
-                                if (abs_dev > s) [[unlikely]]
-                                    s = abs_dev;
-                            }
-
-                            s /= 8; // TODO: in normal quantization, perhaps rescale according to that;
-
-                            if (s == 0.f) [[unlikely]]
-                            {
-                                C_biases[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = average;
-                                C_scales[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = 1.f;
-                                for (int j = 0; j < BlockSize; ++j)
-                                    C_elements[row_start + j + (tile * CACHE_LINE + t) * m] = static_cast<Float8_E4M3>(0);
-                                continue;
-                            }
-                            C_biases[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = average;
-                            C_scales[row_block + (tile * CACHE_LINE + t) * blocks_dim_m] = s;
-#pragma omp unroll partial(16)
-                            for (int j = 0; j < BlockSize; ++j)
-                            {
-                                C_elements[row_start + j + (tile * CACHE_LINE + t) * m] =
-                                    static_cast<Float8_E4M3>(roundf((result[j * CACHE_LINE + t] - average) / s));
-                            }
-                        }
-                        // end requantization
                     }
                 }
                 std::free(result);
@@ -495,9 +508,6 @@ namespace bfp::kernel
 
                     const unsigned col_start = col_block * BlockSize;
 
-                    float scalex = static_cast<float>(x_scales[col_block]);
-                    float biasx = static_cast<float>(x_biases[col_block]);
-
                     alignas(32) float sumA[BlockSize];  // Sum of A (A dequantizised (A_el*A_sc+A_bi))
                     alignas(32) float dotAx[BlockSize]; // Sum of A*x (A dequantizised, x unscaled and unbiased  (A_el*A_sc+A_bi)*x_el)
 
@@ -530,6 +540,9 @@ namespace bfp::kernel
                             dotAx[r] += valueA * elementx;
                         }
                     }
+
+                    float scalex = static_cast<float>(x_scales[col_block]);
+                    float biasx = static_cast<float>(x_biases[col_block]);
 
 #pragma omp unroll partial(16)
                     for (unsigned r = 0; r < BlockSize; ++r)
