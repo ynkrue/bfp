@@ -466,37 +466,17 @@ static void BM_tensor_FP8_MatMatManual(benchmark::State& state)
     bfp::setUseBlas(true);
 }
 
-BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/CPU/Vector_Dot/FP32/Blas")
-    ->RangeMultiplier(2)
-    ->Range(256, 262144);
-BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/CPU/Vector_Dot/FP8/BlockVector_Decode")
-    ->RangeMultiplier(2)
-    ->Range(256, 262144);
-BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/CPU/Vector_Dot/FP8/BlockVector_Manual")
-    ->RangeMultiplier(2)
-    ->Range(256, 262144);
+BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/CPU/Vector_Dot/FP32/Blas")->RangeMultiplier(2)->Range(256, 262144);
+BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/CPU/Vector_Dot/FP8/BlockVector_Decode")->RangeMultiplier(2)->Range(256, 262144);
+BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/CPU/Vector_Dot/FP8/BlockVector_Manual")->RangeMultiplier(2)->Range(256, 262144);
 #ifdef __AVX2__
-BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/CPU/Vector_Dot/FP8/PackedVector_DotPackedBlock")
-    ->RangeMultiplier(2)
-    ->Range(256, 262144);
+BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/CPU/Vector_Dot/FP8/PackedVector_DotPackedBlock")->RangeMultiplier(2)->Range(256, 262144);
 #endif //__AVX2__
 
-BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP32/Blas")
-    ->RangeMultiplier(2)
-    ->Range(256, 8192);
-BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP8/Deconde_Encode")
-    ->RangeMultiplier(2)
-    ->Range(256, 8192);
-BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/CPU/Matrix_Vector/FP8/Manual")
-    ->RangeMultiplier(2)
-    ->Range(256, 8192);
+BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP32/Blas")->RangeMultiplier(2)->Range(256, 8192);
+BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP8/Deconde_Encode")->RangeMultiplier(2)->Range(256, 8192);
+BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/CPU/Matrix_Vector/FP8/Manual")->RangeMultiplier(2)->Range(256, 8192);
 
-BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP32/Blas")
-    ->RangeMultiplier(2)
-    ->Range(256, 8192);
-BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP8/Deconde_Encode")
-    ->RangeMultiplier(2)
-    ->Range(256, 8192);
-BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/CPU/Matrix_Matrix/FP8/Manual")
-    ->RangeMultiplier(2)
-    ->Range(256, 8192);
+BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP32/Blas")->RangeMultiplier(2)->Range(256, 8192);
+BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP8/Deconde_Encode")->RangeMultiplier(2)->Range(256, 8192);
+BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/CPU/Matrix_Matrix/FP8/Manual")->RangeMultiplier(2)->Range(256, 8192);

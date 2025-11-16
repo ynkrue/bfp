@@ -62,7 +62,7 @@ namespace bfp
     struct PackedE4M3
     {
     private:
-        static inline void decodeLow(__m128i valueBits,
+        static inline void fp8_to_fp32_PackedLow(__m128i valueBits,
                                      __m128i signs,
                                      __m128i mants,
                                      __m128i denormMask,
@@ -127,7 +127,7 @@ namespace bfp
             return _mm_cvtss_f32(sums);
         }
 
-        static inline void decode(__m128i valueBits, __m256* outHigh, __m256* outLow)
+        static inline void fp8_to_fp32_Packed(__m128i valueBits, __m256* outHigh, __m256* outLow)
         {
 
             __m128i signs = _mm_and_si128(valueBits, _mm_set1_epi8(0x80)); // valueBit & 0x80
@@ -146,7 +146,7 @@ namespace bfp
                 _mm_or_si128(nanMask, denormMask),
                 _mm_set1_epi32(-1)); // ~(nanMask | denormMask)
 
-            decodeLow(
+            fp8_to_fp32_PackedLow(
                 valueBits,
                 signs,
                 mants,
@@ -163,7 +163,7 @@ namespace bfp
             nanMask = _mm_srli_si128(nanMask, 8);
             normalMask = _mm_srli_si128(normalMask, 8);
 
-            decodeLow(
+            fp8_to_fp32_PackedLow(
                 valueBits,
                 signs,
                 mants,
@@ -188,8 +188,8 @@ namespace bfp
             {
                 __m128i aVal = _mm_load_si128(&a[i]);
                 __m128i bVal = _mm_load_si128(&b[i]);
-                decode(aVal, &aHigh, &aLow);
-                decode(bVal, &bHigh, &bLow);
+                fp8_to_fp32_Packed(aVal, &aHigh, &aLow);
+                fp8_to_fp32_Packed(bVal, &bHigh, &bLow);
 
                 result1 = _mm256_fmadd_ps(aHigh, bHigh, result1);
                 result2 = _mm256_fmadd_ps(aLow, bLow, result2);

@@ -187,8 +187,8 @@ namespace bfp::kernel
                     __m128i xVal = _mm_load_si128(&x_el[j]);
                     __m128i yVal = _mm_load_si128(&y_el[j]);
 
-                    bfp::PackedE4M3::decode(xVal, &xHigh, &xLow);
-                    bfp::PackedE4M3::decode(yVal, &yHigh, &yLow);
+                    bfp::PackedE4M3::fp8_to_fp32_Packed(xVal, &xHigh, &xLow);
+                    bfp::PackedE4M3::fp8_to_fp32_Packed(yVal, &yHigh, &yLow);
 
                     resultVec1 = _mm256_fmadd_ps(xHigh, yHigh, resultVec1);
                     resultVec2 = _mm256_fmadd_ps(xLow, yLow, resultVec2);
@@ -319,6 +319,11 @@ namespace bfp::kernel
                 float* dotAbi = static_cast<float*>(std::aligned_alloc(32, BlockSize * MICRO_BLOCK_COLS * sizeof(float)));        // each thread has its own temporary storage for the result, holding A*B_elements[:,i] in its i-th collum
                 alignas(32) float sumA[BlockSize];                                                                                // each thread has its own temporary storage for holding the sum over j of of A[i,j] in its j'th enthry
 
+
+		// TODO: Use ifs to not use macro tiling if matrix small
+		// TODO: Prefetch
+
+		
 #pragma omp for schedule(static)
                 for (unsigned row_macro_tile = 0; row_macro_tile < m; row_macro_tile += MACRO_BLOCK_ROWS)
                 {
