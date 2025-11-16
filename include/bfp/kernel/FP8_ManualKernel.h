@@ -383,9 +383,9 @@ namespace bfp::kernel
                                             elementB_raw[t] = B_elements[kcol + B_tile_base + k * t];
                                         }
 
-                                        for (unsigend t = 0; t < MICRO_BLOCK_COLS; t += 16)
+                                        for (unsigned t = 0; t < MICRO_BLOCK_COLS; t += 16)
                                         {
-                                            __m128i raw16 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&element_B_raw[t]));
+                                            __m128i raw16 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&elementB_raw[t]));
 
                                             __m256 decodedLow, decodedHigh;
                                             bfp::PackedE4M3::fp8_to_fp32_Packed(raw16, &decodedHigh, &decodedLow);
@@ -428,36 +428,18 @@ namespace bfp::kernel
                                             _mm256_storeu_ps(&sumA[r], sum0);
                                             _mm256_storeu_ps(&sumA[r + 8], sum1);
 
+                                            alignas(32) const float valueA[16];
+                                            _mm256_store_ps(valueA, v0);    
+                                            _mm256_store_ps(valueA + 8, v1);
 #pragma omp unroll
-                                            for (unsigned t = 0; t < MICRO_BLOCK_COLS; t += 8)
+                                            for (unsigned rr = 0; rr < 16; ++rr)
                                             {
-                                                __m256 Bchunk = _mm256_loadu_ps(&elementB[t]); // raw B floats
-
-                                                // for each part A[i] of A = [A0, A1, A2, ...], do the following:
-                                                // broadcast to a_bcast = [Ai, Ai, Ai, ...]
-						// calculate a_bcast.cwise_mult*B_elements
-						// save to to correct place at result
-
-                                                alignas(32) float tmp0[8];
-                                                _mm256_store_ps(tmp0, v0);
-                                                for (int lane = 0; lane < 8; ++lane)
+                                                unsigned r_idx = rr + r;
+						const val_a = valueA[rr];
+#pragma omp unroll
+                                                for (unsigned t = 0; t < MICRO_BLOCK_COLS; ++t)
                                                 {
-                                                    __m256 a_bcast = _mm256_set1_ps(tmp0[lane]);
-                                                    float* dst = &dotAbi[(r + lane) * MICRO_BLOCK_COLS + t];
-                                                    __m256 cur = _mm256_loadu_ps(dst);
-                                                    cur = _mm256_fmadd_ps(a_bcast, Bchunk, cur); // still one fmadd per row-per-chunk
-                                                    _mm256_storeu_ps(dst, cur);
-                                                }
-
-                                                alignas(32) float tmp1[8];
-                                                _mm256_store_ps(tmp1, v1);
-                                                for (int lane = 0; lane < 8; ++lane)
-                                                {
-                                                    __m256 a_bcast = _mm256_set1_ps(tmp1[lane]);
-                                                    float* dst = &dotAbi[(r + 8 + lane) * MICRO_BLOCK_COLS + t];
-                                                    __m256 cur = _mm256_loadu_ps(dst);
-                                                    cur = _mm256_fmadd_ps(a_bcast, Bchunk, cur);
-                                                    _mm256_storeu_ps(dst, cur);
+                                                    dotAbi[r_idx * MICRO_BLOCK_COLS + t] += val_a * elementB[t]; // dotAbi is row major
                                                 }
                                             }
                                         }
