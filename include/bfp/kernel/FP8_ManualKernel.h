@@ -306,6 +306,9 @@ namespace bfp::kernel
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
+            assert(MICRO_BLOCK_COLS % 16 == 0 &&
+                   "ManualKernelFloat8::dot() requires MICRO_BLOCK_COLS to be a multiple of 16.");
+
             const unsigned tiles_dim_n = n / MICRO_BLOCK_COLS; // How many tiles out of collums of B are necessary to fully calcualte the reult
 
             const unsigned blocks_dim_k = k / BlockSize;             // How many blocks are stored above each other in each col of B;
@@ -319,11 +322,9 @@ namespace bfp::kernel
                 float* dotAbi = static_cast<float*>(std::aligned_alloc(32, BlockSize * MICRO_BLOCK_COLS * sizeof(float)));        // each thread has its own temporary storage for the result, holding A*B_elements[:,i] in its i-th collum
                 alignas(32) float sumA[BlockSize];                                                                                // each thread has its own temporary storage for holding the sum over j of of A[i,j] in its j'th enthry
 
+                // TODO: Use ifs to not use macro tiling if matrix small
+                // TODO: Prefetch
 
-		// TODO: Use ifs to not use macro tiling if matrix small
-		// TODO: Prefetch
-
-		
 #pragma omp for schedule(static)
                 for (unsigned row_macro_tile = 0; row_macro_tile < m; row_macro_tile += MACRO_BLOCK_ROWS)
                 {
@@ -367,6 +368,100 @@ namespace bfp::kernel
                                     for (unsigned c = 0; c < BlockSize; ++c)
                                     {
 
+#ifdef __AVX2__
+                                        const unsigned kcol = c + k_start;
+
+                                        alignas(32) Float8_E4M3 elementB_raw[MICRO_BLOCK_COLS];
+                                        alignas(32) float elementB[MICRO_BLOCK_COLS];
+
+#pragma omp unroll partial(16)
+                                        for (unsigned t = 0; t < MICRO_BLOCK_COLS; ++t)
+                                        {
+                                            if (t + prefetch_distance < MICRO_BLOCK_COLS)
+                                                _mm_prefetch((const char*)&B_elements[kcol + B_tile_base + k * (t + prefetch_distance)], _MM_HINT_T0);
+
+                                            elementB_raw[t] = B_elements[kcol + B_tile_base + k * t];
+                                        }
+
+                                        for (unsigend t = 0; t < MICRO_BLOCK_COLS; t += 16)
+                                        {
+                                            __m128i raw16 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&element_B_raw[t]));
+
+                                            __m256 decodedLow, decodedHigh;
+                                            bfp::PackedE4M3::fp8_to_fp32_Packed(raw16, &decodedHigh, &decodedLow);
+
+                                            _mm256_store_ps(&elementB[t], decodedLow);      // first 8 floats
+                                            _mm256_store_ps(&elementB[t + 8], decodedHigh); // second 8 floats
+                                        }
+
+                                        const unsigned A_block_base = kcol * m + row_start;
+                                        const unsigned A_block_index = A_block_base / BlockSize; // Index of scale and bias
+
+                                        const float scaleA = A_scales[A_block_index];
+                                        const float biasA = A_biases[A_block_index];
+
+                                        // Fetch Block, stating that A_elements will never be read again
+                                        _mm_prefetch((const char*)&A_elements[A_block_base], _MM_HINT_NTA);
+                                        _mm_prefetch((const char*)&A_elements[A_block_base + 64], _MM_HINT_NTA);
+
+                                        // Scalar decode of A and accumulation into sumA and dotAbi
+                                        for (unsigned r = 0; r < BlockSize; r += 16)
+                                        {
+                                            __m128i aRaw = _mm_loadu_si128(reinterpret_cast<const __m128i*>(A_elements + A_block_base + r));
+                                            __m256 aHigh, aLow;
+                                            bfp::PackedE4M3::fp8_to_fp32_Packed(aRaw, &aHigh, &aLow);
+
+                                            // aHigh and aLow now have vector of A_elements in float32
+
+                                            __m256 scaleAv = _mm256_set1_ps(scaleA);
+                                            __m256 biasAv = _mm256_set1_ps(biasA);
+                                            __m256 v0 = _mm256_fmadd_ps(aLow, scaleAv, biasAv);
+                                            __m256 v1 = _mm256_fmadd_ps(aHigh, scaleAv, biasAv);
+
+                                            // v0 and v1 now have valueA = elementA*scaleA + biasA
+
+                                            // update sumA[r..r+15]
+                                            __m256 sum0 = _mm256_loadu_ps(&sumA[r]);
+                                            __m256 sum1 = _mm256_loadu_ps(&sumA[r + 8]);
+                                            sum0 = _mm256_add_ps(sum0, v0);
+                                            sum1 = _mm256_add_ps(sum1, v1);
+                                            _mm256_storeu_ps(&sumA[r], sum0);
+                                            _mm256_storeu_ps(&sumA[r + 8], sum1);
+
+#pragma omp unroll
+                                            for (unsigned t = 0; t < MICRO_BLOCK_COLS; t += 8)
+                                            {
+                                                __m256 Bchunk = _mm256_loadu_ps(&elementB[t]); // raw B floats
+
+                                                // for each part A[i] of A = [A0, A1, A2, ...], do the following:
+                                                // broadcast to a_bcast = [Ai, Ai, Ai, ...]
+						// calculate a_bcast.cwise_mult*B_elements
+						// save to to correct place at result
+
+                                                alignas(32) float tmp0[8];
+                                                _mm256_store_ps(tmp0, v0);
+                                                for (int lane = 0; lane < 8; ++lane)
+                                                {
+                                                    __m256 a_bcast = _mm256_set1_ps(tmp0[lane]);
+                                                    float* dst = &dotAbi[(r + lane) * MICRO_BLOCK_COLS + t];
+                                                    __m256 cur = _mm256_loadu_ps(dst);
+                                                    cur = _mm256_fmadd_ps(a_bcast, Bchunk, cur); // still one fmadd per row-per-chunk
+                                                    _mm256_storeu_ps(dst, cur);
+                                                }
+
+                                                alignas(32) float tmp1[8];
+                                                _mm256_store_ps(tmp1, v1);
+                                                for (int lane = 0; lane < 8; ++lane)
+                                                {
+                                                    __m256 a_bcast = _mm256_set1_ps(tmp1[lane]);
+                                                    float* dst = &dotAbi[(r + 8 + lane) * MICRO_BLOCK_COLS + t];
+                                                    __m256 cur = _mm256_loadu_ps(dst);
+                                                    cur = _mm256_fmadd_ps(a_bcast, Bchunk, cur);
+                                                    _mm256_storeu_ps(dst, cur);
+                                                }
+                                            }
+                                        }
+#else // no __AVX2__
                                         const unsigned kcol = c + k_start;
 
                                         alignas(32) float elementB[MICRO_BLOCK_COLS];
@@ -376,7 +471,7 @@ namespace bfp::kernel
                                         {
                                             if (t + prefetch_distance < MICRO_BLOCK_COLS)
                                                 _mm_prefetch((const char*)&B_elements[kcol + B_tile_base + k * (t + prefetch_distance)], _MM_HINT_T0);
-                                            elementB[t] = static_cast<float>(B_elements[kcol + B_tile_base + k * t]);
+                                            elementB[t] = B_elements[kcol + B_tile_base + k * t];
                                         }
 
                                         const unsigned A_block_base = kcol * m + row_start;
@@ -401,6 +496,7 @@ namespace bfp::kernel
                                                 dotAbi[r * MICRO_BLOCK_COLS + t] += valueA * elementB[t]; // dotAbi is row major
                                             }
                                         }
+#endif //__AVX2__
                                     }
 
                                     // Copy data over and transpose back to collum Major
