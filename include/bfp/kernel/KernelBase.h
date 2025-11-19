@@ -150,4 +150,179 @@ namespace bfp::kernel
             const S* beta,
             S* y, int incy) = 0;
     };
+
+    /**
+     * @brief An abstract interface for BLAS-like kernel operations on block matrices/vectors.
+     *        Operates directly on raw pointers to elements, scales, and biases.
+     *        Supports block-size aware operations.
+     * @tparam BlockSize Number of elements per block.
+     * @tparam Element_T Type of the main matrix/vector elements.
+     * @tparam Scale_T   Type of scaling factors (alpha, beta, etc.).
+     * @tparam Bias_T    Type of biases or accumulation values.
+     */
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    class KernelBaseBlock
+    {
+    public:
+        /**
+         * @brief Virtual destructor.
+         * Required for a base class with virtual functions.
+         */
+        virtual ~KernelBaseBlock() {}
+
+        // ----------------------------------------
+        // BLAS Level 1 operations (vector operations)
+        // ----------------------------------------
+
+        /**
+         * @brief x = alpha * x (element-wise scaling)
+         * @param n Number of elements in the vector.
+         * @param alpha Pointer to the scalar alpha.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         */
+        virtual void scale(int n,
+                           const Scale_T* alpha,
+                           Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx) = 0;
+
+        /**
+         * @brief y = alpha * x + y
+         * @param n Number of elements in the vectors.
+         * @param alpha Pointer to the scalar alpha.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void axpy(int n,
+                          const Scale_T* alpha,
+                          const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
+                          Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
+
+        /**
+         * @brief Copy vector: y = x
+         * @param n Number of elements to copy.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void copy(int n,
+                          const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
+                          Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
+
+        /**
+         * @brief Swap vectors: x <-> y
+         * @param n Number of elements to swap.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void swap(int n,
+                          Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx,
+                          Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
+
+        /**
+         * @brief Dot product: result = x^T * y
+         * @param n Number of elements in the vectors.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         * @param result Pointer to the result (Bias_T).
+         */
+        virtual void dot(int n,
+                         const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
+                         const Element_T* y_elements, const Scale_T* y_scales, const Bias_T* y_biases, int incy,
+                         Bias_T* result) = 0;
+
+        // ----------------------------------------
+        // BLAS Level 3: GEMM (matrix-matrix multiply)
+        // ----------------------------------------
+
+        /**
+         * @brief C = alpha * op(A) * op(B) + beta * C
+         *        Operates on pointers to elements, scales, and biases.
+         *        BlockSize can be used for blocked optimizations.
+         * @param transa Transpose operation for A (KernelMatOp).
+         * @param transb Transpose operation for B.
+         * @param m Number of rows of op(A) and C.
+         * @param n Number of columns of op(B) and C.
+         * @param k Number of columns of op(A) and rows of op(B).
+         * @param alpha Pointer to scalar alpha.
+         * @param A_elements Pointer to matrix A elements.
+         * @param A_scales Pointer to matrix A scales.
+         * @param A_biases Pointer to matrix A biases.
+         * @param lda Leading dimension of A.
+         * @param B_elements Pointer to matrix B elements.
+         * @param B_scales Pointer to matrix B scales.
+         * @param B_biases Pointer to matrix B biases.
+         * @param ldb Leading dimension of B.
+         * @param beta Pointer to scalar beta.
+         * @param C_elements Pointer to matrix C elements (input/output).
+         * @param C_scales Pointer to matrix C scales.
+         * @param C_biases Pointer to matrix C biases.
+         * @param ldc Leading dimension of C.
+         */
+        virtual void gemm(KernelMatOp transa, KernelMatOp transb,
+                          int m, int n, int k,
+                          const Scale_T* alpha,
+                          const Element_T* A_elements, const Scale_T* A_scales, const Bias_T* A_biases, int lda,
+                          const Element_T* B_elements, const Scale_T* B_scales, const Bias_T* B_biases, int ldb,
+                          const Scale_T* beta,
+                          Element_T* C_elements, Scale_T* C_scales, Bias_T* C_biases, int ldc) = 0;
+
+        // ----------------------------------------
+        // BLAS Level 2: GEMV (matrix-vector multiply)
+        // ----------------------------------------
+
+        /**
+         * @brief y = alpha * op(A) * x + beta * y
+         *        Operates on pointers to elements, scales, and biases.
+         *        BlockSize can be used for blocked optimizations.
+         * @param trans Transpose operation for A.
+         * @param m Number of rows of A.
+         * @param n Number of columns of A.
+         * @param alpha Pointer to scalar alpha.
+         * @param A_elements Pointer to matrix A elements.
+         * @param A_scales Pointer to matrix A scales.
+         * @param A_biases Pointer to matrix A biases.
+         * @param lda Leading dimension of A.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param beta Pointer to scalar beta.
+         * @param y Pointer to vector y elements (input/output).
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void gemv(KernelMatOp trans,
+                          int m, int n,
+                          const Scale_T* alpha,
+                          const Element_T* A_elements, const Scale_T* A_scales, const Bias_T* A_biases, int lda,
+                          const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
+                          const Scale_T* beta,
+                          Element_T* y, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
+    };
 }

@@ -3,13 +3,22 @@ cmake_minimum_required(VERSION 3.20)
 project(block-float CXX)
 
 set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
 
 find_package(BLAS REQUIRED)
+
+find_package(OpenMP)
+if(OpenMP_CXX_FOUND)
+    message(STATUS "OpenMP found: ${OpenMP_CXX_FLAGS}")
+else()
+    message(WARNING "OpenMP not found. Parallel code will not be compiled with threading.")
+endif()
 
 option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
-    set(CMAKE_CUDA_ARCHITECTURES 90)
+    # build cubins for multiple generations so kernels run on older GPUs too
+    set(CMAKE_CUDA_ARCHITECTURES 70 80 90)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
 else()
@@ -31,7 +40,17 @@ target_include_directories(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/")
 target_precompile_headers(bfp PUBLIC "${PROJECT_SOURCE_DIR}/include/bfp/pch.h")
 set_target_properties(bfp PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 target_link_libraries(bfp PUBLIC ${BLAS_LIBRARIES})
+if(OpenMP_CXX_FOUND)
+    target_link_libraries(bfp PUBLIC OpenMP::OpenMP_CXX)
+endif()
 set_target_properties(bfp PROPERTIES LINKER_LANGUAGE CXX)
+
+if(BFP_USE_CUDA)
+    target_compile_options(bfp
+        PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+    )
+endif()
 
 if (BFP_USE_CUDA)
     add_subdirectory(cuda)
@@ -99,5 +118,3 @@ if (TARGET venv)
 else()
     message(STATUS "'venv' target not found — 'readTheDocs' target will not be available.")
 endif()
-
-
