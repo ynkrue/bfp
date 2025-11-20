@@ -19,6 +19,19 @@ namespace bfp::cu::kernel
                              const float* y_biases,
                              float* result,
                              cudaStream_t stream);
+
+        void launchGemvKernel(int blockSize, int threadsPerBlock, int n, int m,
+                           const Float8_E4M3* x_elements,
+                           const float* x_scales,
+                           const float* x_biases,
+                           const Float8_E4M3* A_elements,
+                           const float* A_scales,
+                           const float* A_biases,
+                           const Float8_E4M3* y_elements,
+                           const float* y_scales,
+                           const float* y_biases,
+                           float* result,
+                           cudaStream_t stream);
     }
 
     template<int BlockSize>
@@ -161,7 +174,44 @@ namespace bfp::cu::kernel
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
+            //y_scales is fp32 output atm, y_elements and y_biases are ignored
+            (void)lda;
+            (void)incx;
+            (void)incy;
+            if (n == 0 || m == 0)
+            {
+                *y_scales = 0.0f;
+                return;
+            }
+
+            float* deviceResult = nullptr;
+            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, n * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, n * sizeof(float),
+                                           stream_));
+
+            detail::launchGemvKernel(BlockSize,
+                                     THREADS_PER_BLOCK,
+                                     n,
+                                     m,
+                                     x_elements,
+                                     x_scales,
+                                     x_biases,
+                                     A_elements,
+                                     A_scales,
+                                     A_biases,
+                                     nullptr,
+                                     nullptr,
+                                     nullptr,
+                                     deviceResult,
+                                     stream_);
+
+            BFP_CUDA_CHECK(cudaMemcpyAsync(y_scales,        //result
+                                           deviceResult,
+                                           sizeof(float),
+                                           cudaMemcpyDeviceToHost,
+                                           stream_));
+            BFP_CUDA_CHECK(cudaStreamSynchronize(stream_));
+            BFP_CUDA_CHECK(cudaFree(deviceResult));
         }
     };
 
