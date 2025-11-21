@@ -298,8 +298,8 @@ namespace bfp::kernel
             // TODO: also optimize for when BlockSize is small, especially false sharing between y_elements
 
             constexpr unsigned MICRO_BLOCK_COLS = 64;
-            constexpr unsigned MACRO_BLOCK_ROWS = 256; // Rows of A at the same time
-            constexpr unsigned MACRO_BLOCK_COLS = 256; // Rows of B at the same time
+            constexpr unsigned MACRO_BLOCK_ROWS = 128; // Rows of A at the same time
+            constexpr unsigned MACRO_BLOCK_COLS = 128; // Rows of B at the same time
 
             constexpr unsigned prefetch_distance = 4;
 
@@ -315,6 +315,18 @@ namespace bfp::kernel
             const unsigned blocks_dim_m = m / BlockSize;             // How many blocks are stored above each other in each col of A;
             const unsigned macro_tiles_dim_m = m / MACRO_BLOCK_ROWS; // How many tiles out of collums of B are necessary to fully calcualte the reult
             const unsigned macro_tiles_dim_n = n / MACRO_BLOCK_COLS; // How many tiles out of collums of B are necessary to fully calcualte the reult
+
+#ifdef __AVX2__
+            const __m256i perm[8] = {
+                _mm256_set1_epi32(0),
+                _mm256_set1_epi32(1),
+                _mm256_set1_epi32(2),
+                _mm256_set1_epi32(3),
+                _mm256_set1_epi32(4),
+                _mm256_set1_epi32(5),
+                _mm256_set1_epi32(6),
+                _mm256_set1_epi32(7)};
+#endif // __AVX2__
 
 #pragma omp parallel
             {
@@ -383,6 +395,7 @@ namespace bfp::kernel
                                             elementB_raw[t] = B_elements[kcol + B_tile_base + k * t];
                                         }
 
+#pragma omp unroll
                                         for (unsigned t = 0; t < MICRO_BLOCK_COLS; t += 16)
                                         {
                                             __m128i raw16 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&elementB_raw[t]));
@@ -401,8 +414,8 @@ namespace bfp::kernel
                                         const float biasA = A_biases[A_block_index];
 
                                         // Fetch Block, stating that A_elements will never be read again
-                                        _mm_prefetch((const char*)&A_elements[A_block_base], _MM_HINT_NTA);
-                                        _mm_prefetch((const char*)&A_elements[A_block_base + 64], _MM_HINT_NTA);
+                                        _mm_prefetch((const char*)&A_elements[A_block_base], _MM_HINT_T0);
+                                        _mm_prefetch((const char*)&A_elements[A_block_base + 64], _MM_HINT_T0);
 
                                         // Scalar decode of A and accumulation into sumA and dotAbi
                                         for (unsigned r = 0; r < BlockSize; r += 16)
@@ -428,18 +441,34 @@ namespace bfp::kernel
                                             _mm256_storeu_ps(&sumA[r], sum0);
                                             _mm256_storeu_ps(&sumA[r + 8], sum1);
 
-                                            alignas(32) const float valueA[16];
-                                            _mm256_store_ps(valueA, v0);    
-                                            _mm256_store_ps(valueA + 8, v1);
-#pragma omp unroll
-                                            for (unsigned rr = 0; rr < 16; ++rr)
+#pragma omp unroll partial(4)
+                                            for (unsigned t = 0; t < MICRO_BLOCK_COLS; t += 8)
                                             {
-                                                unsigned r_idx = rr + r;
-						const val_a = valueA[rr];
+                                                __m256 Bchunk = _mm256_loadu_ps(&elementB[t]); // raw B floats
+
+                                                // for each part A[i] of A = [A0, A1, A2, ...], do the following:
+                                                // broadcast to a_bcast = [Ai, Ai, Ai, ...]
+                                                // calculate a_bcast.cwise_mult*B_elements
+                                                // save to to correct place at result
+
 #pragma omp unroll
-                                                for (unsigned t = 0; t < MICRO_BLOCK_COLS; ++t)
+                                                for (int lane = 0; lane < 8; ++lane)
                                                 {
-                                                    dotAbi[r_idx * MICRO_BLOCK_COLS + t] += val_a * elementB[t]; // dotAbi is row major
+                                                    __m256 a_bcast = _mm256_permutevar8x32_ps(v0, perm[lane]);
+                                                    float* dst = &dotAbi[(r + lane) * MICRO_BLOCK_COLS + t];
+                                                    __m256 cur = _mm256_loadu_ps(dst);
+                                                    cur = _mm256_fmadd_ps(a_bcast, Bchunk, cur); // still one fmadd per row-per-chunk
+                                                    _mm256_storeu_ps(dst, cur);
+                                                }
+
+#pragma omp unroll
+                                                for (int lane = 0; lane < 8; ++lane)
+                                                {
+                                                    __m256 a_bcast = _mm256_permutevar8x32_ps(v0, perm[lane]);
+                                                    float* dst = &dotAbi[(r + 8 + lane) * MICRO_BLOCK_COLS + t];
+                                                    __m256 cur = _mm256_loadu_ps(dst);
+                                                    cur = _mm256_fmadd_ps(a_bcast, Bchunk, cur);
+                                                    _mm256_storeu_ps(dst, cur);
                                                 }
                                             }
                                         }
