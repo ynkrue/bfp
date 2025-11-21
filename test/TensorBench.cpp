@@ -477,6 +477,9 @@ BENCHMARK(BM_tensor_FP32_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP32/Blas")
 BENCHMARK(BM_tensor_FP8_MatVecBlas)->Name("Tensor/CPU/Matrix_Vector/FP8/Deconde_Encode")->RangeMultiplier(2)->Range(256, 8192);
 BENCHMARK(BM_tensor_FP8_MatVecManual)->Name("Tensor/CPU/Matrix_Vector/FP8/Manual")->RangeMultiplier(2)->Range(256, 8192);
 
-BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP32/Blas")->RangeMultiplier(2)->Range(256, 8192);
-BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP8/Deconde_Encode")->RangeMultiplier(2)->Range(256, 8192);
-BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/CPU/Matrix_Matrix/FP8/Manual")->RangeMultiplier(2)->Range(256, 8192);
+
+// Mat Mat mult not perfectly optimised
+
+// BENCHMARK(BM_tensor_FP32_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP32/Blas")->RangeMultiplier(2)->Range(256, 8192);
+// BENCHMARK(BM_tensor_FP8_MatMatBlas)->Name("Tensor/CPU/Matrix_Matrix/FP8/Deconde_Encode")->RangeMultiplier(2)->Range(256, 8192);
+// BENCHMARK(BM_tensor_FP8_MatMatManual)->Name("Tensor/CPU/Matrix_Matrix/FP8/Manual")->RangeMultiplier(2)->Range(256, 8192);

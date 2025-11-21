@@ -128,6 +128,53 @@ namespace bfp::kernel
             // TODO: Not implmeneted yet
         }
 
+        virtual void scale2D(int m, int n,
+                             const float* __restrict__ alpha,
+                             Float8_E4M3* __restrict__ x_elements,
+                             float* __restrict__ x_scales,
+                             float* __restrict__ x_biases,
+                             int incx) override
+        {
+            // TODO
+        }
+
+        virtual void axpy2D(int m, int n,
+                            const float* __restrict__ alpha,
+                            const Float8_E4M3* __restrict__ x_elements,
+                            const float* __restrict__ x_scales,
+                            const float* __restrict__ x_biases, int incx,
+                            Float8_E4M3* __restrict__ y_elements,
+                            float* __restrict__ y_scales,
+                            float* __restrict__ y_biases, int incy) override
+        {
+            // TODO
+        }
+
+        virtual void copy2D(int m, int n,
+                            const Float8_E4M3* __restrict__ x_elements,
+                            const float* __restrict__ x_scales,
+                            const float* __restrict__ x_biases, int incx,
+                            Float8_E4M3* __restrict__ y_elements,
+                            float* __restrict__ y_scales,
+                            float* __restrict__ y_biases, int incy) override
+        {
+            int size = m * n;
+            std::copy_n(x_elements, size, y_elements);
+            std::copy_n(x_scales, size / BlockSize / BlockSize, y_scales);
+            std::copy_n(x_biases, size / BlockSize / BlockSize, y_biases);
+        }
+
+        virtual void swap2D(int m, int n,
+                            Float8_E4M3* __restrict__ x_elements,
+                            float* __restrict__ x_scales,
+                            float* __restrict__ x_biases, int incx,
+                            Float8_E4M3* __restrict__ y_elements,
+                            float* __restrict__ y_scales,
+                            float* __restrict__ y_biases, int incy) override
+        {
+            // TODO
+        }
+
         virtual void dot(int n,
                          const Float8_E4M3* __restrict__ x_elements_param,
                          const float* __restrict__ x_scales_param,
@@ -603,6 +650,7 @@ namespace bfp::kernel
 
             const unsigned blocks_dim_n = n / BlockSize; // How many blocks are stored above each other in dimension n (for x)
             const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
+            const unsigned block_elems = BlockSize * BlockSize;
 
 #pragma omp parallel for schedule(static) proc_bind(spread)
             for (unsigned row_block = 0; row_block < blocks_dim_m; ++row_block)
@@ -617,11 +665,40 @@ namespace bfp::kernel
 
                 for (unsigned col_block = 0; col_block < blocks_dim_n; ++col_block)
                 {
+                    const unsigned A_block_index = row_block * blocks_dim_n + col_block; // Block in row major
+                    const unsigned A_block_base = A_block_index * block_elems;
+                    const unsigned x_block_base = col_block * BlockSize;
 
-                    const unsigned col_start = col_block * BlockSize;
+                    const float scaleA = A_scales[A_block_index];
+                    const float biasA = A_biases[A_block_index];
+
+                    float scalex = static_cast<float>(x_scales[col_block]);
+                    float biasx = static_cast<float>(x_biases[col_block]);
+                    alignas(32) float elementx[BlockSize]; // TODO: save elementx as vector of _mm256
+
+                    // cast elements of x once
+#ifdef __AVX2__
+#pragma omp unroll
+                    for (unsigned t = 0; t < BlockSize; t += 16)
+                    {
+                        _m256 decodedLow, decodedHigh;
+                        bfp::PackedE4M3::fp8_to_fp32_Packed(&x_elements[x_block_base + t], &decodedHigh, &decodedLow);
+
+                        _mm256_store_ps(&elementx[t], decodedLow);
+                        _mm256_store_ps(&elementx[t + 8], decodedHigh);
+                    }
+
+#else // no __AVX2__
+#pragma omp unroll
+                    for (unsigned t = 0; t < BlockSize; ++t)
+                    {
+                        elementx[t] = static_cast<float>(x_elements[x_block_base + t]);
+                    }
 
                     alignas(32) float sumA[BlockSize];  // Sum of A (A dequantizised (A_el*A_sc+A_bi))
                     alignas(32) float dotAx[BlockSize]; // Sum of A*x (A dequantizised, x unscaled and unbiased  (A_el*A_sc+A_bi)*x_el)
+
+#endif // __AVX2__
 
 #pragma omp unroll partial(16)
                     for (unsigned r = 0; r < BlockSize; ++r)
@@ -630,31 +707,20 @@ namespace bfp::kernel
                         dotAx[r] = 0.0f;
                     }
 
-                    for (unsigned c = 0; c < BlockSize; ++c)
+                    // TODO: vectorise element A as well
+
+                    for (unsigned r = 0; r < BlockSize; ++r)
                     {
-
-                        const unsigned col = c + col_start;
-                        const float elementx = static_cast<float>(x_elements[col]);
-
-                        const unsigned A_block_index = col * blocks_dim_m + row_block;
-                        const unsigned A_block_base = A_block_index * BlockSize;
-
-                        const float scaleA = A_scales[A_block_index];
-                        const float biasA = A_biases[A_block_index];
-
 #pragma omp unroll partial(16)
-                        for (unsigned r = 0; r < BlockSize; ++r)
+                        for (unsigned c = 0; c < BlockSize; ++c)
                         {
-                            const unsigned A_idx = A_block_base + r; // column-major within block
+                            const unsigned A_idx = A_block_base + r * BlockSize + c; // row-major within block
                             const float elementA = static_cast<float>(A_elements[A_idx]);
                             const float valueA = elementA * scaleA + biasA;
                             sumA[r] += valueA;
-                            dotAx[r] += valueA * elementx;
+                            dotAx[r] += valueA * elementx[c];
                         }
                     }
-
-                    float scalex = static_cast<float>(x_scales[col_block]);
-                    float biasx = static_cast<float>(x_biases[col_block]);
 
 #pragma omp unroll partial(16)
                     for (unsigned r = 0; r < BlockSize; ++r)
