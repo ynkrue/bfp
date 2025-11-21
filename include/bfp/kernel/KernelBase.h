@@ -160,7 +160,7 @@ namespace bfp::kernel
      * @tparam Scale_T   Type of scaling factors (alpha, beta, etc.).
      * @tparam Bias_T    Type of biases or accumulation values.
      */
-    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+  template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     class KernelBaseBlock
     {
     public:
@@ -237,6 +237,71 @@ namespace bfp::kernel
                           Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx,
                           Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
+        /**
+         * @brief same as functions above, but for structures out of 2d Blocks
+         * @param m Number of rows of x.
+         * @param n Number of columns of x.
+         * @param alpha Pointer to the scalar alpha.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         */
+        virtual void scale2D(int m, int n,
+                             const Scale_T* alpha,
+                             Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx) = 0;
+
+        /**
+         * @brief same as functions above, but for structures out of 2d Blocks
+         * @param m Number of rows of x.
+         * @param n Number of columns of x.
+         * @param alpha Pointer to the scalar alpha.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void axpy2D(int m, int n,
+                            const Scale_T* alpha,
+                            const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
+                            Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
+
+        /**
+         * @brief same as functions above, but for structures out of 2d Blocks
+         * @param m Number of rows of x.
+         * @param n Number of columns of x.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void copy2D(int m, int n,
+                            const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
+                            Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
+
+        /**
+         * @brief same as functions above, but for structures out of 2d Blocks
+         * @param n Number of elements to swap.
+         * @param x_elements Pointer to vector x elements.
+         * @param x_scales Pointer to vector x scales.
+         * @param x_biases Pointer to vector x biases.
+         * @param incx Stride between elements of x.
+         * @param y_elements Pointer to vector y elements.
+         * @param y_scales Pointer to vector y scales.
+         * @param y_biases Pointer to vector y biases.
+         * @param incy Stride between elements of y.
+         */
+        virtual void swap2D(int m, int n,
+                            Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx,
+                            Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
         /**
          * @brief Dot product: result = x^T * y
          * @param n Number of elements in the vectors.

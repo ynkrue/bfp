@@ -152,10 +152,12 @@ namespace bfp
         auto kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
-        kernel->copy((int)(A.rows() * A.cols()),
+
+        //
+        kernel->copy2D((int)A.rows(), (int)A.cols(),
                      A.elements(), A.scales(), A.biases(), 1,
                      C.elements(), C.scales(), C.biases(), 1);
-        kernel->axpy((int)(B.rows() * B.cols()),
+        kernel->axpy2D((int)A.rows(), (int)A.cols(),
                      &alpha,
                      B.elements(), B.scales(), B.biases(), 1,
                      C.elements(), C.scales(), C.biases(), 1);
@@ -172,10 +174,10 @@ namespace bfp
         auto kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = -1.0f;
-        kernel->copy((int)(A.rows() * A.cols()),
+        kernel->copy2D((int)A.rows(), (int)A.cols(),
                      A.elements(), A.scales(), A.biases(), 1,
                      C.elements(), C.scales(), C.biases(), 1);
-        kernel->axpy((int)(B.rows() * B.cols()),
+        kernel->axpy2D((int)A.rows(), (int)A.cols(),
                      &alpha,
                      B.elements(), B.scales(), B.biases(), 1,
                      C.elements(), C.scales(), C.biases(), 1);
