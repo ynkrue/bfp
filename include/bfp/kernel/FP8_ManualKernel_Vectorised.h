@@ -346,40 +346,48 @@ namespace bfp::kernel
 
                     float scalex = static_cast<float>(x_scales[col_block]);
                     float biasx = static_cast<float>(x_biases[col_block]);
+                    __m256 scalexVec = _mm256_set1_ps(scalex);
+                    __m256 biasxVec = _mm256_set1_ps(biasx);
 
                     alignas(32) __m256 elementx[BlockSize / 8]; // Each __m256 stores 8 floats
                     for (unsigned t = 0, idx = 0; t < BlockSize; t += 16, idx += 2)
                     {
-                        __m128i xVal = _mm_load_si128(reinterpret_cast<const __m128i*>(&x_elements[x_block_base + t]));
-                        bfp::PackedE4M3::fp8_to_fp32_Packed(xVal, &elementx[idx + 1], &elementx[idx]);
+                        __m128i xraw = _mm_load_si128(reinterpret_cast<const __m128i*>(&x_elements[x_block_base + t]));
+                        __m256 low, high;
+                        bfp::PackedE4M3::fp8_to_fp32_Packed(xraw, &high, &low);
+
+                        // scale + bias
+                        low = _mm256_fmadd_ps(low, scalexVec, biasxVec);
+                        high = _mm256_fmadd_ps(high, scalexVec, biasxVec);
+
+                        elementx[idx] = low;
+                        elementx[idx + 1] = high;
                     }
 
                     for (unsigned r = 0; r < BlockSize; ++r)
                     {
-                        __m256 sumDot_vec = _mm256_setzero_ps();
-                        __m256 sumA_vec = _mm256_setzero_ps();
+                        __m256 sumHigh = _mm256_setzero_ps();
+                        __m256 sumLow = _mm256_setzero_ps();
 
 #pragma omp unroll(16)
                         for (unsigned c = 0, idx = 0; c < BlockSize; c += 16, idx += 2)
                         {
                             const unsigned A_idx = A_block_base + r * BlockSize + c;
-                            __m128i AVal = _mm_load_si128(reinterpret_cast<const __m128i*>(&A_elements[A_idx]));
-                            __m256 low, high;
-                            bfp::PackedE4M3::fp8_to_fp32_Packed(AVal, &high, &low);
+                            __m128i Araw = _mm_load_si128(reinterpret_cast<const __m128i*>(&A_elements[A_idx]));
+                            __m256 lowA, highA;
+                            bfp::PackedE4M3::fp8_to_fp32_Packed(Araw, &highA, &lowA);
 
-                            low = _mm256_fmadd_ps(low, scaleAVec, biasAVec);
-                            sumA_vec = _mm256_add_ps(sumA_vec, low);
-                            sumDot_vec = _mm256_fmadd_ps(low, elementx[idx], sumDot_vec);
+                            // Apply scale + bias for A
+                            lowA = _mm256_fmadd_ps(lowA, scaleAVec, biasAVec);
+                            sumLow = _mm256_fmadd_ps(lowA, elementx[idx], sumLow);
 
-                            high = _mm256_fmadd_ps(high, scaleAVec, biasAVec);
-                            sumA_vec = _mm256_add_ps(sumA_vec, high);
-                            sumDot_vec = _mm256_fmadd_ps(high, elementx[idx + 1], sumDot_vec);
+                            highA = _mm256_fmadd_ps(highA, scaleAVec, biasAVec);
+                            sumHigh = _mm256_fmadd_ps(highA, elementx[idx + 1], sumHigh);
                         }
+                        sumLow = _mm256_add_ps(sumLow, sumHigh);
+                        float sum = bfp::PackedE4M3::hsum256PsFast(sumLow);
 
-                        float sumA = bfp::PackedE4M3::hsum256PsFast(sumA_vec);
-                        float dotVal = bfp::PackedE4M3::hsum256PsFast(sumDot_vec);
-
-                        result[r] += biasx * sumA + scalex * dotVal;
+                        result[r] += sum;
                     }
 
                     // one block of the result is now done
@@ -389,55 +397,55 @@ namespace bfp::kernel
 
                 // requantisation Dummy
 
-//                 y_biases[row_block] = x_biases[row_block];
-//                 y_scales[row_block] = x_scales[row_block];
-// #pragma omp unroll partial(16)
-//                 for (unsigned r = 0; r < BlockSize; ++r)
-//                 {
-//                     y_elements[row_start + r] = (result[r] - y_elements[row_start + r]) / x_scales[row_block];
-//                 }
+                y_biases[row_block] = x_biases[row_block];
+                y_scales[row_block] = x_scales[row_block];
+#pragma omp unroll partial(16)
+                for (unsigned r = 0; r < BlockSize; ++r)
+                {
+                    y_elements[row_start + r] = (result[r] - y_elements[row_start + r]) / x_scales[row_block];
+                }
 
-                                float min_val = result[0];
-                                float max_val = result[0];
-                                for (int j = 0; j < BlockSize; ++j)
-                                {
-                                    float v = result[j];
-                                    if (v < min_val)
-                                        min_val = v;
-                                    if (v > max_val)
-                                        max_val = v;
-                                }
+                //                 float min_val = result[0];
+                //                 float max_val = result[0];
+                //                 for (int j = 0; j < BlockSize; ++j)
+                //                 {
+                //                     float v = result[j];
+                //                     if (v < min_val)
+                //                         min_val = v;
+                //                     if (v > max_val)
+                //                         max_val = v;
+                //                 }
 
-                                float t = 0.5f * (max_val + min_val);
+                //                 float t = 0.5f * (max_val + min_val);
 
-                                float s = 0.f;
-                                for (int j = 0; j < BlockSize; ++j)
-                                {
-                                    float abs_dev = fabsf(result[j] - t);
-                                    if (abs_dev > s) [[unlikely]]
-                                        s = abs_dev;
-                                }
+                //                 float s = 0.f;
+                //                 for (int j = 0; j < BlockSize; ++j)
+                //                 {
+                //                     float abs_dev = fabsf(result[j] - t);
+                //                     if (abs_dev > s) [[unlikely]]
+                //                         s = abs_dev;
+                //                 }
 
-                                s /= 8; // TODO: in normal quantization, perhaps rescale according to that;
+                //                 s /= 8; // TODO: in normal quantization, perhaps rescale according to that;
 
-                                if (s == 0.f) [[unlikely]]
-                                {
-                                    y_biases[row_block] = t;
-                                    y_scales[row_block] = 1.f;
-                                    for (int j = 0; j < BlockSize; ++j)
-                                        y_elements[row_start + j] = static_cast<Float8_E4M3>(0);
-                                    continue;
-                                }
+                //                 if (s == 0.f) [[unlikely]]
+                //                 {
+                //                     y_biases[row_block] = t;
+                //                     y_scales[row_block] = 1.f;
+                //                     for (int j = 0; j < BlockSize; ++j)
+                //                         y_elements[row_start + j] = static_cast<Float8_E4M3>(0);
+                //                     continue;
+                //                 }
 
-                                y_biases[row_block] = t;
-                                y_scales[row_block] = s;
-                #pragma omp unroll partial(16)
-                                for (int j = 0; j < BlockSize; ++j)
-                                {
-                                    y_elements[row_start + j] =
-                                        static_cast<Float8_E4M3>(roundf((result[j] - t) / s));
-                                }
-				//end requantization
+                //                 y_biases[row_block] = t;
+                //                 y_scales[row_block] = s;
+                // #pragma omp unroll partial(16)
+                //                 for (int j = 0; j < BlockSize; ++j)
+                //                 {
+                //                     y_elements[row_start + j] =
+                //                         static_cast<Float8_E4M3>(roundf((result[j] - t) / s));
+                //                 }
+                // end requantization
             }
 
 #endif // __AVX2__
