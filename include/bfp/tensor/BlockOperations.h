@@ -6,6 +6,8 @@
 #include "bfp/tensor/BlockMatrix.h"
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
+#include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
+#include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
 
 namespace bfp
 {
@@ -18,21 +20,40 @@ namespace bfp
 
     // ==================== KERNEL FACTORY ====================
 
-    inline bool g_use_blas = true;
-
-    inline void setUseBlas(bool value)
+    enum KernelMode
     {
-        g_use_blas = value;
+        BLAS,
+        MANUAL,
+        ACCUMULATE,
+        VECTORISE
+    };
+
+    inline KernelMode g_kernelMode = KernelMode::BLAS;
+
+    inline void
+    setKernelMode(KernelMode value)
+    {
+        g_kernelMode = value;
     }
 
     template<int BlockSize>
     inline std::unique_ptr<kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>>
     makeBlockKernel()
     {
-        if (g_use_blas)
+
+        switch (g_kernelMode)
+        {
+        case (BLAS):
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
-        else
+        case (MANUAL):
             return std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
+        case (ACCUMULATE):
+            return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
+        case (VECTORISE):
+            return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
+        default:
+            return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+        }
     }
 
     // ==================== VECTOR OPERATORS ====================
@@ -155,12 +176,12 @@ namespace bfp
 
         //
         kernel->copy2D((int)A.rows(), (int)A.cols(),
-                     A.elements(), A.scales(), A.biases(), 1,
-                     C.elements(), C.scales(), C.biases(), 1);
+                       A.elements(), A.scales(), A.biases(), 1,
+                       C.elements(), C.scales(), C.biases(), 1);
         kernel->axpy2D((int)A.rows(), (int)A.cols(),
-                     &alpha,
-                     B.elements(), B.scales(), B.biases(), 1,
-                     C.elements(), C.scales(), C.biases(), 1);
+                       &alpha,
+                       B.elements(), B.scales(), B.biases(), 1,
+                       C.elements(), C.scales(), C.biases(), 1);
         return std::move(C);
     }
 
@@ -175,12 +196,12 @@ namespace bfp
 
         const ScaleT alpha = -1.0f;
         kernel->copy2D((int)A.rows(), (int)A.cols(),
-                     A.elements(), A.scales(), A.biases(), 1,
-                     C.elements(), C.scales(), C.biases(), 1);
+                       A.elements(), A.scales(), A.biases(), 1,
+                       C.elements(), C.scales(), C.biases(), 1);
         kernel->axpy2D((int)A.rows(), (int)A.cols(),
-                     &alpha,
-                     B.elements(), B.scales(), B.biases(), 1,
-                     C.elements(), C.scales(), C.biases(), 1);
+                       &alpha,
+                       B.elements(), B.scales(), B.biases(), 1,
+                       C.elements(), C.scales(), C.biases(), 1);
         return std::move(C);
     }
 
