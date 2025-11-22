@@ -1,7 +1,7 @@
 #include "benchmark/benchmark.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
-#include "bfp/tensor/BlockVector.h"
+#include "bfp/Tensor.h"
 #include <random>
 #include <rapidcheck.h>
 

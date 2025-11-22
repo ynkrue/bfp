@@ -161,6 +161,27 @@ namespace bfp
         return std::move(c);
     }
 
+    // ===== Dot products =====
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr float BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::dot(
+        const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept
+    {
+        assert(length == other.size());
+
+        float result;
+	auto kernel = makeBlockKernel<BlockSize>();
+        kernel->dot(length,
+                    storageElement.ptr(),
+                    storageScale.ptr(),
+                    storageBias.ptr(), 1,
+                    other.storageElement.ptr(),
+                    other.storageScale.ptr(),
+                    other.storageBias.ptr(), 1,
+                    &result);
+
+        return result;
+    }
+
     // ==================== MATRIX OPERATORS ====================
 
     template<int BlockSize>
