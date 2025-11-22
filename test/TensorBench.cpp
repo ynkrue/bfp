@@ -247,6 +247,7 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 128, bfp::KernelMode::ACCUMULATE)->
 
 #ifdef __AVX2__
 BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 128, bfp::KernelMode::VECTORISE)->Name("Tensor/CPU/Vector_Dot/FP8/128/BlockVector_Vectorise")->RangeMultiplier(2)->Range(256, 524288);
+BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 128, bfp::KernelMode::ALTERNATIVE)->Name("Tensor/CPU/Vector_Dot/FP8/128/BlockVector_Vectorise_Alternative")->RangeMultiplier(2)->Range(256, 524288);
 BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 64, bfp::KernelMode::VECTORISE)->Name("Tensor/CPU/Vector_Dot/FP8/64/BlockVector_Vectorise")->RangeMultiplier(2)->Range(256, 524288);
 #endif
 

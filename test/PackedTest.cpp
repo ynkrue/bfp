@@ -112,6 +112,109 @@ TEST(PackedTest, Cast_FP8_to_FP32_AllNan)
     }
 }
 
+
+TEST(PackedTest, Cast_FP8_to_FP32_AllNormalPositiveAlternative)
+{
+    std::uniform_real_distribution<float> normalDistrib(1.0, 20.0);
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+
+    for (auto& v : values)
+    {
+        v = normalDistrib(rng);
+    }
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(result[i], static_cast<float>(values[i]));
+    }
+}
+
+TEST(PackedTest, Cast_FP8_to_FP32_AllNormalNegativeAlternative)
+{
+    std::uniform_real_distribution<float> normalDistrib(-20.0, -1.0);
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+
+    for (auto& v : values)
+    {
+        v = normalDistrib(rng);
+    }
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(result[i], static_cast<float>(values[i]));
+    }
+}
+
+TEST(PackedTest, Cast_FP8_to_FP32_NormalDenormalAlternative)
+{
+    std::uniform_real_distribution<float> normalDistrib(-20.0, 20.0);
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+
+    for (auto& v : values)
+    {
+        v = normalDistrib(rng);
+    }
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(result[i], static_cast<float>(values[i]));
+    }
+}
+
+TEST(PackedTest, Cast_FP8_to_FP32_AllNanAlternative)
+{
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+    std::fill(std::begin(values), std::end(values), 500.f);
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(
+            std::bit_cast<uint32_t>(result[i]),
+            std::bit_cast<uint32_t>(static_cast<float>(values[i])));
+    }
+}
+
+
 TEST(PackedTest, hsum256)
 {
     alignas(32) float values[8] = {

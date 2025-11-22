@@ -248,9 +248,9 @@ namespace bfp::kernel
                 __m256 resultVec = _mm256_add_ps(resultVec1, resultVec2);
                 float thread_res = bfp::PackedE4M3::hsum256PsFast(resultVec);
 #pragma omp atomic
-                res += thread_res;
+                *result += thread_res;
             }
-            *result = res;
+            *result;
 
 #else
             assert(false && "Vectorised requires AVX2");

@@ -8,6 +8,7 @@
 #include "bfp/kernel/FP8_ManualKernel.h"
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
+#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 
 namespace bfp
 {
@@ -25,7 +26,8 @@ namespace bfp
         BLAS,
         MANUAL,
         ACCUMULATE,
-        VECTORISE
+        VECTORISE,
+        ALTERNATIVE
     };
 
     inline KernelMode g_kernelMode = KernelMode::BLAS;
@@ -51,6 +53,8 @@ namespace bfp
             return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
         case (VECTORISE):
             return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
+        case (ALTERNATIVE):
+            return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         }
@@ -169,7 +173,7 @@ namespace bfp
         assert(length == other.size());
 
         float result;
-	auto kernel = makeBlockKernel<BlockSize>();
+        auto kernel = makeBlockKernel<BlockSize>();
         kernel->dot(length,
                     storageElement.ptr(),
                     storageScale.ptr(),

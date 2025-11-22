@@ -713,7 +713,7 @@ TEST(Tensor, BlockMatVec_LowerTriangular_Block128_Manual)
     }
 
     // --- Perform matrix-vector product ---
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    bfp::setKernelMode(bfp::KernelMode::ACCUMULATE);
 
     y = mat * x;
     bfp::setKernelMode(bfp::KernelMode::BLAS);
