@@ -71,16 +71,14 @@ namespace bfp
         {
             constexpr float nan = std::numeric_limits<float>::quiet_NaN();
             const __m256i nanPack = _mm256_castps_si256(_mm256_set1_ps(nan));
-            __m256 table = _mm256_setr_ps(
-                0.f, 1.f / 512.f, 2.f / 512.f, 3.f / 512.f,
-                4.f / 512.f, 5.f / 512.f, 6.f / 512.f, 7.f / 512.f);
+
 
             __m256i resultLow{};
 
             // denormal case
             __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
             __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
-            __m256 denormLowRes = _mm256_permutevar8x32_ps(table, mants32Low);
+            __m256 denormLowRes = _mm256_cvtepi32_ps(mants32Low) * (1.f / 512.f);
 
             resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
 
@@ -116,16 +114,13 @@ namespace bfp
         {
             constexpr float nan = std::numeric_limits<float>::quiet_NaN();
             const __m256i nanPack = _mm256_castps_si256(_mm256_set1_ps(nan));
-            __m256 table = _mm256_setr_ps(
-                0.f, 1.f / 512.f, 2.f / 512.f, 3.f / 512.f,
-                4.f / 512.f, 5.f / 512.f, 6.f / 512.f, 7.f / 512.f);
-
+	    
             __m256i resultLow{};
 
             // denormal case
             __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
             __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
-            __m256 denormLowRes = _mm256_permutevar8x32_ps(table, mants32Low);
+            __m256 denormLowRes = _mm256_cvtepi32_ps(mants32Low) * (1.f / 512.f);
 
             resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
 
