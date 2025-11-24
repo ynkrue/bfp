@@ -183,7 +183,7 @@ namespace bfp::cu::kernel
                 *y_scales = 0.0f;
                 return;
             }
-            BFP_CUDA_CHECK(cudaMalloc(y_scales, sizeof(float) * n));
+            BFP_CUDA_CHECK(cudaMalloc(&y_scales, sizeof(float) * n));
 
             std::cout << "ker.h:1" << std::endl;
 

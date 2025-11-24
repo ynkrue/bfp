@@ -110,16 +110,14 @@ namespace bfp::cu::kernel::detail
                               const float* __restrict__ y_biases,
                               float* __restrict__ result,
                               float* __restrict__ sumA,
-                              float* __restrict__ dotAx)
+                              float* __restrict__ dotAx,
+                              float* __restrict__ reductionMatrix)
     {
 
         const int warpsPerCudaBlock = blockDim.x / 32;         // warps per CUDA thread block
         const int warpId = threadIdx.x / 32;                   // warp slot inside this block
         const int lane = threadIdx.x & 31;                     // lane within the warp
         const int numWarps = gridDim.x * warpsPerCudaBlock;    // next tensor block handled by this warp //potentially unnescessary
-
-        float* reductionMatrix;
-        cudaMalloc(&reductionMatrix, n * m * sizeof(float));    //Is this checking funcitonality correct?
 
         assert(blockSize % 32 == 0 &&
                 "Cuda gemv kernel requires BlockSize to be a multiple of 32.");
@@ -176,7 +174,7 @@ namespace bfp::cu::kernel::detail
         //Reduce
         rowReduceKernel(reductionMatrix, result, n, m);
 
-        //cudaFree(reductionMatrix);        //TODO shouldn't we have this here?
+        cudaFree(reductionMatrix);        //TODO shouldn't we have this here?
         __syncthreads(); // nescessary?
     }
 
@@ -304,11 +302,13 @@ namespace bfp::cu::kernel::detail
 
         float* sumA = nullptr;
         float* dotAx = nullptr;
+        float* reductionMatrix = nullptr;
+        BFP_CUDA_CHECK(cudaMalloc(&reductionMatrix, n * m * sizeof(float)));    //Is this checking funcitonality correct?
         BFP_CUDA_CHECK(cudaMalloc(&sumA, blockSize * sizeof(float)));
         BFP_CUDA_CHECK(cudaMalloc(&dotAx, blockSize * sizeof(float)));
         std::cout << "launch:4" << std::endl;
 
-
+            BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
         gemvKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
             blockSize,
             tensorBlocks,
@@ -319,13 +319,15 @@ namespace bfp::cu::kernel::detail
             d_result, sumA, dotAx);
         std::cout << "launch:4" << std::endl;
         BFP_CUDA_CHECK(cudaGetLastError());
+            BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
         std::cout << "launch:5" << std::endl;
         BFP_CUDA_CHECK(cudaMemcpyAsync(result, d_result, n * sizeof(float),
                                        cudaMemcpyDeviceToHost, stream));
         std::cout << "launch:6" << std::endl;
-        BFP_CUDA_CHECK(cudaFree(d_result));
-        BFP_CUDA_CHECK(cudaFree(sumA));
-        BFP_CUDA_CHECK(cudaFree(dotAx));
+        BFP_CUDA_CHECK(cudaFreeAsync(d_result, stream));
+        BFP_CUDA_CHECK(cudaFreeAsync(sumA, stream));
+        BFP_CUDA_CHECK(cudaFreeAsync(dotAx, stream));
+        BFP_CUDA_CHECK(cudaFreeAsync(reductionMatrix, stream));
         std::cout << "launch:7" << std::endl;
     }
 
