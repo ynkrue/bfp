@@ -205,7 +205,7 @@ static void BM_tensor_FP8_MatVecManualCu(benchmark::State& state)
     bfp::BlockVector<BlockSize, Float8_E4M3, float, float> d_x(N, bfp::MemoryType::DEVICE);
     fillBlockMatrix<BlockSize>(h_A);
     fillBlockVector<BlockSize>(h_x);
-    float d_result[N];
+    float* result = nullptr;
     const float one = 1.0f;
     const float zero = 0.0f;
 
@@ -220,7 +220,7 @@ static void BM_tensor_FP8_MatVecManualCu(benchmark::State& state)
             d_A.elements(), d_A.scales(), d_A.biases(), N,
             d_x.elements(), d_x.scales(), d_x.biases(), 1,
             &zero,
-            nullptr, d_result, nullptr, 1);
+            nullptr, result, nullptr, 1);
 
         // benchmark::DoNotOptimize(d_result);
         benchmark::DoNotOptimize(d_A);
