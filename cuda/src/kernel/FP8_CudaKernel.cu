@@ -173,8 +173,6 @@ namespace bfp::cu::kernel::detail
 
         //Reduce
         rowReduceKernel(reductionMatrix, result, n, m);
-
-        cudaFree(reductionMatrix);        //TODO shouldn't we have this here?
         __syncthreads(); // nescessary?
     }
 
@@ -287,18 +285,15 @@ namespace bfp::cu::kernel::detail
                            cudaStream_t stream)
     {
         if (n == 0 || m == 0) return;
-        std::cout << "launch:1" << std::endl;
 
         const int tensorBlocks = (n + blockSize - 1) / blockSize;
         const int warpsPerCudaBlock = threadsPerBlock / 32;
         const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
-        std::cout << "launch:2" << std::endl;
 
         float* d_result = nullptr;
         BFP_CUDA_CHECK(cudaMalloc(&d_result,n * sizeof(float)));
         BFP_CUDA_CHECK(cudaMemsetAsync(d_result, 0, n * sizeof(float), stream));
-        std::cout << "launch:3" << std::endl;
 
         float* sumA = nullptr;
         float* dotAx = nullptr;
@@ -306,7 +301,6 @@ namespace bfp::cu::kernel::detail
         BFP_CUDA_CHECK(cudaMalloc(&reductionMatrix, n * m * sizeof(float)));    //Is this checking funcitonality correct?
         BFP_CUDA_CHECK(cudaMalloc(&sumA, blockSize * sizeof(float)));
         BFP_CUDA_CHECK(cudaMalloc(&dotAx, blockSize * sizeof(float)));
-        std::cout << "launch:4" << std::endl;
 
             BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
         gemvKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
@@ -316,19 +310,15 @@ namespace bfp::cu::kernel::detail
             x_elements, x_scales, x_biases,
             A_elements, A_scales, A_biases,
             y_elements, y_scales, y_biases,
-            d_result, sumA, dotAx);
-        std::cout << "launch:4" << std::endl;
+            d_result, sumA, dotAx, reductionMatrix);
         BFP_CUDA_CHECK(cudaGetLastError());
             BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
-        std::cout << "launch:5" << std::endl;
         BFP_CUDA_CHECK(cudaMemcpyAsync(result, d_result, n * sizeof(float),
                                        cudaMemcpyDeviceToHost, stream));
-        std::cout << "launch:6" << std::endl;
         BFP_CUDA_CHECK(cudaFreeAsync(d_result, stream));
         BFP_CUDA_CHECK(cudaFreeAsync(sumA, stream));
         BFP_CUDA_CHECK(cudaFreeAsync(dotAx, stream));
         BFP_CUDA_CHECK(cudaFreeAsync(reductionMatrix, stream));
-        std::cout << "launch:7" << std::endl;
     }
 
     void launchDotKernel(int blockSize, int threadsPerBlock, int n,

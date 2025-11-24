@@ -185,8 +185,6 @@ namespace bfp::cu::kernel
             }
             BFP_CUDA_CHECK(cudaMalloc(&y_scales, sizeof(float) * n));
 
-            std::cout << "ker.h:1" << std::endl;
-
             detail::launchGemvKernel(BlockSize,
                                      THREADS_PER_BLOCK,
                                      n,
@@ -202,10 +200,8 @@ namespace bfp::cu::kernel
                                      nullptr,
                                      y_scales,  //result
                                      stream_);
-            std::cout << "ker.h:2" << std::endl;
 
             BFP_CUDA_CHECK(cudaStreamSynchronize(stream_));
-            std::cout << "ker.h:3" << std::endl;
         }
     };
 
