@@ -183,11 +183,7 @@ namespace bfp::cu::kernel
                 *y_scales = 0.0f;
                 return;
             }
-
-            float* deviceResult = nullptr;
-            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, n * sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, n * sizeof(float),
-                                           stream_));
+            std::cout << "ker.h:1" << std::endl;
 
             detail::launchGemvKernel(BlockSize,
                                      THREADS_PER_BLOCK,
@@ -202,16 +198,12 @@ namespace bfp::cu::kernel
                                      nullptr,
                                      nullptr,
                                      nullptr,
-                                     deviceResult,
+                                     y_scales,  //result
                                      stream_);
+            std::cout << "ker.h:2" << std::endl;
 
-            BFP_CUDA_CHECK(cudaMemcpyAsync(y_scales,        //result
-                                           deviceResult,
-                                           sizeof(float),
-                                           cudaMemcpyDeviceToHost,
-                                           stream_));
             BFP_CUDA_CHECK(cudaStreamSynchronize(stream_));
-            BFP_CUDA_CHECK(cudaFree(deviceResult));
+            std::cout << "ker.h:3" << std::endl;
         }
     };
 

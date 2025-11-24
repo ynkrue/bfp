@@ -289,18 +289,24 @@ namespace bfp::cu::kernel::detail
                            cudaStream_t stream)
     {
         if (n == 0 || m == 0) return;
+        std::cout << "launch:1" << std::endl;
 
         const int tensorBlocks = (n + blockSize - 1) / blockSize;
         const int warpsPerCudaBlock = threadsPerBlock / 32;
         const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
+        std::cout << "launch:2" << std::endl;
 
-        for(int i = 0; i < n; i++) {
-            result[i] = 0.0f;
-        }
+        float* d_result = nullptr;
+        BFP_CUDA_CHECK(cudaMalloc(&d_result,n * sizeof(float)));
+        BFP_CUDA_CHECK(cudaMemsetAsync(d_result, 0, n * sizeof(float), stream));
+        std::cout << "launch:3" << std::endl;
 
-        float sumA[blockSize];
-        float dotAx[blockSize]; 
+        float* sumA = nullptr;
+        float* dotAx = nullptr;
+        BFP_CUDA_CHECK(cudaMalloc(&sumA, blockSize * sizeof(float)));
+        BFP_CUDA_CHECK(cudaMalloc(&dotAx, blockSize * sizeof(float)));
+        std::cout << "launch:4" << std::endl;
 
 
         gemvKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
@@ -310,8 +316,17 @@ namespace bfp::cu::kernel::detail
             x_elements, x_scales, x_biases,
             A_elements, A_scales, A_biases,
             y_elements, y_scales, y_biases,
-            result, sumA, dotAx);
+            d_result, sumA, dotAx);
+        std::cout << "launch:4" << std::endl;
         BFP_CUDA_CHECK(cudaGetLastError());
+        std::cout << "launch:5" << std::endl;
+        BFP_CUDA_CHECK(cudaMemcpyAsync(result, d_result, n * sizeof(float),
+                                       cudaMemcpyDeviceToHost, stream));
+        std::cout << "launch:6" << std::endl;
+        BFP_CUDA_CHECK(cudaFree(d_result));
+        BFP_CUDA_CHECK(cudaFree(sumA));
+        BFP_CUDA_CHECK(cudaFree(dotAx));
+        std::cout << "launch:7" << std::endl;
     }
 
     void launchDotKernel(int blockSize, int threadsPerBlock, int n,
