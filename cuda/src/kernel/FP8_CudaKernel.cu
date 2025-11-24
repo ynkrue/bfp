@@ -146,6 +146,7 @@ namespace bfp::cu::kernel::detail
                 const unsigned x_step_start = x_step * x_elements_per_step;
 
                 const unsigned col = x_step_start + blockIdx.x * blockDim.x + threadIdx.x;      //Parallelization line
+                if (col >= m) continue;
                 const float elementx = static_cast<float>(x_elements[col]);
 
                 const unsigned A_block_index = col * blocks_per_col_A + A_block;
@@ -160,6 +161,7 @@ namespace bfp::cu::kernel::detail
                 for (unsigned r = 0; r < blockSize; ++r)
                 {
                     const unsigned A_idx = A_block_base + r; // column-major within block
+                    if (A_idx >= total_A_elements) continue;
                     const float elementA = static_cast<float>(A_elements[A_idx]);
                     const float valueA = elementA * scaleA + biasA;
                     // sumA[r] += valueA;                  //REDUCE
