@@ -198,78 +198,63 @@ namespace bfp::kernel
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
-            float res = 0.f;
+#ifdef __AVX2__
             const std::size_t blocks = n / BlockSize;
 
-#pragma omp parallel for reduction(+ : res)
-            for (std::size_t b = 0; b < blocks; ++b)
+#pragma omp parallel
             {
-                const int start = b * BlockSize;
-
-                float scale_x = static_cast<float>(x_scales[b]);
-                float scale_y = static_cast<float>(y_scales[b]);
-                float bias_x = static_cast<float>(x_biases[b]);
-                float bias_y = static_cast<float>(y_biases[b]);
-
-                float xy_dot = 0.0f; // Sum of x_elem * y_elem
-                float x_sum = 0.0f;  // Sum of x_elem
-                float y_sum = 0.0f;  // Sum of y_elem
-
-#ifdef __AVX2__
+                // Each thread keeps multiple accumulators
                 __m256 resultVec1 = _mm256_setzero_ps();
                 __m256 resultVec2 = _mm256_setzero_ps();
-                __m256 x_acc1 = _mm256_setzero_ps();
-                __m256 x_acc2 = _mm256_setzero_ps();
-                __m256 y_acc1 = _mm256_setzero_ps();
-                __m256 y_acc2 = _mm256_setzero_ps();
-                __m256 xHigh, xLow, yHigh, yLow;
-                const __m128i* x_el = reinterpret_cast<const __m128i*>(&x_elements[start]);
-                const __m128i* y_el = reinterpret_cast<const __m128i*>(&y_elements[start]);
 
-                for (std::size_t j = 0; j < BlockSize / 16; ++j)
+                // TODO: add more accumulators
+#pragma omp for
+                for (std::size_t b = 0; b < blocks; ++b)
                 {
-                    __m128i xVal = _mm_load_si128(&x_el[j]);
-                    __m128i yVal = _mm_load_si128(&y_el[j]);
+                    const int start = b * BlockSize;
 
-                    bfp::PackedE4M3::fp8_to_fp32_Packed(xVal, &xHigh, &xLow);
-                    bfp::PackedE4M3::fp8_to_fp32_Packed(yVal, &yHigh, &yLow);
+                    float scale_x = static_cast<float>(x_scales[b]);
+                    float scale_y = static_cast<float>(y_scales[b]);
+                    float bias_x = static_cast<float>(x_biases[b]);
+                    float bias_y = static_cast<float>(y_biases[b]);
 
-                    resultVec1 = _mm256_fmadd_ps(xHigh, yHigh, resultVec1);
-                    resultVec2 = _mm256_fmadd_ps(xLow, yLow, resultVec2);
+                    __m256 scalexVec = _mm256_set1_ps(scale_x);
+                    __m256 biasxVec = _mm256_set1_ps(bias_x);
+                    __m256 scaleyVec = _mm256_set1_ps(scale_y);
+                    __m256 biasyVec = _mm256_set1_ps(bias_y);
 
-                    x_acc1 = _mm256_add_ps(x_acc1, xHigh);
-                    x_acc2 = _mm256_add_ps(x_acc2, xLow);
-                    y_acc1 = _mm256_add_ps(y_acc1, yHigh);
-                    y_acc2 = _mm256_add_ps(y_acc2, yLow);
+                    const __m128i* x_el = reinterpret_cast<const __m128i*>(&x_elements[start]);
+                    const __m128i* y_el = reinterpret_cast<const __m128i*>(&y_elements[start]);
+
+                    for (std::size_t j = 0; j < BlockSize / 16; ++j)
+                    {
+                        __m128i xVal = _mm_load_si128(&x_el[j]);
+                        __m128i yVal = _mm_load_si128(&y_el[j]);
+
+                        __m256 xHigh, xLow, yHigh, yLow;
+                        bfp::PackedE4M3::fp8_to_fp32_Packed(xVal, &xHigh, &xLow);
+                        bfp::PackedE4M3::fp8_to_fp32_Packed(yVal, &yHigh, &yLow);
+
+                        __m256 xHighVal, xLowVal, yHighVal, yLowVal;
+                        xHighVal = _mm256_fmadd_ps(xHigh, scalexVec, biasxVec);
+                        xLowVal = _mm256_fmadd_ps(xLow, scalexVec, biasxVec);
+                        yHighVal = _mm256_fmadd_ps(yHigh, scaleyVec, biasyVec);
+                        yLowVal = _mm256_fmadd_ps(yLow, scaleyVec, biasyVec);
+
+                        resultVec1 = _mm256_fmadd_ps(xHighVal, yHighVal, resultVec1);
+                        resultVec2 = _mm256_fmadd_ps(xLowVal, yLowVal, resultVec2);
+                    }
                 }
                 __m256 resultVec = _mm256_add_ps(resultVec1, resultVec2);
-                __m256 x_acc = _mm256_add_ps(x_acc1, x_acc2);
-                __m256 y_acc = _mm256_add_ps(y_acc1, y_acc2);
-                xy_dot = bfp::PackedE4M3::hsum256PsFast(resultVec);
-                x_sum = bfp::PackedE4M3::hsum256PsFast(x_acc);
-                y_sum = bfp::PackedE4M3::hsum256PsFast(y_acc);
-
-                // TODO: x_sum and y_sum
-#else // no __AVX2__
-#pragma omp unroll partial(16)
-                for (std::size_t j = 0; j < BlockSize; ++j)
-                {
-                    const unsigned j_idx = start + j;
-                    const float elementx = static_cast<float>(x_elements[j_idx]);
-                    const float elementy = static_cast<float>(y_elements[j_idx]);
-                    xy_dot += elementx * elementy;
-                    x_sum += elementx;
-                    y_sum += elementy;
-                }
-#endif //__AVX2__
-
-                // TODO: add BiasA*ElementB*ScaleB contributions that are currently missing
-                res += xy_dot * scale_x * scale_y;
-                res += BlockSize * bias_x * bias_y;
-                res += bias_x * scale_y * y_sum;
-                res += bias_y * scale_x * x_sum;
+                float thread_res = bfp::PackedE4M3::hsum256PsFast(resultVec);
+#pragma omp atomic
+                *result += thread_res;
             }
-            *result = res;
+            *result;
+
+#else
+            assert(false && "Vectorised requires AVX2");
+#endif //__AVX2__
         }
 
         // ----------------------
@@ -369,7 +354,7 @@ namespace bfp::kernel
                         __m256 sumHigh = _mm256_setzero_ps();
                         __m256 sumLow = _mm256_setzero_ps();
 
-#pragma omp unroll(16)
+#pragma omp unroll
                         for (unsigned c = 0, idx = 0; c < BlockSize; c += 16, idx += 2)
                         {
                             const unsigned A_idx = A_block_base + r * BlockSize + c;
@@ -447,7 +432,8 @@ namespace bfp::kernel
                 //                 }
                 // end requantization
             }
-
+#else
+            assert(false && "Vectorised requires AVX2");
 #endif // __AVX2__
         }
 

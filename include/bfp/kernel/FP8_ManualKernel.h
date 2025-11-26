@@ -211,25 +211,16 @@ namespace bfp::kernel
                 float bias_x = static_cast<float>(x_biases[b]);
                 float bias_y = static_cast<float>(y_biases[b]);
 
-                float xy_dot = 0.0f; // Sum of x_elem * y_elem
-                float x_sum = 0.0f;  // Sum of x_elem
-                float y_sum = 0.0f;  // Sum of y_elem
-
 #pragma omp unroll partial(16)
                 for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     const unsigned j_idx = start + j;
                     const float elementx = static_cast<float>(x_elements[j_idx]);
                     const float elementy = static_cast<float>(y_elements[j_idx]);
-                    xy_dot += elementx * elementy;
-                    x_sum += elementx;
-                    y_sum += elementy;
+		    float valx = std::fmaf(elementx, scale_x, bias_x);
+		    float valy = std::fmaf(elementy, scale_y, bias_y);
+		    res = std::fmaf(valx, valy, res);
                 }
-
-                res += xy_dot * scale_x * scale_y;
-                res += BlockSize * bias_x * bias_y;
-                res += bias_x * scale_y * y_sum;
-                res += bias_y * scale_x * x_sum;
             }
             *result = res;
         }

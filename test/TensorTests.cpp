@@ -470,7 +470,7 @@ TEST(Tensor, BlockVec_Dot_Block128_Manual)
     }
 
     // --- Perform matrix-vector product ---
-    float result = x.dot(y, false);
+    float result = x.dot(y);
     // --- Verify results ---
 
     EXPECT_NEAR(result, N * 2 * 4, 0.1f)
@@ -713,7 +713,7 @@ TEST(Tensor, BlockMatVec_LowerTriangular_Block128_Manual)
     }
 
     // --- Perform matrix-vector product ---
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    bfp::setKernelMode(bfp::KernelMode::ACCUMULATE);
 
     y = mat * x;
     bfp::setKernelMode(bfp::KernelMode::BLAS);

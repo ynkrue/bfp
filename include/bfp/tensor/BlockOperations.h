@@ -8,6 +8,7 @@
 #include "bfp/kernel/FP8_ManualKernel.h"
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
+#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 
 namespace bfp
 {
@@ -25,7 +26,8 @@ namespace bfp
         BLAS,
         MANUAL,
         ACCUMULATE,
-        VECTORISE
+        VECTORISE,
+        ALTERNATIVE
     };
 
     inline KernelMode g_kernelMode = KernelMode::BLAS;
@@ -51,6 +53,8 @@ namespace bfp
             return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
         case (VECTORISE):
             return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
+        case (ALTERNATIVE):
+            return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         }
@@ -159,6 +163,27 @@ namespace bfp
                       &alpha,
                       c.elements(), c.scales(), c.biases(), 1);
         return std::move(c);
+    }
+
+    // ===== Dot products =====
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr float BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::dot(
+        const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept
+    {
+        assert(length == other.size());
+
+        float result;
+        auto kernel = makeBlockKernel<BlockSize>();
+        kernel->dot(length,
+                    storageElement.ptr(),
+                    storageScale.ptr(),
+                    storageBias.ptr(), 1,
+                    other.storageElement.ptr(),
+                    other.storageScale.ptr(),
+                    other.storageBias.ptr(), 1,
+                    &result);
+
+        return result;
     }
 
     // ==================== MATRIX OPERATORS ====================
