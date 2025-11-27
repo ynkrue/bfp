@@ -9,15 +9,22 @@ namespace bfp::cu::kernel::detail
 {
     using f8 = __nv_fp8_e4m3;
 
-    // __device__ __forceinline__ float warpReduceSum(float val)
-    // {
-    //     constexpr unsigned int kFullMask = 0xffffffffu;
-    //     for (int offset = warpSize / 2; offset > 0; offset >>= 1)
-    //     {
-    //         val += __shfl_down_sync(kFullMask, val, offset);
-    //     }
-    //     return val;
-    // }
+    __device__ __forceinline__ float warpReduceSum(float val)
+    {
+#if defined(__CUDA_ARCH__)
+        constexpr unsigned int fullMask = 0xffffffffu;
+        constexpr unsigned int warpSize = 32;
+
+        for (int offset =  warpSize / 2; offset > 0; offset >>= 1)
+        {
+            val += __shfl_down_sync(fullMask, val, offset);
+        }
+#else
+        // Host compilation should never reach here; keep definition to satisfy
+        // translation units that include this header without NVCC.
+#endif
+        return val;
+    }
 
     __host__ __device__ inline const f8* toDevicePtr(const bfp::Float8_E4M3* ptr)
     {

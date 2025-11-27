@@ -5,7 +5,7 @@ project(block-float CXX)
 set(CMAKE_CXX_STANDARD 23)
 # turn off annoying cuda terminate warnings (i dont know if these are reasonable)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-terminate")
-# for me beloved arm user
+# for my beloved arm user
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
 endif()
@@ -22,7 +22,6 @@ endif()
 option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
-    # build cubins for multiple generations so kernels run on older GPUs too
     set(CMAKE_CUDA_ARCHITECTURES 90)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
