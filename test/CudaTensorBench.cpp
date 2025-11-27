@@ -313,25 +313,25 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 16)
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<16>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 32)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block32")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<32>);
+// BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 32)
+//     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block32")
+//     ->ArgNames({"N", "Block"})
+//     ->Apply(RegisterTensorSizes<32>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 32)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block32")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<32>);
+// BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 32)
+//     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block32")
+//     ->ArgNames({"N", "Block"})
+//     ->Apply(RegisterTensorSizes<32>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 64)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block64")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<64>);
+// BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 64)
+//     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block64")
+//     ->ArgNames({"N", "Block"})
+//     ->Apply(RegisterTensorSizes<64>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 64)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block64")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<64>);
+// BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 64)
+//     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block64")
+//     ->ArgNames({"N", "Block"})
+//     ->Apply(RegisterTensorSizes<64>);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 128)
     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block128")
@@ -343,19 +343,19 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 128)
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<128>);
 
-BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
-    ->Name("Tensor/CUDA/FP32/Vector_Dot_CuBlas")
-    ->Range(64, 1uz << 27);
+// BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
+//     ->Name("Tensor/CUDA/FP32/Vector_Dot_CuBlas")
+//     ->Range(64, 1uz << 27);
 
 // BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVecManualCu, 64)
 //     ->Name("Tensor/CUDA/Matrix_Vector/FP8/Manual")
 //     ->RangeMultiplier(2)
-//     ->Range(256, 8192);
+//     ->Range(256, 1uz << 15);
 
 // BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVecManualCu, 128)
 //     ->Name("Tensor/CUDA/Matrix_Vector/FP8/Manual")
 //     ->RangeMultiplier(2)
-//     ->Range(256, 8192);
+//     ->Range(256, 1uz << 15);
 
 #else
 static void BM_CudaBench_NotAvailable(benchmark::State& state)

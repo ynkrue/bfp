@@ -53,13 +53,15 @@ namespace bfp::cu::kernelEx::detail
         const int warpsPerCudaBlock = blockDim.x / 32;         // warps per CUDA thread block
         const int warpId = threadIdx.x / 32;                   // warp slot inside this block
         const int lane = threadIdx.x & 31;                     // lane within the warp
-        const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp
+        const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp        = total number of warps
+
+        const uint16_t* packed_x_elements = reinterpret_cast<const uint16_t*>(x_elements);
+        const uint16_t* packed_y_elements = reinterpret_cast<const uint16_t*>(y_elements);
 
         extern __shared__ __half warpSums[]; // block-local buffer: one slot per warp
 
         // Grid-stride loop so the warp can process multiple tensor blocks.
-
-        for (int tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;
+        for (int tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;         //tensorBlock = the "index" of my warp
              tensorBlock < tensorBlockCount;
              tensorBlock += warpStride)
         {
@@ -74,18 +76,22 @@ namespace bfp::cu::kernelEx::detail
                 const __half scale_y = __float2half(y_scales[tensorBlock]);
                 const __half bias_y = __float2half(y_biases[tensorBlock]);
 
-                for (int local = lane; local < blockSize; local += 32)
+                for (int local = 2*lane; local < blockSize; local += 64)    //changes here
                 {
                     const int idx = blockStart + local;
-                    if (idx < n)
+                    if (idx < n-1)
                     {
-                        const uint8_t raw_x = x_elements[idx].value;
-                        const uint8_t raw_y = y_elements[idx].value;
-                        const __half decoded_x =  __nv_cvt_fp8_to_halfraw(raw_x, __NV_E4M3);
-                        const __half decoded_y =  __nv_cvt_fp8_to_halfraw(raw_y, __NV_E4M3);
-                        const __half val_x = __hfma(decoded_x, scale_x, bias_x);        //geht nicht weil scale_x, bias_x float sind
-                        const __half val_y = __hfma(decoded_y, scale_y, bias_y);
-                        partial = __hfma(val_x, val_y, partial);
+                        const uint16_t raw_x = packed_x_elements[idx/2];
+                        const uint16_t raw_y = packed_y_elements[idx/2];
+
+                        const __half2 decoded_x =  __nv_cvt_fp8x2_to_halfraw2(raw_x, __NV_E4M3);
+                        const __half2 decoded_y =  __nv_cvt_fp8x2_to_halfraw2(raw_y, __NV_E4M3);
+                        const __half val_x1 = __hfma(decoded_x.x, scale_x, bias_x);        //geht nicht weil scale_x, bias_x float sind
+                        const __half val_y1 = __hfma(decoded_y.x, scale_y, bias_y);
+                        const __half val_x2 = __hfma(decoded_x.y, scale_x, bias_x);
+                        const __half val_y2 = __hfma(decoded_y.y, scale_y, bias_y);
+                        partial = __hfma(val_x1, val_y1, partial);
+                        partial = __hfma(val_x2, val_y2, partial);
                     }
                 }
             }
