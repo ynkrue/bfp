@@ -8,7 +8,7 @@
 #include "bfp/kernel/FP8_ManualKernel.h"
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
-#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
+//#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 
 namespace bfp
 {
@@ -54,7 +54,9 @@ namespace bfp
         case (VECTORISE):
             return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
         case (ALTERNATIVE):
-            return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
+	  // TODO: Not currently implmented
+	   return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
+	  //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         }
