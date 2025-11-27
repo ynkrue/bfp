@@ -141,7 +141,7 @@ TEST(Scalar, FP8Calculations)
     EXPECT_FLOAT_EQ(a4, 3.5) << "fp32+=fp8 adding large enough thing, Prerequisite: casting";
 }
 
-TEST(Scalar, DecodeEncodeAllCases)
+TEST(Scalar, CastFP32FP8FP32AllCases)
 {
     for (int bits = 0; bits <= 0xff; bits++)
     {

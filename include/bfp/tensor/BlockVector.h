@@ -7,6 +7,7 @@
 
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicVector.h"
+#include "bfp/quantization/Quantizer.h"
 
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
@@ -49,9 +50,9 @@ namespace bfp
         constexpr BlockVector(BlockVector&& other) noexcept;
         constexpr BlockVector& operator=(BlockVector&& other) noexcept;
 
-        // Copy from Vector (Quantizise)
         template<typename T>
         constexpr BlockVector(const Vector<T>& vec);
+
         template<typename T>
         constexpr BlockVector& operator=(const Vector<T>& vec);
 
@@ -73,7 +74,7 @@ namespace bfp
         constexpr std::size_t blockCount() const noexcept;
 
         // ===== Dot product =====
-        constexpr float dot(const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other, bool useBlas = false) const noexcept;
+        constexpr float dot(const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept;
 
         // ===== Value access =====
         constexpr float operator()(std::size_t i) const noexcept
@@ -184,6 +185,38 @@ namespace bfp
         return *this;
     }
 
+    // ===== Copy from normal Vector (quantize / expand) =====
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<typename T>
+    constexpr BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::BlockVector(const Vector<T>& vec)
+        : BlockVector(vec.size())
+    {
+        assert(vec.data() != nullptr);
+        // TODO: Fill in the definitve function call
+        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    template<typename T>
+    constexpr BlockVector<BlockSize, Element_T, Scale_T, Bias_T>&
+    BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::operator=(const Vector<T>& vec)
+    {
+        assert(vec.data() != nullptr);
+
+        // Maybe instead of freeing and then allocate, check if currently not owning and allocate in that case. This way no free is needed.
+        storageElement.free();
+        storageScale.free();
+        storageBias.free();
+
+        storageElement = bfp::Memory<Element_T>::alloc(static_cast<size_t>(length), bfp::MemoryType::HOST);
+        storageScale = bfp::Memory<Scale_T>::alloc(static_cast<size_t>(length / BlockSize), bfp::MemoryType::HOST);
+        storageBias = bfp::Memory<Bias_T>::alloc(static_cast<size_t>(length / BlockSize), bfp::MemoryType::HOST);
+
+        // TODO: Fill in the definitve function call
+        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+        return *this;
+    }
+
     // ===== Destructor =====
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
     BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::~BlockVector()
@@ -257,81 +290,5 @@ namespace bfp
     constexpr std::size_t BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::blockCount() const noexcept
     {
         return (length + BlockSize - 1) / BlockSize;
-    }
-
-    // ===== Dot products =====
-    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr float BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::dot(
-        const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other,
-        bool useBlas) const noexcept
-    {
-        assert(length == other.size());
-
-        float result;
-
-        const MemoryType memType = storageElement.memType();
-
-        // TODO: to be called via Handler, also perhaps change the selection of function to compile time
-        std::unique_ptr<kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>> kernel;
-
-
-        // TODO: discuss about return types host / device memory return
-#if BFP_CUDA_ENABLED
-        if (memType == MemoryType::DEVICE)
-        {
-            if (useBlas)
-            {
-                auto cudaKernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
-                cublasHandle_t handle{};
-                BFP_CUBLAS_CHECK(cublasCreate(&handle));
-                cudaKernel->setContext(handle, /*stream=*/nullptr);
-
-                cudaKernel->dot(length,
-                                storageElement.ptr(),
-                                storageScale.ptr(),
-                                storageBias.ptr(), 1,
-                                other.storageElement.ptr(),
-                                other.storageScale.ptr(),
-                                other.storageBias.ptr(), 1,
-                                &result); // result is in host memory
-
-                BFP_CUBLAS_CHECK(cublasDestroy(handle));
-            }
-            else
-            {
-                auto cudaKernel = std::make_unique<cu::kernel::CudaKernelFloat8<BlockSize>>();
-                cudaKernel->setContext(/*stream=*/nullptr);
-
-                cudaKernel->dot(length,
-                                storageElement.ptr(),
-                                storageScale.ptr(),
-                                storageBias.ptr(), 1,
-                                other.storageElement.ptr(),
-                                other.storageScale.ptr(),
-                                other.storageBias.ptr(), 1,
-                                &result); // result is in host memory
-            }
-        }
-        else
-#endif
-        {
-            if (useBlas)
-            {
-                kernel = std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
-            }
-            else
-            {
-                kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
-            }
-            kernel->dot(length,
-                storageElement.ptr(),
-                storageScale.ptr(),
-                storageBias.ptr(), 1,
-                other.storageElement.ptr(),
-                other.storageScale.ptr(),
-                other.storageBias.ptr(), 1,
-                &result);
-        }
-        return result;
     }
 }

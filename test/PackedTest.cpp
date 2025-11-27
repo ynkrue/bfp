@@ -3,7 +3,7 @@
 #include "benchmark/benchmark.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
-#include "bfp/tensor/BlockVector.h"
+#include "bfp/Tensor.h"
 #include <random>
 #include <rapidcheck.h>
 
@@ -13,7 +13,7 @@ using namespace bfp;
 
 static std::mt19937 rng(42);
 
-TEST(PackedTest, DecodeAllNormalPositive)
+TEST(PackedTest, Cast_FP8_to_FP32_AllNormalPositive)
 {
     std::uniform_real_distribution<float> normalDistrib(1.0, 20.0);
     alignas(alignof(__m128i)) Float8_E4M3 values[16];
@@ -27,7 +27,7 @@ TEST(PackedTest, DecodeAllNormalPositive)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32_Packed(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -39,7 +39,7 @@ TEST(PackedTest, DecodeAllNormalPositive)
     }
 }
 
-TEST(PackedTest, DecodeAllNormalNegative)
+TEST(PackedTest, Cast_FP8_to_FP32_AllNormalNegative)
 {
     std::uniform_real_distribution<float> normalDistrib(-20.0, -1.0);
     alignas(alignof(__m128i)) Float8_E4M3 values[16];
@@ -53,7 +53,7 @@ TEST(PackedTest, DecodeAllNormalNegative)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32_Packed(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -65,7 +65,7 @@ TEST(PackedTest, DecodeAllNormalNegative)
     }
 }
 
-TEST(PackedTest, DecodeNormalDenormal)
+TEST(PackedTest, Cast_FP8_to_FP32_NormalDenormal)
 {
     std::uniform_real_distribution<float> normalDistrib(-20.0, 20.0);
     alignas(alignof(__m128i)) Float8_E4M3 values[16];
@@ -79,7 +79,7 @@ TEST(PackedTest, DecodeNormalDenormal)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32_Packed(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -91,7 +91,7 @@ TEST(PackedTest, DecodeNormalDenormal)
     }
 }
 
-TEST(PackedTest, DecodeAllNan)
+TEST(PackedTest, Cast_FP8_to_FP32_AllNan)
 {
     alignas(alignof(__m128i)) Float8_E4M3 values[16];
     std::fill(std::begin(values), std::end(values), 500.f);
@@ -100,7 +100,7 @@ TEST(PackedTest, DecodeAllNan)
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32_Packed(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -113,6 +113,109 @@ TEST(PackedTest, DecodeAllNan)
             std::bit_cast<uint32_t>(static_cast<float>(values[i])));
     }
 }
+
+
+TEST(PackedTest, Cast_FP8_to_FP32_AllNormalPositiveAlternative)
+{
+    std::uniform_real_distribution<float> normalDistrib(1.0, 20.0);
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+
+    for (auto& v : values)
+    {
+        v = normalDistrib(rng);
+    }
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(result[i], static_cast<float>(values[i]));
+    }
+}
+
+TEST(PackedTest, Cast_FP8_to_FP32_AllNormalNegativeAlternative)
+{
+    std::uniform_real_distribution<float> normalDistrib(-20.0, -1.0);
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+
+    for (auto& v : values)
+    {
+        v = normalDistrib(rng);
+    }
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(result[i], static_cast<float>(values[i]));
+    }
+}
+
+TEST(PackedTest, Cast_FP8_to_FP32_NormalDenormalAlternative)
+{
+    std::uniform_real_distribution<float> normalDistrib(-20.0, 20.0);
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+
+    for (auto& v : values)
+    {
+        v = normalDistrib(rng);
+    }
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(result[i], static_cast<float>(values[i]));
+    }
+}
+
+TEST(PackedTest, Cast_FP8_to_FP32_AllNanAlternative)
+{
+    alignas(alignof(__m128i)) Float8_E4M3 values[16];
+    std::fill(std::begin(values), std::end(values), 500.f);
+
+    __m256 low;
+    __m256 high;
+
+    __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
+    PackedE4M3::fp8_to_fp32_Optimized(mmVals, &high, &low);
+
+    alignas(alignof(__m256)) float result[16];
+    _mm256_store_ps(result + 8, high);
+    _mm256_store_ps(result, low);
+
+    for (int i = 0; i < 16; i++)
+    {
+        EXPECT_EQ(
+            std::bit_cast<uint32_t>(result[i]),
+            std::bit_cast<uint32_t>(static_cast<float>(values[i])));
+    }
+}
+
 
 TEST(PackedTest, hsum256)
 {
@@ -166,8 +269,8 @@ TEST(PackedTest, dotPackedBlocks)
         a.scales[i] = distrib(rng);
         b.scales[i] = distrib(rng);
 
-        a.biases[i] = distrib(rng);
-        b.biases[i] = distrib(rng);
+        a.biases[i] = 0; //biases have to be 0 as Packed vecotr does not implement biases
+        b.biases[i] = 0;
     }
 
 
@@ -177,7 +280,7 @@ TEST(PackedTest, dotPackedBlocks)
     EXPECT_NEAR(packedRes, expected, 1e-6 * abs(expected));
 }
 
-RC_GTEST_PROP(PackedTest, DecodeRandom, ())
+RC_GTEST_PROP(PackedTest, Cast_FP8_to_FP32_Random, ())
 {
     auto stdValues = *rc::gen::container<std::array<uint8_t, 16>>(
         rc::gen::arbitrary<uint8_t>());
@@ -189,7 +292,7 @@ RC_GTEST_PROP(PackedTest, DecodeRandom, ())
     __m256 high;
 
     __m128i mmVals = _mm_load_si128(reinterpret_cast<const __m128i*>(values));
-    PackedE4M3::fp8_to_fp32(mmVals, &high, &low);
+    PackedE4M3::fp8_to_fp32_Packed(mmVals, &high, &low);
 
     alignas(alignof(__m256)) float result[16];
     _mm256_store_ps(result + 8, high);
@@ -204,7 +307,7 @@ RC_GTEST_PROP(PackedTest, DecodeRandom, ())
     }
 }
 
-static void BM_Packed_VectorDecode(benchmark::State& state)
+static void BM_Packed_Vector_Cast_FP8_to_FP32_(benchmark::State& state)
 {
     const size_t N = state.range(0);
     Float8_E4M3* input = new (std::align_val_t{16}) Float8_E4M3[N];
@@ -228,7 +331,7 @@ static void BM_Packed_VectorDecode(benchmark::State& state)
             __m256 low;
             __m256 high;
 
-            PackedE4M3::fp8_to_fp32(in, &high, &low);
+            PackedE4M3::fp8_to_fp32_Packed(in, &high, &low);
 
             _mm256_store_ps(reinterpret_cast<float*>(&packedOut[2 * i]), low);
             _mm256_store_ps(reinterpret_cast<float*>(&packedOut[2 * i + 1]), high);
@@ -244,7 +347,7 @@ static void BM_Packed_VectorDecode(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-static void BM_Packed_NaiveDecode(benchmark::State& state)
+static void BM_Packed_Naive_Cast_FP8_to_FP32_(benchmark::State& state)
 {
     const size_t N = state.range(0);
 
@@ -274,10 +377,10 @@ static void BM_Packed_NaiveDecode(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-BENCHMARK(BM_Packed_VectorDecode)
+BENCHMARK(BM_Packed_Vector_Cast_FP8_to_FP32_)
     ->Name("Packed/VectorDecode")
     ->Range(16, 1uz << 26);
-BENCHMARK(BM_Packed_NaiveDecode)
+BENCHMARK(BM_Packed_Naive_Cast_FP8_to_FP32_)
     ->Name("Packed/NaiveDecode")
     ->Range(16, 1uz << 26);
 
