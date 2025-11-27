@@ -274,7 +274,7 @@ static void BM_tensor_FP8_MatVecManualCu(benchmark::State& state)
 template<int BlockSize>
 void RegisterTensorSizes(benchmark::internal::Benchmark* bench)
 {
-    for (int64_t n = 64; n <= (int64_t{1} << 27); n <<= 1)
+    for (int64_t n = 64; n <= (int64_t{1} << 24); n <<= 1)
     {
         bench->Args({n, BlockSize});
     }
@@ -309,7 +309,7 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 16)
     ->Apply(RegisterTensorSizes<16>);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 16)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block16")
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block16")
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<16>);
 
@@ -319,7 +319,7 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 32)
     ->Apply(RegisterTensorSizes<32>);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 32)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block32")
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block32")
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<32>);
 
@@ -329,7 +329,7 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 64)
     ->Apply(RegisterTensorSizes<64>);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 64)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block64")
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block64")
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<64>);
 
@@ -339,7 +339,7 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 128)
     ->Apply(RegisterTensorSizes<128>);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 128)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block128")
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block128")
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<128>);
 
