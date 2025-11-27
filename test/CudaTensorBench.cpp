@@ -115,7 +115,7 @@ static void BM_tensor_FP8_BlockVector_Dot_ManualCu(benchmark::State& state)
 
     for (auto _ : state)
     {
-        float result = deviceA.dot(deviceB, /*useBlas=*/false);
+        float result = deviceA.dot(deviceB);
         benchmark::DoNotOptimize(result);
         benchmark::DoNotOptimize(deviceA);
         benchmark::DoNotOptimize(deviceB);

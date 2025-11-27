@@ -9,6 +9,10 @@
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
 //#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#endif
+
 
 namespace bfp
 {
@@ -27,7 +31,11 @@ namespace bfp
         MANUAL,
         ACCUMULATE,
         VECTORISE,
-        ALTERNATIVE
+        ALTERNATIVE,
+#if BFP_CUDA_ENABLED
+        CUBLAS,
+        CUDA_MANUAL,
+#endif
     };
 
     inline KernelMode g_kernelMode = KernelMode::BLAS;
@@ -57,6 +65,10 @@ namespace bfp
 	  // TODO: Not currently implmented
 	   return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
 	  //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
+        case (CUBLAS):
+            std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+        case (CUDA_MANUAL):
+            std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         }
