@@ -128,6 +128,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
+
 #ifdef __AVX2__
 static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 {
@@ -185,10 +186,11 @@ static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
     delete[] b.scales;
     delete[] b.biases;
 }
-BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");
-#endif
+#endif //__AVX2__
 
-// BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas")->Range(64, 1uz << 26);
-// BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas")->Range(64, 1uz << 26);
-// BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual")->Range(64, 1uz << 26);
-// BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock")->Range(64, 1uz << 26);
+BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas");
+BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas");
+BENCHMARK(BM_tensor_FP8_Vector_DotManual)->Name("Tensor/FP8/BlockVector_Dot_Manual");
+#ifdef __AVX2__
+BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");
+#endif //__AVX2__

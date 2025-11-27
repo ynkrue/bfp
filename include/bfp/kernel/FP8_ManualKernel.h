@@ -85,7 +85,8 @@ namespace bfp::kernel
                          const float* __restrict__ y_biases, int incy,
                          float* __restrict__ result) override
         {
-            static_assert(BlockSize % 16 == 0);
+            assert(BlockSize % 16 == 0 && 
+                   "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
             float res = 0.f;
             const std::size_t blocks = n / BlockSize;
@@ -109,8 +110,8 @@ namespace bfp::kernel
                 __m256 aHigh, aLow, bHigh, bLow;
                 const __m128i* x_el = reinterpret_cast<const __m128i*>(&x_elements[start]);
                 const __m128i* y_el = reinterpret_cast<const __m128i*>(&y_elements[start]);
-		
-                for (std::size_t j = 0; j < BlockSize/16; ++j)
+
+                for (std::size_t j = 0; j < BlockSize / 16; ++j)
                 {
                     __m128i aVal = _mm_load_si128(&x_el[j]);
                     __m128i bVal = _mm_load_si128(&y_el[j]);

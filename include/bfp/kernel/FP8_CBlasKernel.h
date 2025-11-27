@@ -92,9 +92,9 @@ namespace bfp::kernel
                           float* __restrict__ y_biases, int incy) override
         {
             // TODO: Not implmeneted yet
-            // cblas_scopy(n, x_elements, incx, y_elements, incy);
-            // cblas_scopy(n, x_scales, incx, y_scales, incy);
-            // cblas_scopy(n, x_biases, incx, y_biases, incy);
+            std::copy_n(x_elements, n, y_elements);
+            std::copy_n(x_scales, n / BlockSize, y_scales);
+            std::copy_n(x_biases, n / BlockSize, y_biases);
         }
 
         virtual void swap(int n,
@@ -163,6 +163,12 @@ namespace bfp::kernel
                         *beta,
                         tmp_C, ldc);
 
+            for (int i = 0; i < n / BlockSize; ++i)
+            { // For now, set bias manually TODO: Repalce with requantisation
+                C_scales[i] = 1;
+                C_biases[i] = 0;
+            }
+
             encode(m * n, tmp_C, C_scales, C_biases, C_elements);
         }
 
@@ -197,6 +203,12 @@ namespace bfp::kernel
                         *beta,
                         tmp_y, incy);
 
+            for (int i = 0; i < n / BlockSize; ++i)
+            { // For now, set bias manually TODO: Repalce with requantisation
+                y_scales[i] = 1;
+                y_biases[i] = 0;
+            }
+	    
             encode(m, tmp_y, y_scales, y_biases, y_elements);
         }
     };

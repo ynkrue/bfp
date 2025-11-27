@@ -9,6 +9,8 @@
 
 using namespace bfp;
 
+#ifdef __AVX2__
+
 static std::mt19937 rng(42);
 
 TEST(PackedTest, DecodeAllNormalPositive)
@@ -272,11 +274,11 @@ static void BM_Packed_NaiveDecode(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
-// BENCHMARK(BM_Packed_VectorDecode)
-//     ->Name("Packed/VectorDecode")
-//     ->Range(16, 1uz << 26);
-// BENCHMARK(BM_Packed_NaiveDecode)
-//     ->Name("Packed/NaiveDecode")
-//     ->Range(16, 1uz << 26);
+BENCHMARK(BM_Packed_VectorDecode)
+    ->Name("Packed/VectorDecode")
+    ->Range(16, 1uz << 26);
+BENCHMARK(BM_Packed_NaiveDecode)
+    ->Name("Packed/NaiveDecode")
+    ->Range(16, 1uz << 26);
 
-#endif
+#endif //__AVX2__
