@@ -55,8 +55,8 @@ namespace bfp::cu::kernelEx::detail
         const int lane = threadIdx.x & 31;                     // lane within the warp
         const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp        = total number of warps
 
-        const uint16_t* packed_x_elements = reinterpret_cast<const uint16_t*>(x_elements);
-        const uint16_t* packed_y_elements = reinterpret_cast<const uint16_t*>(y_elements);
+        const uint32_t* packed_x_elements = reinterpret_cast<const uint32_t*>(x_elements);
+        const uint32_t* packed_y_elements = reinterpret_cast<const uint32_t*>(y_elements);
 
         extern __shared__ __half warpSums[]; // block-local buffer: one slot per warp
 
@@ -65,37 +65,47 @@ namespace bfp::cu::kernelEx::detail
              tensorBlock < tensorBlockCount;
              tensorBlock += warpStride)
         {
-            __half partial = 0.f;
+            __half2 partial2 =  __float2half2_rn(0.0f);
 
             if (tensorBlock < tensorBlockCount)
             {
                 const int blockStart = tensorBlock * blockSize;
                 // Per-block metadata; shared by all lanes in this warp.
-                const __half scale_x = __float2half(x_scales[tensorBlock]);
-                const __half bias_x = __float2half(x_biases[tensorBlock]);
-                const __half scale_y = __float2half(y_scales[tensorBlock]);
-                const __half bias_y = __float2half(y_biases[tensorBlock]);
+                const __half2 scale_x2 = __float2half2_rn(x_scales[tensorBlock]);
+                const __half2 bias_x2 = __float2half2_rn(x_biases[tensorBlock]);
+                const __half2 scale_y2 = __float2half2_rn(y_scales[tensorBlock]);
+                const __half2 bias_y2 = __float2half2_rn(y_biases[tensorBlock]);
 
-                for (int local = 2*lane; local < blockSize; local += 64)    //changes here
+                for (int local = lane; 4*local < blockSize; local += 32)    //changes here
                 {
-                    const int idx = blockStart + local;
-                    if (idx < n-1)
+                    const int idx = blockStart/4 + local;   //changes here
+                    if (idx*4 < n)
                     {
-                        const uint16_t raw_x = packed_x_elements[idx/2];
-                        const uint16_t raw_y = packed_y_elements[idx/2];
+                        const uint32_t raw_x_32 = packed_x_elements[idx/2];
+                        const uint32_t raw_y_32 = packed_y_elements[idx/2];
 
-                        const __half2 decoded_x =  __nv_cvt_fp8x2_to_halfraw2(raw_x, __NV_E4M3);
-                        const __half2 decoded_y =  __nv_cvt_fp8x2_to_halfraw2(raw_y, __NV_E4M3);
-                        const __half val_x1 = __hfma(decoded_x.x, scale_x, bias_x);        //geht nicht weil scale_x, bias_x float sind
-                        const __half val_y1 = __hfma(decoded_y.x, scale_y, bias_y);
-                        const __half val_x2 = __hfma(decoded_x.y, scale_x, bias_x);
-                        const __half val_y2 = __hfma(decoded_y.y, scale_y, bias_y);
-                        partial = __hfma(val_x1, val_y1, partial);
-                        partial = __hfma(val_x2, val_y2, partial);
+                        const uint16_t raw_x_1 = (uint16_t)(raw_x_32);       // Bytes 0-1
+                        const uint16_t raw_x_2 = (uint16_t)(raw_x_32 >> 16); // Bytes 2-3
+                        const uint16_t raw_y_1 = (uint16_t)(raw_y_32);       // Bytes 0-1
+                        const uint16_t raw_y_2 = (uint16_t)(raw_y_32 >> 16); // Bytes 2-3
+
+                        const __half2 decoded_x1 =  __nv_cvt_fp8x2_to_halfraw2(raw_x_1, __NV_E4M3);
+                        const __half2 decoded_x2 =  __nv_cvt_fp8x2_to_halfraw2(raw_x_2, __NV_E4M3);
+                        const __half2 decoded_y1 =  __nv_cvt_fp8x2_to_halfraw2(raw_y_1, __NV_E4M3);
+                        const __half2 decoded_y2 =  __nv_cvt_fp8x2_to_halfraw2(raw_y_2, __NV_E4M3);
+
+                        const __half2 val_x1 = __hfma2(decoded_x1, scale_x2, bias_x2);        //geht nicht weil scale_x, bias_x float sind
+                        const __half2 val_y1 = __hfma2(decoded_y1, scale_y2, bias_y2);
+                        const __half2 val_x2 = __hfma2(decoded_x2, scale_x2, bias_x2);
+                        const __half2 val_y2 = __hfma2(decoded_y2, scale_y2, bias_y2);
+
+                        partial2 = __hfma2(val_x1, val_y1, partial2);
+                        partial2 = __hfma2(val_x2, val_y2, partial2);
                     }
                 }
             }
-
+            
+            __half partial = __hadd(partial2.x, partial2.y);
             // Warp-level reduction (all lanes participate)
             partial = warpReduceSum(partial);
 
