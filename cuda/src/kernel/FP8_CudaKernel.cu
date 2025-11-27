@@ -2,6 +2,7 @@
 #include "bfp/utils.h"
 #include "bfp/cu/scalar/Float8_E4M3_Utils.cuh"
 #include <cassert>
+#include <cuda_fp8.h>
 
 #define DEVICE_CACHELINE_SIZE 128
 #define WARP_SIZE 32
@@ -47,7 +48,7 @@ namespace bfp::cu::kernel::detail
 
         // 3. The first warp reads the partial sums and reduces them
         // We only need the first warp (threads 0-31) to do this work
-        val = (threadIdx.x < blockDim.x / WARP_SIZE) ? shared[lane] : 0.0f;
+        val = (threadIdx.x < blockDim.x / WARP_SIZE) ? shared[lane] : __float2half(0.0f);
 
         if (wid == 0) {
             val = warpReduceSum(val);
