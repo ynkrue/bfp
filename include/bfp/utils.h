@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cwchar>
-#include <type_traits>
 #include <exception>
+#include <string>
+#include <type_traits>
+#include <utility>
 
 #if BFP_CUDA_ENABLED
 #include <cuda.h>

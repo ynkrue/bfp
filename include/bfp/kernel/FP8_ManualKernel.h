@@ -8,7 +8,10 @@
 #include <omp.h>
 #include <cassert> // For assert()
 #include <complex> // For std::complex
+
+#ifdef __AVX2__
 #include "immintrin.h"
+#endif
 
 namespace bfp::kernel
 {

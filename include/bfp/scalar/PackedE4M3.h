@@ -1,5 +1,6 @@
 #pragma once
 
+#ifdef __AVX2__
 #include "immintrin.h"
 
 namespace bfp
@@ -216,3 +217,6 @@ namespace bfp
         }
     };
 }
+
+#endif //__AVX2__
+

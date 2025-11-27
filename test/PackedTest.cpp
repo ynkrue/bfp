@@ -1,3 +1,5 @@
+#ifdef __AVX2__
+
 #include "benchmark/benchmark.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
@@ -276,3 +278,5 @@ static void BM_Packed_NaiveDecode(benchmark::State& state)
 // BENCHMARK(BM_Packed_NaiveDecode)
 //     ->Name("Packed/NaiveDecode")
 //     ->Range(16, 1uz << 26);
+
+#endif

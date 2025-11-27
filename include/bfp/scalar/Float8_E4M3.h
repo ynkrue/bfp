@@ -7,12 +7,6 @@
 #include <iostream>
 #include <ostream>
 
-#if defined(BFP_CUDA_ENABLED) && BFP_CUDA_ENABLED && defined(__CUDACC__)
-#define BFP_HOST_DEVICE __host__ __device__
-#else
-#define BFP_HOST_DEVICE
-#endif
-
 namespace bfp
 {
     struct alignas(1) Float8_E4M3
@@ -20,30 +14,30 @@ namespace bfp
     public:
         uint8_t value;
 
-        BFP_HOST_DEVICE constexpr inline void fp32_to_fp8(float f) noexcept;
-        BFP_HOST_DEVICE constexpr inline float fp8_to_fp32() const noexcept;
+        constexpr inline void fp32_to_fp8(float f) noexcept;
+        constexpr inline float fp8_to_fp32() const noexcept;
 
         // Constructor
-        BFP_HOST_DEVICE Float8_E4M3() = default;
-        BFP_HOST_DEVICE constexpr inline Float8_E4M3(float f) noexcept { fp32_to_fp8(f); };
-        BFP_HOST_DEVICE constexpr inline Float8_E4M3(const Float8_E4M3& other) noexcept = default;
+        Float8_E4M3() = default;
+        constexpr inline Float8_E4M3(float f) noexcept { fp32_to_fp8(f); };
+        constexpr inline Float8_E4M3(const Float8_E4M3& other) noexcept = default;
 
         // Assignment
-        BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator=(const Float8_E4M3& other) noexcept = default;
-        BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator=(float f) noexcept
+        constexpr inline Float8_E4M3& operator=(const Float8_E4M3& other) noexcept = default;
+        constexpr inline Float8_E4M3& operator=(float f) noexcept
         {
             fp32_to_fp8(f);
             return *this;
         };
 
         // Conversion to flaot
-        BFP_HOST_DEVICE constexpr inline operator float() const noexcept { return fp8_to_fp32(); };
+        constexpr inline operator float() const noexcept { return fp8_to_fp32(); };
 
         // Helper Function
-        BFP_HOST_DEVICE constexpr inline bool isnan() const { return ((value & 0x7F) == 0x7F); };
+        constexpr inline bool isnan() const { return ((value & 0x7F) == 0x7F); };
     };
 
-    BFP_HOST_DEVICE constexpr inline void Float8_E4M3::fp32_to_fp8(float input) noexcept
+    constexpr inline void Float8_E4M3::fp32_to_fp8(float input) noexcept
     {
 
         uint32_t inputBit = std::bit_cast<uint32_t>(input);
@@ -93,7 +87,7 @@ namespace bfp
         this->value |= static_cast<uint8_t>(sign >> 24);
     }
 
-    BFP_HOST_DEVICE constexpr inline float Float8_E4M3::fp8_to_fp32(void) const noexcept
+    constexpr inline float Float8_E4M3::fp8_to_fp32(void) const noexcept
     {
 
         // interpret value as bits and shift
@@ -161,114 +155,114 @@ namespace bfp
     }
 
     // FP8 op FP8
-    BFP_HOST_DEVICE constexpr inline float operator+(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator+(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
     {
         return static_cast<float>(lhs) + static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float operator-(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator-(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
     {
         return static_cast<float>(lhs) - static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float operator*(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator*(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
     {
         return static_cast<float>(lhs) * static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float operator/(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator/(Float8_E4M3 lhs, Float8_E4M3 rhs) noexcept
     {
         return static_cast<float>(lhs) / static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = Float8_E4M3(lhs + rhs);
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = Float8_E4M3(lhs - rhs);
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator*=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline Float8_E4M3& operator*=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = Float8_E4M3(lhs * rhs);
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator/=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline Float8_E4M3& operator/=(Float8_E4M3& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = Float8_E4M3(lhs / rhs);
         return lhs;
     }
 
     // FP8 op float
-    BFP_HOST_DEVICE constexpr inline float operator+(Float8_E4M3 lhs, float rhs) noexcept
+    constexpr inline float operator+(Float8_E4M3 lhs, float rhs) noexcept
     {
         return static_cast<float>(lhs) + rhs;
     }
-    BFP_HOST_DEVICE constexpr inline float operator-(Float8_E4M3 lhs, float rhs) noexcept
+    constexpr inline float operator-(Float8_E4M3 lhs, float rhs) noexcept
     {
         return static_cast<float>(lhs) - rhs;
     }
-    BFP_HOST_DEVICE constexpr inline float operator*(Float8_E4M3 lhs, float rhs) noexcept
+    constexpr inline float operator*(Float8_E4M3 lhs, float rhs) noexcept
     {
         return static_cast<float>(lhs) * rhs;
     }
-    BFP_HOST_DEVICE constexpr inline float operator/(Float8_E4M3 lhs, float rhs) noexcept
+    constexpr inline float operator/(Float8_E4M3 lhs, float rhs) noexcept
     {
         return static_cast<float>(lhs) / rhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, float rhs) noexcept
+    constexpr inline Float8_E4M3& operator+=(Float8_E4M3& lhs, float rhs) noexcept
     {
         lhs = static_cast<Float8_E4M3>(lhs + rhs);
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, float rhs) noexcept
+    constexpr inline Float8_E4M3& operator-=(Float8_E4M3& lhs, float rhs) noexcept
     {
         lhs = static_cast<Float8_E4M3>(lhs - rhs);
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator*=(Float8_E4M3& lhs, float rhs) noexcept
+    constexpr inline Float8_E4M3& operator*=(Float8_E4M3& lhs, float rhs) noexcept
     {
         lhs = static_cast<Float8_E4M3>(lhs * rhs);
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline Float8_E4M3& operator/=(Float8_E4M3& lhs, float rhs) noexcept
+    constexpr inline Float8_E4M3& operator/=(Float8_E4M3& lhs, float rhs) noexcept
     {
         lhs = static_cast<Float8_E4M3>(lhs / rhs);
         return lhs;
     }
 
     // float op FP8
-    BFP_HOST_DEVICE constexpr inline float operator+(float lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator+(float lhs, Float8_E4M3 rhs) noexcept
     {
         return lhs + static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float operator-(float lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator-(float lhs, Float8_E4M3 rhs) noexcept
     {
         return lhs - static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float operator*(float lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator*(float lhs, Float8_E4M3 rhs) noexcept
     {
         return lhs * static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float operator/(float lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float operator/(float lhs, Float8_E4M3 rhs) noexcept
     {
         return lhs / static_cast<float>(rhs);
     }
-    BFP_HOST_DEVICE constexpr inline float& operator+=(float& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float& operator+=(float& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = lhs + rhs;
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline float& operator-=(float& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float& operator-=(float& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = lhs - rhs;
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline float& operator*=(float& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float& operator*=(float& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = lhs * rhs;
         return lhs;
     }
-    BFP_HOST_DEVICE constexpr inline float& operator/=(float& lhs, Float8_E4M3 rhs) noexcept
+    constexpr inline float& operator/=(float& lhs, Float8_E4M3 rhs) noexcept
     {
         lhs = lhs / rhs;
         return lhs;
@@ -281,6 +275,4 @@ namespace bfp
         return out;
     }
 
-} // namespace bfp
-
-#undef BFP_HOST_DEVICE
+} // namespace bfp::scalar

@@ -1,15 +1,16 @@
 #pragma once
 
 #include "bfp/kernel/KernelBase.h"
+#include "bfp/scalar/Float8_E4M3.h"
 
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
 #include <cassert> // For assert()
 #include <algorithm>
 
-#include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/Memory.h"
 #include "bfp/utils.h"
+#include "bfp/cu/kernel/FP8_TypeUtils.h"
 
 /* ==========================================================================
  * Warning !!!
@@ -20,6 +21,9 @@
 
 namespace bfp::cu::kernel
 {
+    using f8 = device_fp8_t;
+    using f16 = __half;
+    using f32 = float;
     using bfp::kernel::KernelMatOp;
 
     inline cublasOperation_t toCublasTranspose(KernelMatOp op)
@@ -39,37 +43,35 @@ namespace bfp::cu::kernel
         }
     }
 
-    namespace detail
-    {
-        inline constexpr int THREADS_PER_BLOCK = 256;
-        inline constexpr int MAX_BLOCKS = 65535;
+    inline constexpr int THREADS_PER_BLOCK = 256;
+    inline constexpr int MAX_BLOCKS = 65535;
 
-        /**
-         * @brief Launches the device kernel that de-quantizes Float8 blocks into a float buffer.
-         * Handles launch configuration internally for reuse by every caller.
-         */
-        void launchDecodeKernel(int blockSize,
-                                int n,
-                                const Float8_E4M3* elements,
-                                const float* scales,
-                                const float* biases,
-                                float* out,
-                                cudaStream_t stream);
+    /**
+        * @brief Launches the device kernel that de-quantizes Float8 blocks into a float buffer.
+        * Handles launch configuration internally for reuse by every caller.
+        */
+    void launchDecodeKernel(int blockSize,
+                            int n,
+                            const f8* elements,
+                            const float* scales,
+                            const float* biases,
+                            float* out,
+                            cudaStream_t stream);
 
-        /**
-         * @brief Launches the device kernel that quantizes float data back into Float8 blocks.
-         */
-        void launchEncodeKernel(int blockSize,
-                                int n,
-                                const float* in,
-                                const float* scales,
-                                const float* biases,
-                                Float8_E4M3* elements,
-                                cudaStream_t stream);
-    }
+    /**
+        * @brief Launches the device kernel that quantizes float data back into Float8 blocks.
+        */
+    void launchEncodeKernel(int blockSize,
+                            int n,
+                            const float* in,
+                            const float* scales,
+                            const float* biases,
+                            f8* elements,
+                            cudaStream_t stream);
+
 
     template<int BlockSize>
-    class CuBlasKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
+    class CuBlasKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, bfp::Float8_E4M3, float, float>
     {
     public:
         virtual ~CuBlasKernelFloat8() {}
@@ -89,7 +91,7 @@ namespace bfp::cu::kernel
         // ----------------------
         virtual void scale(int n,
                            const float*  alpha,
-                           Float8_E4M3*  x_elements,
+                           bfp::Float8_E4M3*  x_elements,
                            float*  x_scales,
                            float*  x_biases,
                            int incx) override
@@ -100,20 +102,20 @@ namespace bfp::cu::kernel
             float* tmp = nullptr;
             BFP_CUDA_CHECK(cudaMalloc(&tmp, n * sizeof(float)));
 
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp,
                                        stream_);
             BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, tmp, incx));
-            detail::launchEncodeKernel(BlockSize,
+            launchEncodeKernel(BlockSize,
                                        n,
                                        tmp,
                                        x_scales,
                                        x_biases,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        stream_);
 
             cudaFree(tmp);
@@ -121,10 +123,10 @@ namespace bfp::cu::kernel
 
         virtual void axpy(int n,
                           const float*  alpha,
-                          const Float8_E4M3*  x_elements,
+                          const bfp::Float8_E4M3*  x_elements,
                           const float*  x_scales,
                           const float*  x_biases, int incx,
-                          Float8_E4M3*  y_elements,
+                          bfp::Float8_E4M3*  y_elements,
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
@@ -135,16 +137,16 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
             BFP_CUDA_CHECK(cudaMalloc(&tmp_y, n * sizeof(float)));
 
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -152,12 +154,12 @@ namespace bfp::cu::kernel
 
             BFP_CUBLAS_CHECK(cublasSaxpy(handle_, n, alpha, tmp_x, incx, tmp_y, incy));
 
-            detail::launchEncodeKernel(BlockSize,
+            launchEncodeKernel(BlockSize,
                                        n,
                                        tmp_y,
                                        y_scales,
                                        y_biases,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        stream_);
 
             cudaFree(tmp_x);
@@ -165,10 +167,10 @@ namespace bfp::cu::kernel
         }
 
         virtual void copy(int n,
-                          const Float8_E4M3*  x_elements,
+                          const bfp::Float8_E4M3*  x_elements,
                           const float*  x_scales,
                           const float*  x_biases, int incx,
-                          Float8_E4M3*  y_elements,
+                          bfp::Float8_E4M3*  y_elements,
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
@@ -185,10 +187,10 @@ namespace bfp::cu::kernel
         }
 
         virtual void swap(int n,
-                          Float8_E4M3*  x_elements,
+                          bfp::Float8_E4M3*  x_elements,
                           float*  x_scales,
                           float*  x_biases, int incx,
-                          Float8_E4M3*  y_elements,
+                          bfp::Float8_E4M3*  y_elements,
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
@@ -199,16 +201,16 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
             BFP_CUDA_CHECK(cudaMalloc(&tmp_y, n * sizeof(float)));
 
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -216,19 +218,19 @@ namespace bfp::cu::kernel
 
             BFP_CUBLAS_CHECK(cublasSswap(handle_, n, tmp_x, incx, tmp_y, incy));
 
-            detail::launchEncodeKernel(BlockSize,
+            launchEncodeKernel(BlockSize,
                                        n,
                                        tmp_x,
                                        x_scales,
                                        x_biases,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        stream_);
-            detail::launchEncodeKernel(BlockSize,
+            launchEncodeKernel(BlockSize,
                                        n,
                                        tmp_y,
                                        y_scales,
                                        y_biases,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        stream_);
 
             cudaFree(tmp_x);
@@ -236,10 +238,10 @@ namespace bfp::cu::kernel
         }
 
         virtual void dot(int n,
-                         const Float8_E4M3*  x_elements,
+                         const bfp::Float8_E4M3*  x_elements,
                          const float*  x_scales,
                          const float*  x_biases, int incx,
-                         const Float8_E4M3*  y_elements,
+                         const bfp::Float8_E4M3*  y_elements,
                          const float*  y_scales,
                          const float*  y_biases, int incy,
                          float*  result) override
@@ -251,16 +253,16 @@ namespace bfp::cu::kernel
             float* tmp_y;
             BFP_CUDA_CHECK(cudaMalloc(&tmp_y, n * sizeof(float)));
 
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -278,14 +280,14 @@ namespace bfp::cu::kernel
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
                           int m, int n, int k,
                           const float*  alpha,
-                          const Float8_E4M3*  A_elements,
+                          const bfp::Float8_E4M3*  A_elements,
                           const float*  A_scales,
                           const float*  A_biases, int lda,
-                          const Float8_E4M3*  B_elements,
+                          const bfp::Float8_E4M3*  B_elements,
                           const float*  B_scales,
                           const float*  B_biases, int ldb,
                           const float*  beta,
-                          Float8_E4M3*  C_elements,
+                          bfp::Float8_E4M3*  C_elements,
                           float*  C_scales,
                           float*  C_biases, int ldc) override
         {
@@ -302,23 +304,23 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMalloc(&tmp_B, sizeB * sizeof(float)));
             BFP_CUDA_CHECK(cudaMalloc(&tmp_C, sizeC * sizeof(float)));
 
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        sizeA,
-                                       A_elements,
+                                       toDevicePtr(A_elements),
                                        A_scales,
                                        A_biases,
                                        tmp_A,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        sizeB,
-                                       B_elements,
+                                       toDevicePtr(B_elements),
                                        B_scales,
                                        B_biases,
                                        tmp_B,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        sizeC,
-                                       C_elements,
+                                       toDevicePtr(C_elements),
                                        C_scales,
                                        C_biases,
                                        tmp_C,
@@ -337,12 +339,12 @@ namespace bfp::cu::kernel
                                          beta,
                                          tmp_C, ldc));
 
-            detail::launchEncodeKernel(BlockSize,
+            launchEncodeKernel(BlockSize,
                                        sizeC,
                                        tmp_C,
                                        C_scales,
                                        C_biases,
-                                       C_elements,
+                                       toDevicePtr(C_elements),
                                        stream_);
 
             cudaFree(tmp_A);
@@ -356,14 +358,14 @@ namespace bfp::cu::kernel
         virtual void gemv(KernelMatOp trans,
                           int m, int n,
                           const float*  alpha,
-                          const Float8_E4M3*  A_elements,
+                          const bfp::Float8_E4M3*  A_elements,
                           const float*  A_scales,
                           const float*  A_biases, int lda,
-                          const Float8_E4M3*  x_elements,
+                          const bfp::Float8_E4M3*  x_elements,
                           const float*  x_scales,
                           const float*  x_biases, int incx,
                           const float*  beta,
-                          Float8_E4M3*  y_elements,
+                          bfp::Float8_E4M3*  y_elements,
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
@@ -378,23 +380,23 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
             BFP_CUDA_CHECK(cudaMalloc(&tmp_y, m * sizeof(float)));
 
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        sizeA,
-                                       A_elements,
+                                       toDevicePtr(A_elements),
                                        A_scales,
                                        A_biases,
                                        tmp_A,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        n,
-                                       x_elements,
+                                       toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
-            detail::launchDecodeKernel(BlockSize,
+            launchDecodeKernel(BlockSize,
                                        m,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -411,12 +413,12 @@ namespace bfp::cu::kernel
                                          beta,
                                          tmp_y, incy));
 
-            detail::launchEncodeKernel(BlockSize,
+            launchEncodeKernel(BlockSize,
                                        m,
                                        tmp_y,
                                        y_scales,
                                        y_biases,
-                                       y_elements,
+                                       toDevicePtr(y_elements),
                                        stream_);
 
             cudaFree(tmp_A);

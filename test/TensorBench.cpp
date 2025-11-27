@@ -3,8 +3,11 @@
 #include "benchmark/benchmark.h"
 
 #include "bfp/Tensor.h"
-#include "bfp/scalar/PackedE4M3.h"
 #include "bfp/scalar/Float8_E4M3.h"
+
+#ifdef __AVX2__
+#include "bfp/scalar/PackedE4M3.h"
+#endif
 
 static std::mt19937 gen(42);
 static std::uniform_real_distribution<float> distrib(1.0, 3.0);
@@ -125,6 +128,7 @@ static void BM_tensor_FP8_Vector_DotManual(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * N);
 }
 
+#ifdef __AVX2__
 static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
 {
     // Initialize two float vectors with random values
@@ -181,7 +185,8 @@ static void BM_tensor_FP8_Packed_Vector_Dot(benchmark::State& state)
     delete[] b.scales;
     delete[] b.biases;
 }
-
+BENCHMARK(BM_tensor_FP8_Packed_Vector_Dot)->Name("Tensor/FP8/PackedVector_DotPackedBlock");
+#endif
 
 // BENCHMARK(BM_tensor_FP32_Vector_DotBlas)->Name("Tensor/FP32/Vector_Dot_Blas")->Range(64, 1uz << 26);
 // BENCHMARK(BM_tensor_FP8_Vector_DotBlas)->Name("Tensor/FP8/BlockVector_Dot_Blas")->Range(64, 1uz << 26);

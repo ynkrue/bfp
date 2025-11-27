@@ -3,7 +3,10 @@ cmake_minimum_required(VERSION 3.20)
 project(block-float CXX)
 
 set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
+# Only tune the CPU flags for architectures we know; keep GH200 (aarch64) portable.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
+endif()
 
 find_package(BLAS REQUIRED)
 
@@ -18,7 +21,7 @@ option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
     # build cubins for multiple generations so kernels run on older GPUs too
-    set(CMAKE_CUDA_ARCHITECTURES 70 80 90)
+    set(CMAKE_CUDA_ARCHITECTURES 90)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
 else()
