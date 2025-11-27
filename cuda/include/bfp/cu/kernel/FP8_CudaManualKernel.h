@@ -3,9 +3,11 @@
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/kernel/KernelBase.h"
 #include "bfp/utils.h"
-#include "bfp/cu/cuda_utils.h"
+#include "bfp/cu/cuda_utils.cuh"
 
 #include <cuda_runtime.h>
+
+#define THREADS_PER_BLOCK 256
 
 namespace bfp::cu::kernel
 {
@@ -13,7 +15,7 @@ namespace bfp::cu::kernel
 
     namespace detail
     {
-        void launchDotKernel(int blockSize, int threadsPerBlock, int n,
+        void launchDotKernel(int blockSize, int n,
                              const Float8_E4M3* x_elements,
                              const float* x_scales,
                              const float* x_biases,
@@ -33,7 +35,6 @@ namespace bfp::cu::kernel
         void setContext(cudaStream_t stream) { stream_ = stream; }
     
     private:
-        static constexpr int THREADS_PER_BLOCK = 256;
         cudaStream_t stream_{};
 
     public:
@@ -107,7 +108,6 @@ namespace bfp::cu::kernel
                                            stream_));
 
             detail::launchDotKernel(BlockSize,
-                                    THREADS_PER_BLOCK,
                                     n,
                                     x_elements,
                                     x_scales,

@@ -21,7 +21,7 @@ option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
     # build cubins for multiple generations so kernels run on older GPUs too
-    set(CMAKE_CUDA_ARCHITECTURES 90)
+    set(CMAKE_CUDA_ARCHITECTURES 90 80)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
 else()

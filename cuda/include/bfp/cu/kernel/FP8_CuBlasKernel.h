@@ -10,7 +10,7 @@
 
 #include "bfp/Memory.h"
 #include "bfp/utils.h"
-#include "bfp/cu/cuda_utils.h"
+#include "bfp/cu/cuda_utils.cuh"
 
 /* ==========================================================================
  * Warning !!!

@@ -61,14 +61,23 @@ namespace bfp
             return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
         case (VECTORISE):
             return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
-        case (ALTERNATIVE):
+        // case (ALTERNATIVE):
 	  // TODO: Not currently implmented
-	   return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
 	  //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
+#if BFP_CUDA_ENABLED
         case (CUBLAS):
-            std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+        {
+            auto kernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+            cublasHandle_t handle{};
+            BFP_CUBLAS_CHECK(cublasCreate(&handle));
+            cudaStream_t stream{};
+            BFP_CUDA_CHECK(cudaStreamCreate(&stream));
+            kernel->setContext(handle, stream);
+            return kernel;
+        }
         case (CUDA_MANUAL):
-            std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
+            return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
+#endif
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         }

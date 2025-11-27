@@ -83,7 +83,7 @@ namespace
     }
 }
 
-TEST(BlockVectorCuda, DotMatchesHostReference)
+TEST(BlockVectorCuda, DotMatchesHostCublasKernel)
 {
     std::mt19937 rng(42);
     std::uniform_real_distribution<float> dist(-5.0f, 5.0f);
@@ -151,7 +151,7 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel)
     EXPECT_NEAR(result, expected, tol);
 }
 
-TEST(VectorCuda, DotMatchesHostReference)
+TEST(VectorCuda, DotMatchesHostCublasKernel)
 {
     std::mt19937 rng(1337);
     std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
@@ -184,7 +184,7 @@ TEST(VectorCuda, DotMatchesHostReference)
 
 #else
 
-TEST(BlockVectorCuda, DotMatchesHostReference)
+TEST(BlockVectorCuda, DotMatchesHostCublasKernel)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA dot test.";
 }
@@ -194,7 +194,7 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel)
     GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA manual dot test.";
 }
 
-TEST(VectorCuda, DotMatchesHostReference)
+TEST(VectorCuda, DotMatchesHostCublasKernel)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping Vector CUDA dot test.";
 }

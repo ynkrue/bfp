@@ -1,118 +1,58 @@
-#include "bfp/cu/cuda_utils.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
 namespace bfp::cu::kernel::detail
 {
+   
     /**
-     * @brief Sums the values held by all lanes of the current warp.
+     * @brief Manual naive block vector dot product.
      *
-     * Uses shuffle intrinsics so the reduction stays entirely in registers
-     * (no shared-memory traffic and no extra synchronisation beyond the warp).
-     */
-    __inline__ __device__ float warpReduceSum(float val)
-    {
-        for (int offset = 16; offset > 0; offset >>= 1)
-        {
-            val += __shfl_down_sync(0xffffffff, val, offset);
-        }
-        return val;
-    }
-    
-    /**
-     * @brief Fused FP8 decode + dot product.
-     *
-     * Parallel layout (bullet style):
-     *   • CUDA thread block contains several warps; each warp processes exactly one tensor block at a time.
-     *   • Tensor block = BlockSize FP8 elements that share one scale/bias pair.
-     *   • Within a warp, lanes stride by 32 so all elements of the tensor block are decoded in parallel.
-     *   • Warp performs a register-only reduction (shuffle) and writes one float into shared memory.
-     *   • CTA thread 0 sums warp contributions once per loop iteration and issues a single atomicAdd.
-     *   • Grid-stride loop (tensorBlock += warpStride) keeps every warp busy even if tensorBlockCount is small.
+     * Parallel layout:
+     *  CUDA thread block contains multiple tensor blocks,
+     *  depending on the blocksize.
+     *  Reduce dot product of the cuda thread block in shared memory,
+     *  accumulate all blocks using atomic add.
      */
     __global__ void dotKernel(int blockSize,
-                              int tensorBlockCount,
                               int n,
-                              const Float8_E4M3* __restrict__ x_elements,
+                              const f8* __restrict__ x_elements,
                               const float* __restrict__ x_scales,
                               const float* __restrict__ x_biases,
-                              const Float8_E4M3* __restrict__ y_elements,
+                              const f8* __restrict__ y_elements,
                               const float* __restrict__ y_scales,
                               const float* __restrict__ y_biases,
                               float* __restrict__ result)
     {
-        const int warpsPerCudaBlock = blockDim.x / 32;         // warps per CUDA thread block
-        const int warpId = threadIdx.x / 32;                   // warp slot inside this block
-        const int lane = threadIdx.x & 31;                     // lane within the warp
-        const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp
+        extern __shared__ float ctb_sum[];
 
-        extern __shared__ float warpSums[]; // block-local buffer: one slot per warp
+        int tid = threadIdx.x;
+        int global_tid = blockIdx.x * blockDim.x + threadIdx.x;
 
-        // Grid-stride loop so the warp can process multiple tensor blocks.
-        for (int tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;
-             tensorBlock < tensorBlockCount;
-             tensorBlock += warpStride)
-        {
-            float partial = 0.f;
+        if (global_tid >= n) {
+            ctb_sum[tid] = 0;
+        } else {
+            int tb_id = global_tid / blockSize;
+            float x = static_cast<float>(x_elements[global_tid]);
+            float y = static_cast<float>(y_elements[global_tid]);
+            ctb_sum[tid] = (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
+        }
+        __syncthreads();
 
-            if (tensorBlock < tensorBlockCount)
-            {
-                const int blockStart = tensorBlock * blockSize;
-                // Per-block metadata; shared by all lanes in this warp.
-                const float scale_x = x_scales[tensorBlock];
-                const float bias_x = x_biases[tensorBlock];
-                const float scale_y = y_scales[tensorBlock];
-                const float bias_y = y_biases[tensorBlock];
-
-                for (int local = lane; local < blockSize; local += 32)
-                {
-                    const int idx = blockStart + local;
-                    if (idx < n)
-                    {
-                        const uint8_t raw_x = x_elements[idx].value;
-                        const uint8_t raw_y = y_elements[idx].value;
-                        const float decoded_x = static_cast<float>(raw_x);
-                        const float decoded_y = static_cast<float>(raw_y);
-                        const float val_x = fmaf(decoded_x, scale_x, bias_x);
-                        const float val_y = fmaf(decoded_y, scale_y, bias_y);
-                        partial = __fmaf_rn(val_x, val_y, partial);
-                    }
-                }
-            }
-
-            // Warp-level reduction (all lanes participate)
-            partial = warpReduceSum(partial);
-
-            if (lane == 0)
-            {
-                warpSums[warpId] = (tensorBlock < tensorBlockCount) ? partial : 0.0f;
+        // Do reduction in shared memory
+        // The stride double each iteration (1,2,4,8,...)
+        for (unsigned int s=1; s < blockDim.x; s *= 2) {
+            // Check if this thread should be active in this iteration
+            if (tid % (2*s) == 0) {
+                ctb_sum[tid] += ctb_sum[tid + s];
             }
             __syncthreads();
-
-            if (threadIdx.x == 0)
-            {
-                // blockBase = first tensor block handled by this CUDA block in this iteration.
-                const int blockBase = tensorBlock - warpId;
-                int remaining = tensorBlockCount - blockBase;
-                if (remaining < 0) remaining = 0;
-                const int activeWarps =
-                    remaining < warpsPerCudaBlock ? remaining : warpsPerCudaBlock;
-
-                float ctaSum = 0.0f;
-                for (int w = 0; w < activeWarps; ++w)
-                {
-                    ctaSum += warpSums[w];
-                }
-                if (ctaSum != 0.0f)
-                {
-                    // One atomic add per CUDA block iteration keeps contention low.
-                    atomicAdd(result, ctaSum);
-                }
-            }
-            __syncthreads(); // shared buffer reused next loop iteration
         }
+
+        if (tid == 0) atomicAdd(result, ctb_sum[0]);    
     }
 
-    void launchDotKernel(int blockSize, int threadsPerBlock, int n,
+    void launchDotKernel(int blockSize, int n,
                          const Float8_E4M3* x_elements,
                          const float* x_scales,
                          const float* x_biases,
@@ -123,18 +63,17 @@ namespace bfp::cu::kernel::detail
                          cudaStream_t stream)
     {
         if (n == 0) return;
+        
+        // define gpu layout
+        
+        const int num_ctb = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK; // number of cuda thread blocks
+        const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
-        const int tensorBlocks = (n + blockSize - 1) / blockSize;
-        const int warpsPerCudaBlock = threadsPerBlock / 32;
-        const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
-        const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
-
-        dotKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
+        dotKernel<<<num_ctb, THREADS_PER_BLOCK, shared_bytes, stream>>>(
             blockSize,
-            tensorBlocks,
             n,
-            x_elements, x_scales, x_biases,
-            y_elements, y_scales, y_biases,
+            detail::toDevicePtr(x_elements), x_scales, x_biases,
+            detail::toDevicePtr(y_elements), y_scales, y_biases,
             result);
         BFP_CUDA_CHECK(cudaGetLastError());
     }
