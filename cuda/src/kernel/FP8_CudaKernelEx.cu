@@ -3,12 +3,13 @@
 #include "bfp/cu/scalar/Float8_E4M3_Utils.cuh"
 #include <cassert>
 #include <cuda_fp16.h>
+#include <cuda_fp8.h>
 
 #define DEVICE_CACHELINE_SIZE 128
 #define WARP_SIZE 32
 #define BLOCK_DIM_X 256
 
-namespace bfp::cu::kernel::detailEx
+namespace bfp::cu::kernelEx::detail
 {
     /**
      * @brief Sums the values held by all lanes of the current warp.
@@ -94,7 +95,7 @@ namespace bfp::cu::kernel::detailEx
 
             if (lane == 0)
             {
-                warpSums[warpId] = (tensorBlock < tensorBlockCount) ? partial : 0.0f;
+                warpSums[warpId] = (tensorBlock < tensorBlockCount) ? partial : __float2half(0.0f);
             }
             __syncthreads();
 
@@ -112,7 +113,7 @@ namespace bfp::cu::kernel::detailEx
                 {
                     ctaSum += warpSums[w];
                 }
-                if (ctaSum != 0.0f)
+                if (ctaSum != __float2half(0.0f))
                 {
                     // One atomic add per CUDA block iteration keeps contention low.
                     atomicAdd(result, __half2float(ctaSum));

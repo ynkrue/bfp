@@ -11,6 +11,8 @@
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/utils.h"
 #include "bfp/kernel/FP8_CBlasKernel.h"
+#include "bfp/cu/kernel/FP8_CudaKernelEx.h"
+
 
 #if BFP_CUDA_ENABLED
 #include <cuda_runtime.h>
@@ -165,8 +167,8 @@ static void BM_tensor_FP8_BlockVector_Dot_ManualCu(benchmark::State& state)
 template<int BlockSize>
 static void BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental(benchmark::State& state)
 {
-    CudaKernelFloat8Ex<BlockSize> kernelEx;
-    kernel.setContext(0); // default stream
+    bfp::cu::kernelEx::CudaKernelFloat8Ex<BlockSize> kernelEx;
+    kernelEx.setContext(0); // default stream
 
     const size_t N = state.range(0);
     const int blockSizeParam = static_cast<int>(state.range(1));
@@ -182,12 +184,15 @@ static void BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental(benchmark::State
     copyHostToDevice(hostA, deviceA);
     copyHostToDevice(hostB, deviceB);
 
+    float result = 0.0f;
+
     for (auto _ : state)
     {
-        float result = kernelEx.dot(
+        kernelEx.dot(
             N,
             deviceA.elements(), deviceA.scales(), deviceA.biases(), 1,
-            deviceB.elements(), deviceB.scales(), deviceB.biases(), 1);
+            deviceB.elements(), deviceB.scales(), deviceB.biases(), 1,
+            &result);
 
         benchmark::DoNotOptimize(result);
         benchmark::DoNotOptimize(deviceA);
