@@ -161,7 +161,7 @@ namespace bfp::cu::kernel::detail
                 for (unsigned r = 0; r < blockSize; ++r)
                 {
                     const unsigned A_idx = A_block_base + r; // column-major within block
-                    if (A_idx >= total_A_elements) continue;
+                    if (A_idx >= n*m) continue;
                     const float elementA = static_cast<float>(A_elements[A_idx]);
                     const float valueA = elementA * scaleA + biasA;
                     // sumA[r] += valueA;                  //REDUCE
