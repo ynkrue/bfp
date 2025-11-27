@@ -3,7 +3,9 @@ cmake_minimum_required(VERSION 3.20)
 project(block-float CXX)
 
 set(CMAKE_CXX_STANDARD 23)
-# Only tune the CPU flags for architectures we know; keep GH200 (aarch64) portable.
+# turn off annoying cuda terminate warnings (i dont know if these are reasonable)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-terminate")
+# for me beloved arm user
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
 endif()
@@ -21,7 +23,7 @@ option(BFP_USE_CUDA "Enable CUDA support" ON)
 if (BFP_USE_CUDA)
     enable_language(CUDA)
     # build cubins for multiple generations so kernels run on older GPUs too
-    set(CMAKE_CUDA_ARCHITECTURES 90 80)
+    set(CMAKE_CUDA_ARCHITECTURES 90)
     add_compile_definitions(BFP_CUDA_ENABLED=1)
     set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
 else()
@@ -47,13 +49,6 @@ if(OpenMP_CXX_FOUND)
     target_link_libraries(bfp PUBLIC OpenMP::OpenMP_CXX)
 endif()
 set_target_properties(bfp PROPERTIES LINKER_LANGUAGE CXX)
-
-if(BFP_USE_CUDA)
-    target_compile_options(bfp
-        PRIVATE
-            $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
-    )
-endif()
 
 if (BFP_USE_CUDA)
     add_subdirectory(cuda)
