@@ -10,7 +10,7 @@
 
 #include "bfp/Memory.h"
 #include "bfp/utils.h"
-#include "bfp/cu/kernel/FP8_TypeUtils.h"
+#include "bfp/cu/cuda_utils.h"
 
 /* ==========================================================================
  * Warning !!!
@@ -21,7 +21,7 @@
 
 namespace bfp::cu::kernel
 {
-    using f8 = device_fp8_t;
+    using f8 = __nv_fp8_e4m3;
     using f16 = __half;
     using f32 = float;
     using bfp::kernel::KernelMatOp;
@@ -104,7 +104,7 @@ namespace bfp::cu::kernel
 
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp,
@@ -115,7 +115,7 @@ namespace bfp::cu::kernel
                                        tmp,
                                        x_scales,
                                        x_biases,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        stream_);
 
             cudaFree(tmp);
@@ -139,14 +139,14 @@ namespace bfp::cu::kernel
 
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -159,7 +159,7 @@ namespace bfp::cu::kernel
                                        tmp_y,
                                        y_scales,
                                        y_biases,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        stream_);
 
             cudaFree(tmp_x);
@@ -203,14 +203,14 @@ namespace bfp::cu::kernel
 
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -223,14 +223,14 @@ namespace bfp::cu::kernel
                                        tmp_x,
                                        x_scales,
                                        x_biases,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        stream_);
             launchEncodeKernel(BlockSize,
                                        n,
                                        tmp_y,
                                        y_scales,
                                        y_biases,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        stream_);
 
             cudaFree(tmp_x);
@@ -255,14 +255,14 @@ namespace bfp::cu::kernel
 
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -306,21 +306,21 @@ namespace bfp::cu::kernel
 
             launchDecodeKernel(BlockSize,
                                        sizeA,
-                                       toDevicePtr(A_elements),
+                                       detail::toDevicePtr(A_elements),
                                        A_scales,
                                        A_biases,
                                        tmp_A,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        sizeB,
-                                       toDevicePtr(B_elements),
+                                       detail::toDevicePtr(B_elements),
                                        B_scales,
                                        B_biases,
                                        tmp_B,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        sizeC,
-                                       toDevicePtr(C_elements),
+                                       detail::toDevicePtr(C_elements),
                                        C_scales,
                                        C_biases,
                                        tmp_C,
@@ -344,7 +344,7 @@ namespace bfp::cu::kernel
                                        tmp_C,
                                        C_scales,
                                        C_biases,
-                                       toDevicePtr(C_elements),
+                                       detail::toDevicePtr(C_elements),
                                        stream_);
 
             cudaFree(tmp_A);
@@ -382,21 +382,21 @@ namespace bfp::cu::kernel
 
             launchDecodeKernel(BlockSize,
                                        sizeA,
-                                       toDevicePtr(A_elements),
+                                       detail::toDevicePtr(A_elements),
                                        A_scales,
                                        A_biases,
                                        tmp_A,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        n,
-                                       toDevicePtr(x_elements),
+                                       detail::toDevicePtr(x_elements),
                                        x_scales,
                                        x_biases,
                                        tmp_x,
                                        stream_);
             launchDecodeKernel(BlockSize,
                                        m,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        y_scales,
                                        y_biases,
                                        tmp_y,
@@ -418,7 +418,7 @@ namespace bfp::cu::kernel
                                        tmp_y,
                                        y_scales,
                                        y_biases,
-                                       toDevicePtr(y_elements),
+                                       detail::toDevicePtr(y_elements),
                                        stream_);
 
             cudaFree(tmp_A);
@@ -426,5 +426,60 @@ namespace bfp::cu::kernel
             cudaFree(tmp_y);
         }
 
+        // 2D helpers (not currently implemented for this kernel)
+        virtual void scale2D(int m, int n,
+                             const float* alpha,
+                             bfp::Float8_E4M3* x_elements,
+                             float* x_scales,
+                             float* x_biases,
+                             int ldx) override
+        {
+            (void)m; (void)n; (void)alpha; (void)x_elements;
+            (void)x_scales; (void)x_biases; (void)ldx;
+            BFP_UNREACHABLE();
+        }
+
+        virtual void axpy2D(int m, int n,
+                            const float* alpha,
+                            const bfp::Float8_E4M3* x_elements,
+                            const float* x_scales,
+                            const float* x_biases, int lda,
+                            bfp::Float8_E4M3* y_elements,
+                            float* y_scales,
+                            float* y_biases, int ldy) override
+        {
+            (void)m; (void)n; (void)alpha; (void)x_elements; (void)x_scales;
+            (void)x_biases; (void)lda; (void)y_elements; (void)y_scales;
+            (void)y_biases; (void)ldy;
+            BFP_UNREACHABLE();
+        }
+
+        virtual void copy2D(int m, int n,
+                            const bfp::Float8_E4M3* x_elements,
+                            const float* x_scales,
+                            const float* x_biases, int lda,
+                            bfp::Float8_E4M3* y_elements,
+                            float* y_scales,
+                            float* y_biases, int ldy) override
+        {
+            (void)m; (void)n; (void)x_elements; (void)x_scales;
+            (void)x_biases; (void)lda; (void)y_elements; (void)y_scales;
+            (void)y_biases; (void)ldy;
+            BFP_UNREACHABLE();
+        }
+
+        virtual void swap2D(int m, int n,
+                            bfp::Float8_E4M3* x_elements,
+                            float* x_scales,
+                            float* x_biases, int lda,
+                            bfp::Float8_E4M3* y_elements,
+                            float* y_scales,
+                            float* y_biases, int ldy) override
+        {
+            (void)m; (void)n; (void)x_elements; (void)x_scales;
+            (void)x_biases; (void)lda; (void)y_elements; (void)y_scales;
+            (void)y_biases; (void)ldy;
+            BFP_UNREACHABLE();
+        }
     };
 }

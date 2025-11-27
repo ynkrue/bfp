@@ -12,8 +12,8 @@
 #include <algorithm> //for max()
 #ifdef __AVX2__
 #include "immintrin.h"
-#endif                 //__AVX2__
 #include <xmmintrin.h> // or immintrin.h for _mm_prefetch
+#endif                 //__AVX2__
 
 namespace bfp::kernel
 {

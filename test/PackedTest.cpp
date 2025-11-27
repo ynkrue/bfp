@@ -9,8 +9,6 @@
 
 using namespace bfp;
 
-#ifdef __AVX2__
-
 static std::mt19937 rng(42);
 
 TEST(PackedTest, Cast_FP8_to_FP32_AllNormalPositive)
