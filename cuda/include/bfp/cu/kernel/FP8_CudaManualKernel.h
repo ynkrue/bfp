@@ -13,7 +13,7 @@ namespace bfp::cu::kernel
 {
     using f8 = __nv_fp8_e4m3;
 
-    namespace detail
+    namespace manual
     {
         void launchDotKernel(int blockSize, int n,
                              const Float8_E4M3* x_elements,
@@ -107,7 +107,7 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
                                            stream_));
 
-            detail::launchDotKernel(BlockSize,
+            manual::launchDotKernel(BlockSize,
                                     n,
                                     x_elements,
                                     x_scales,

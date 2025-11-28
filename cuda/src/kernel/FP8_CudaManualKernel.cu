@@ -2,7 +2,7 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
-namespace bfp::cu::kernel::detail
+namespace bfp::cu::kernel::manual
 {
    
     /**
@@ -14,7 +14,7 @@ namespace bfp::cu::kernel::detail
      *  Reduce dot product of the cuda thread block in shared memory,
      *  accumulate all blocks using atomic add.
      */
-    __global__ void dotKernel(int blockSize,
+    __global__ void dotKernel0(int blockSize,
                               int n,
                               const f8* __restrict__ x_elements,
                               const float* __restrict__ x_scales,
@@ -69,7 +69,7 @@ namespace bfp::cu::kernel::detail
         const int num_ctb = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK; // number of cuda thread blocks
         const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
-        dotKernel<<<num_ctb, THREADS_PER_BLOCK, shared_bytes, stream>>>(
+        dotKernel0<<<num_ctb, THREADS_PER_BLOCK, shared_bytes, stream>>>(
             blockSize,
             n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
