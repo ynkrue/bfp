@@ -293,7 +293,7 @@ namespace bfp::kernel
 
                     const float scalex = static_cast<float>(x_scales[col_block]);
                     const float biasx = static_cast<float>(x_biases[col_block]);
-                    alignas(32) float value_x[BlockSize]; // TODO: save elementx as vector of _mm
+                    alignas(32) float value_x[BlockSize];
 
 #pragma omp unroll partial(16)
                     for (unsigned r = 0; r < BlockSize; ++r)
