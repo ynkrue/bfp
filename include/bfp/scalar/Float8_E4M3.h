@@ -4,6 +4,8 @@
 #include <limits>
 #include <cstdint>
 #include <cmath>
+#include <iostream>
+#include <ostream>
 
 namespace bfp
 {

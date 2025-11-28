@@ -1,7 +1,9 @@
 find_package(CUDAToolkit REQUIRED)
 
 file(GLOB_RECURSE SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/cuda/src/**.cu")
-file(GLOB_RECURSE HEAD CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/cuda/include/**.h")
+file(GLOB_RECURSE HEAD CONFIGURE_DEPENDS
+    "${PROJECT_SOURCE_DIR}/cuda/include/**.h"
+    "${PROJECT_SOURCE_DIR}/cuda/include/**.cuh")
 list(FILTER HEAD EXCLUDE REGEX ".*pch.h$")
 
 target_sources(bfp 

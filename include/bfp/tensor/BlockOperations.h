@@ -9,6 +9,10 @@
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
 //#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#endif
+
 
 namespace bfp
 {
@@ -27,7 +31,11 @@ namespace bfp
         MANUAL,
         ACCUMULATE,
         VECTORISE,
-        ALTERNATIVE
+        ALTERNATIVE,
+#if BFP_CUDA_ENABLED
+        CUBLAS,
+        CUDA_MANUAL,
+#endif
     };
 
     inline KernelMode g_kernelMode = KernelMode::BLAS;
@@ -53,10 +61,23 @@ namespace bfp
             return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
         case (VECTORISE):
             return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
-        case (ALTERNATIVE):
+        // case (ALTERNATIVE):
 	  // TODO: Not currently implmented
-	   return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
 	  //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
+#if BFP_CUDA_ENABLED
+        case (CUBLAS):
+        {
+            auto kernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+            cublasHandle_t handle{};
+            BFP_CUBLAS_CHECK(cublasCreate(&handle));
+            cudaStream_t stream{};
+            BFP_CUDA_CHECK(cudaStreamCreate(&stream));
+            kernel->setContext(handle, stream);
+            return kernel;
+        }
+        case (CUDA_MANUAL):
+            return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
+#endif
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
         }

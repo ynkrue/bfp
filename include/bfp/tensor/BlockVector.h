@@ -11,6 +11,13 @@
 
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
+#include "bfp/utils.h"
+
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/FP8_CuBlasKernel.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#include <cublas_v2.h>
+#endif
 
 namespace bfp
 {
@@ -186,7 +193,7 @@ namespace bfp
     {
         assert(vec.data() != nullptr);
         // TODO: Fill in the definitve function call
-        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+        // quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
@@ -206,7 +213,7 @@ namespace bfp
         storageBias = bfp::Memory<Bias_T>::alloc(static_cast<size_t>(length / BlockSize), bfp::MemoryType::HOST);
 
         // TODO: Fill in the definitve function call
-        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+        // quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
         return *this;
     }
 

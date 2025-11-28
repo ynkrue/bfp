@@ -1,3 +1,5 @@
+#ifdef __AVX2__
+
 #include "benchmark/benchmark.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
@@ -6,8 +8,6 @@
 #include <rapidcheck.h>
 
 using namespace bfp;
-
-#ifdef __AVX2__
 
 static std::mt19937 rng(42);
 
