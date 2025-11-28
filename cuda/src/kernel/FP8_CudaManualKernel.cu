@@ -88,10 +88,9 @@ namespace bfp::cu::kernel::manual
 
         // Do reduction in shared memory
         // The stride double each iteration (1,2,4,8,...)
-        for (unsigned int s=1; s < blockDim.x; s *= 2) {
-            int index = 2 * s * tid;
-            if (index < blockDim.x) {
-                ctb_sum[index] += ctb_sum[index + s];
+        for (unsigned int s=blockDim.x/2; s > 0; s >>= 1) {
+            if (tid < s) {
+                ctb_sum[index] += ctb_sum[tid + s];
             }
             __syncthreads();
         }
