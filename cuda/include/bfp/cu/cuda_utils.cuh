@@ -32,7 +32,7 @@ namespace bfp::cu::kernel::detail
         val += __shfl_down_sync(mask, val, 4);
         val += __shfl_down_sync(mask, val, 2);
         val += __shfl_down_sync(mask, val, 1);
-        if ((threadIdx.x & 31) == 0) {
+        if ((tid & 31) == 0) {
             cta_sum[tid] = val;
         }
     #endif
@@ -41,7 +41,7 @@ namespace bfp::cu::kernel::detail
     __device__ __forceinline__ void warpReduceShared(float* cta_sum, int tid)
     {
 #if defined(__CUDA_ARCH__)
-        int v = cta_sum[tid];
+        float v = cta_sum[tid];
         v += cta_sum[tid + 32]; __syncwarp();
         cta_sum[tid] = v; __syncwarp();
         v += cta_sum[tid + 16]; __syncwarp();

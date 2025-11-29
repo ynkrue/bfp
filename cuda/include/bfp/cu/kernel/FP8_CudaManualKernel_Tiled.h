@@ -14,7 +14,7 @@ namespace bfp::cu::kernel
     namespace tiled
     {
         inline constexpr int THREADS_PER_BLOCK = 256;
-        inline constexpr int ITEMS_PER_THREAD = 8;
+        inline constexpr int ITEMS_PER_THREAD = 4;
 
         void launchDotKernel(int blockSize, int n,
                              const Float8_E4M3* x_elements,

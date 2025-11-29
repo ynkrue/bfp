@@ -50,7 +50,8 @@ namespace bfp::cu::kernel::manual
             __syncthreads();
         }
 
-        if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
+        // if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
+        if (tid == 0) atomicAdd(cta_sums, cta_sum[0]);
     }
 
     // reduce warp divergence
@@ -89,7 +90,8 @@ namespace bfp::cu::kernel::manual
             __syncthreads();
         }
 
-        if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
+        // if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
+        if (tid == 0) atomicAdd(cta_sums, cta_sum[0]);
     }
 
     // reduce bank conflicts
@@ -127,7 +129,8 @@ namespace bfp::cu::kernel::manual
             __syncthreads();
         }
 
-        if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
+        // if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
+        if (tid == 0) atomicAdd(cta_sums, cta_sum[0]);
     }
 
     void launchDotKernel(int blockSize, int n,
@@ -148,15 +151,16 @@ namespace bfp::cu::kernel::manual
         const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         // per cuda thread block recuction
-        float* cta_sums;
-        BFP_CUDA_CHECK(cudaMalloc(&cta_sums, num_ctas * sizeof(float)));
+        // float* cta_sums;
+        // BFP_CUDA_CHECK(cudaMalloc(&cta_sums, num_ctas * sizeof(float)));
 
         dotKernel2<<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(
             blockSize,
             n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
             detail::toDevicePtr(y_elements), y_scales, y_biases,
-            cta_sums);
+            result);
+            // cta_sums);
         // reduce<<<>>>();
         BFP_CUDA_CHECK(cudaGetLastError());
     }
