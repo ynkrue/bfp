@@ -144,7 +144,7 @@ namespace bfp::cu::kernel::tiled
             __syncthreads();
         }
 
-        detail::warpReduceRegister(cta_sum, tid);
+        if (tid < 32) detail::warpReduceRegister(cta_sum, tid);
 
         // if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
         if (tid == 0) atomicAdd(cta_sums, cta_sum[0]);
@@ -164,7 +164,7 @@ namespace bfp::cu::kernel::tiled
         
         // define gpu layout
         
-        const int num_ctas = (n + THREADS_PER_BLOCK * ITEMS_PER_THREAD - 1) / THREADS_PER_BLOCK / ITEMS_PER_THREAD; // number of cuda thread blocks
+        const int num_ctas = (n + THREADS_PER_BLOCK * ITEMS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ITEMS_PER_THREAD); // number of cuda thread blocks
         const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         // per cuda thread block recuction

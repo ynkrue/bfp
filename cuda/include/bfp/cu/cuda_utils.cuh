@@ -24,19 +24,15 @@ namespace bfp::cu::kernel::detail
     }
 
     __device__ __forceinline__ void warpReduceRegister(float* cta_sum, int tid) {
-    #if defined(__CUDA_ARCH__)
-        constexpr unsigned mask = 0xffffffffu;
-        float val = cta_sum[tid];
-        val += __shfl_down_sync(mask, val, 16);
-        val += __shfl_down_sync(mask, val, 8);
-        val += __shfl_down_sync(mask, val, 4);
-        val += __shfl_down_sync(mask, val, 2);
-        val += __shfl_down_sync(mask, val, 1);
-        if ((tid & 31) == 0) {
-            cta_sum[tid] = val;
+#if defined(__CUDA_ARCH__)
+        if (tid < 32) {
+            float val = cta_sum[tid] + cta_sum[tid + 32];
+            val = warpReduceSum(val);
+            if (tid == 0) cta_sum[0] = val;
         }
-    #endif
+#endif
     }
+
 
     __device__ __forceinline__ void warpReduceShared(float* cta_sum, int tid)
     {
