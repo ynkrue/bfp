@@ -89,7 +89,8 @@ namespace
         const auto runKernel = [&]() {
             BFP_CUDA_CHECK(cudaMemsetAsync(d_res, 0, sizeof(float), stream));
             BFP_CUDA_CHECK(cudaEventRecord(start, stream));
-            bfp::cu::kernel::manual::launchDotKernel(BlockSize,
+            // bfp::cu::kernel::manual::launchDotKernel(BlockSize,
+            bfp::cu::kernel::tiled::launchDotKernel(BlockSize,
                                                      static_cast<int>(n),
                                                      deviceA.elements(),
                                                      deviceA.scales(),
@@ -145,8 +146,8 @@ namespace
 int main()
 {
     constexpr int BlockSize = 32;
-    constexpr int WarmupIters = 5;
-    constexpr int TimedIters = 100;
+    constexpr int WarmupIters = 10;
+    constexpr int TimedIters = 50;
 
     std::cout << "FP8 manual kernel dot benchmark (block size " << BlockSize << ")\n";
     std::cout << "Warmup iterations: " << WarmupIters << ", timed iterations: "

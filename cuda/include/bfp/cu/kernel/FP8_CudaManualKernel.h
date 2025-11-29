@@ -7,14 +7,14 @@
 
 #include <cuda_runtime.h>
 
-#define THREADS_PER_BLOCK 256
-
 namespace bfp::cu::kernel
 {
     using f8 = __nv_fp8_e4m3;
 
     namespace manual
     {
+        inline constexpr int THREADS_PER_BLOCK = 256;
+
         void launchDotKernel(int blockSize, int n,
                              const Float8_E4M3* x_elements,
                              const float* x_scales,

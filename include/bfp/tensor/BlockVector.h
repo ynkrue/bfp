@@ -16,6 +16,7 @@
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CuBlasKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
 #include <cublas_v2.h>
 #endif
 
