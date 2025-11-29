@@ -38,7 +38,7 @@ namespace bfp::cu::kernelEx::detail
     
         const int numBlocks = n / blockSize;
 
-        const int theadId = threadIdx.x + blockIdx.x * blockDim.x;
+        const int threadId = threadIdx.x + blockIdx.x * blockDim.x;
         const int totalThreads = gridDim.x * blockDim.x;
 
         // Grid-stride loop so the warp can process multiple tensor blocks.
@@ -144,9 +144,9 @@ namespace bfp::cu::kernelEx::detail
     __global__ void swapKernel(int blockSize,
                                int tensorBlockCount,
                                int n,
-                               const Float8_E4M3* __restrict__ x_elements,
-                               const float* __restrict__ x_scales,
-                               const float* __restrict__ x_biases,
+                               Float8_E4M3* __restrict__ x_elements,
+                               float* __restrict__ x_scales,
+                               float* __restrict__ x_biases,
                                Float8_E4M3* __restrict__ y_elements,
                                float* __restrict__ y_scales,
                                float* __restrict__ y_biases)
@@ -393,9 +393,9 @@ namespace bfp::cu::kernelEx::detail
     }
 
     void launchSwapKernel(int blockSize, int threadsPerBlock, int n,
-                        const Float8_E4M3* x_elements,
-                        const float* x_scales,
-                        const float* x_biases,
+                        Float8_E4M3* x_elements,
+                        float* x_scales,
+                        float* x_biases,
                         Float8_E4M3* y_elements,
                         float* y_scales,
                         float* y_biases,
