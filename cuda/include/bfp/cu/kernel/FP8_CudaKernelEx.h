@@ -32,6 +32,42 @@ namespace bfp::cu::kernelEx
                            const float* y_biases,
                            float* result,
                            cudaStream_t stream);
+
+
+        void launchScaleKernel(int blockSize, int threadsPerBlock, int n,
+                               float* x_scales,
+                               float* x_biases,
+                               const float* alpha,
+                               cudaStream_t stream);
+
+        void launchAxpyKernel(int blockSize, int threadsPerBlock, int n,
+                              const Float8_E4M3* x_elements,
+                              const float* x_scales,
+                              const float* x_biases,
+                              Float8_E4M3* y_elements,
+                              float* y_scales,
+                              float* y_biases,
+                              const float* alpha,
+                              cudaStream_t stream);
+
+
+        void launchCopyKernel(int blockSize, int threadsPerBlock, int n,
+                              const Float8_E4M3* x_elements,
+                              const float* x_scales,
+                              const float* x_biases,
+                              Float8_E4M3* y_elements,
+                              float* y_scales,
+                              float* y_biases,
+                              cudaStream_t stream);
+
+        void launchSwapKernel(int blockSize, int threadsPerBlock, int n,
+                              const Float8_E4M3* x_elements,
+                              const float* x_scales,
+                              const float* x_biases,
+                              Float8_E4M3* y_elements,
+                              float* y_scales,
+                              float* y_biases,
+                              cudaStream_t stream);
     }
 
     template<int BlockSize>
@@ -57,7 +93,16 @@ namespace bfp::cu::kernelEx
                            float*  x_biases,
                            int incx) override
         {
-            // TODO: not implemented yet
+            (void)x_elements;   //unused
+            (void)incx;        //unused
+
+            detail::launchScaleKernel(BlockSize,
+                                    THREADS_PER_BLOCK,
+                                    n,
+                                    x_scales,
+                                    x_biases,
+                                    alpha,
+                                    stream_);
         }
 
         virtual void axpy(int n,
@@ -69,7 +114,19 @@ namespace bfp::cu::kernelEx
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
+            (void)incx;        //unused
+            (void)incy;        //unused
+            detail::launchAxpyKernel(BlockSize,
+                                     THREADS_PER_BLOCK,
+                                     n,
+                                     x_elements,
+                                     x_scales,
+                                     x_biases,
+                                     y_elements,
+                                     y_scales,
+                                     y_biases,
+                                     alpha,
+                                     stream_);
         }
 
         virtual void copy(int n,
@@ -80,7 +137,18 @@ namespace bfp::cu::kernelEx
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
+            (void)incx;        //unused
+            (void)incy;        //unused
+            detail::launchCopyKernel(BlockSize,
+                                     THREADS_PER_BLOCK,
+                                     n,
+                                     x_elements,
+                                     x_scales,
+                                     x_biases,
+                                     y_elements,
+                                     y_scales,
+                                     y_biases,
+                                     stream_);
         }
 
         virtual void swap(int n,
@@ -91,7 +159,18 @@ namespace bfp::cu::kernelEx
                           float*  y_scales,
                           float*  y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
+            (void)incx;        //unused
+            (void)incy;        //unused
+            detail::launchSwapKernel(BlockSize,
+                                     THREADS_PER_BLOCK,
+                                     n,
+                                     x_elements,
+                                     x_scales,
+                                     x_biases,
+                                     y_elements,
+                                     y_scales,
+                                     y_biases,
+                                     stream_);
         }
 
         virtual void dot(int n,

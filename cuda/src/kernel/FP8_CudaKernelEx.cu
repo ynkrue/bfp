@@ -27,6 +27,169 @@ namespace bfp::cu::kernelEx::detail
     }
 
 
+
+    __global__ void scaleKernel(int blockSize,
+                                int tensorBlockCount,
+                                int n,
+                                float* __restrict__ x_scales,
+                                float* __restrict__ x_biases,
+                                const float* __restrict__ alpha)
+    {
+    
+        const int numBlocks = n / blockSize;
+
+        const int theadId = threadIdx.x + blockIdx.x * blockDim.x;
+        const int totalThreads = gridDim.x * blockDim.x;
+
+        // Grid-stride loop so the warp can process multiple tensor blocks.
+        for (int i = threadId;
+             i < n;
+             i += totalThreads)
+        {
+            if (i < numBlocks)
+            {
+                x_scales[i] *= (*alpha);
+                x_biases[i] *= (*alpha);
+            }
+        }
+        __syncthreads(); // needed?
+    }
+
+
+    __global__ void axpyKernel(int blockSize,
+                               int tensorBlockCount,
+                               int n,
+                               const Float8_E4M3* __restrict__ x_elements,
+                               const float* __restrict__ x_scales,
+                               const float* __restrict__ x_biases,
+                               Float8_E4M3* __restrict__ y_elements,
+                               float* __restrict__ y_scales,
+                               float* __restrict__ y_biases,
+                               const float* __restrict__ alpha)
+    {
+        const int warpsPerCudaBlock = blockDim.x / 32;         // warps per CUDA thread block
+        const int warpId = threadIdx.x / 32;                   // warp slot inside this block
+        const int lane = threadIdx.x & 31;                     // lane within the warp == thread index in warp
+        const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp        = total number of warps
+
+        // Grid-stride loop so the warp can process multiple tensor blocks.
+        for (int tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;         //tensorBlock = the "index" of my warp (nth warp processes nth tensor block)
+            tensorBlock < tensorBlockCount;
+            tensorBlock += warpStride) 
+            {
+
+                if(tensorBlock < tensorBlockCount) 
+                {
+                    const int blockStart = tensorBlock * blockSize;     //vector element index where my tensor block starts
+                    // Per-block metadata; shared by all lanes in this warp.
+                    const float scale_x = x_scales[tensorBlock];
+                    const float bias_x = x_biases[tensorBlock];
+                    const float scale_y = y_scales[tensorBlock];
+                    const float bias_y = y_biases[tensorBlock];
+
+                    y_biases[tensorBlock] = bias_y + (*alpha) * bias_x;
+
+                    for (int local = lane; local < blockSize; local += 32)
+                    {
+                        //requantization needed
+                        //y_elements[blockStart + local] = alpha * scale_x * x_elements[blockStart + local] + scale_y * y_elements[blockStart + local];
+                    }
+                }
+
+        __syncthreads(); // needed?
+        }
+    }
+
+    __global__ void copyKernel(int blockSize,
+                               int tensorBlockCount,
+                               int n,
+                               const Float8_E4M3* __restrict__ x_elements,
+                               const float* __restrict__ x_scales,
+                               const float* __restrict__ x_biases,
+                               Float8_E4M3* __restrict__ y_elements,
+                               float* __restrict__ y_scales,
+                               float* __restrict__ y_biases)
+    {
+        const int warpsPerCudaBlock = blockDim.x / 32;         // warps per CUDA thread block
+        const int warpId = threadIdx.x / 32;                   // warp slot inside this block
+        const int lane = threadIdx.x & 31;                     // lane within the warp
+        const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp        = total number of warps
+
+        // Grid-stride loop so the warp can process multiple tensor blocks.
+        for (int tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;         //tensorBlock = the "index" of my warp
+             tensorBlock < tensorBlockCount;
+             tensorBlock += warpStride)
+        {
+            if (tensorBlock < tensorBlockCount)
+            {
+                const int blockStart = tensorBlock * blockSize;
+
+                y_scales[tensorBlock] = x_scales[tensorBlock];
+                y_biases[tensorBlock] = x_biases[tensorBlock];
+
+                for (int local = lane; local < blockSize; local += 32)
+                {
+                    const int idx = blockStart + local;
+                    if (idx < n)
+                    {
+                        y_elements[idx] = x_elements[idx];
+                    }
+                }
+            }
+        }
+        __syncthreads(); // needed?
+    }
+
+
+    __global__ void swapKernel(int blockSize,
+                               int tensorBlockCount,
+                               int n,
+                               const Float8_E4M3* __restrict__ x_elements,
+                               const float* __restrict__ x_scales,
+                               const float* __restrict__ x_biases,
+                               Float8_E4M3* __restrict__ y_elements,
+                               float* __restrict__ y_scales,
+                               float* __restrict__ y_biases)
+    {
+        const int warpsPerCudaBlock = blockDim.x / 32;         // warps per CUDA thread block
+        const int warpId = threadIdx.x / 32;                   // warp slot inside this block
+        const int lane = threadIdx.x & 31;                     // lane within the warp
+        const int warpStride = gridDim.x * warpsPerCudaBlock;  // next tensor block handled by this warp        = total number of warps
+
+        // Grid-stride loop so the warp can process multiple tensor blocks.
+        for (int tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;         //tensorBlock = the "index" of my warp
+             tensorBlock < tensorBlockCount;
+             tensorBlock += warpStride)
+        {
+            if (tensorBlock < tensorBlockCount)
+            {
+                const int blockStart = tensorBlock * blockSize;
+
+                const float y_scale = y_scales[tensorBlock];
+                const float y_bias = y_biases[tensorBlock];
+
+                y_scales[tensorBlock] = x_scales[tensorBlock];
+                y_biases[tensorBlock] = x_biases[tensorBlock];
+
+                x_scales[tensorBlock] = y_scale;
+                x_biases[tensorBlock] = y_bias;
+
+                for (int local = lane; local < blockSize; local += 32)
+                {
+                    const int idx = blockStart + local;
+                    if (idx < n)
+                    {
+                        Float8_E4M3 y_el = y_elements[idx];
+                        y_elements[idx] = x_elements[idx];
+                        x_elements[idx] = y_el;
+                    }
+                }
+            }
+        }
+        __syncthreads(); // needed?
+    }
+
+
     /**
      * @brief Fused FP8 decode + dot product.
      *
@@ -76,13 +239,13 @@ namespace bfp::cu::kernelEx::detail
                 const __half2 scale_y2 = __float2half2_rn(y_scales[tensorBlock]);
                 const __half2 bias_y2 = __float2half2_rn(y_biases[tensorBlock]);
 
-                for (int local = lane; 4*local < blockSize; local += 32)    //changes here
+                for (int local = lane; 4*local < blockSize; local += 32)    //4 because 4 elements are handled per thread (loaded at once)
                 {
-                    const int idx = blockStart/4 + local;   //changes here
+                    const int idx = blockStart/4 + local;   //
                     if (idx*4 < n)
                     {
-                        const uint32_t raw_x_32 = packed_x_elements[idx/2];
-                        const uint32_t raw_y_32 = packed_y_elements[idx/2];
+                        const uint32_t raw_x_32 = packed_x_elements[idx];
+                        const uint32_t raw_y_32 = packed_y_elements[idx];
 
                         const uint16_t raw_x_1 = (uint16_t)(raw_x_32);       // Bytes 0-1
                         const uint16_t raw_x_2 = (uint16_t)(raw_x_32 >> 16); // Bytes 2-3
@@ -154,6 +317,104 @@ namespace bfp::cu::kernelEx::detail
                            cudaStream_t stream)
     {
         // TODO: Not implemented yet
+    }
+
+    void launchScaleKernel(int blockSize, int threadsPerBlock, int n,
+                           float* x_scales,
+                           float* x_biases,
+                           const float* alpha,
+                           cudaStream_t stream)
+    {
+        if (n == 0) return;
+
+        const int tensorBlocks = (n + blockSize - 1) / blockSize;
+        const int warpsPerCudaBlock = threadsPerBlock / 32;
+        const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
+        const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
+
+        scaleKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
+            blockSize,
+            tensorBlocks,
+            n,
+            x_scales, x_biases, alpha);
+        BFP_CUDA_CHECK(cudaGetLastError());
+    }
+
+    void launchAxpyKernel(int blockSize, int threadsPerBlock, int n,
+                              const Float8_E4M3* x_elements,
+                              const float* x_scales,
+                              const float* x_biases,
+                              Float8_E4M3* y_elements,
+                              float* y_scales,
+                              float* y_biases,
+                              const float* alpha,
+                              cudaStream_t stream) 
+    {
+        if (n == 0) return;
+
+        const int tensorBlocks = (n + blockSize - 1) / blockSize;
+        const int warpsPerCudaBlock = threadsPerBlock / 32;
+        const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
+        const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
+
+        axpyKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
+            blockSize,
+            tensorBlocks,
+            n,
+            x_elements, x_scales, x_biases,
+            y_elements, y_scales, y_biases,
+            alpha);
+        BFP_CUDA_CHECK(cudaGetLastError());
+    }
+
+    void launchCopyKernel(int blockSize, int threadsPerBlock, int n,
+                           const Float8_E4M3* x_elements,
+                           const float* x_scales,
+                           const float* x_biases,
+                           Float8_E4M3* y_elements,
+                           float* y_scales,
+                           float* y_biases,
+                           cudaStream_t stream)
+    {
+        if (n == 0) return;
+
+        const int tensorBlocks = (n + blockSize - 1) / blockSize;
+        const int warpsPerCudaBlock = threadsPerBlock / 32;
+        const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
+        const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
+
+        copyKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
+            blockSize,
+            tensorBlocks,
+            n,
+            x_elements, x_scales, x_biases,
+            y_elements, y_scales, y_biases);
+        BFP_CUDA_CHECK(cudaGetLastError());
+    }
+
+    void launchSwapKernel(int blockSize, int threadsPerBlock, int n,
+                        const Float8_E4M3* x_elements,
+                        const float* x_scales,
+                        const float* x_biases,
+                        Float8_E4M3* y_elements,
+                        float* y_scales,
+                        float* y_biases,
+                        cudaStream_t stream) 
+    {
+        if(n == 0) return;
+
+        const int tensorBlocks = (n + blockSize - 1) / blockSize;
+        const int warpsPerCudaBlock = threadsPerBlock / 32;
+        const int cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
+        const size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
+
+        swapKernel<<<cudaBlocks, threadsPerBlock, sharedBytes, stream>>>(
+            blockSize,
+            tensorBlocks,
+            n,
+            x_elements, x_scales, x_biases,
+            y_elements, y_scales, y_biases);
+        BFP_CUDA_CHECK(cudaGetLastError());
     }
 
     void launchDotKernel(int blockSize, int threadsPerBlock, int n,
