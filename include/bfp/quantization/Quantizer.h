@@ -6,7 +6,7 @@
 #include "bfp/Types.h"
 
 #include "bfp/storage/BlockView.h"
-#include "math.h"
+#include <math.h>
 
 #include <span>
 
@@ -24,11 +24,14 @@
 
 #define BFP_OMP 1
 
+#define BFP_MM256_LOAD_PS(X) _mm256_loadu_ps(X)
+
 #ifdef BFP_AVX2
 #include <immintrin.h>
 #endif
 
 // TODO: quantized that exceed should be clamped, must support round to even
+// TODO: Handle avx2 nan
 
 namespace bfp::quantization
 {
@@ -42,6 +45,7 @@ namespace bfp::quantization
     {
       MaxAbs,
       L2Norm,
+      Pow2MaxAbs,
     };
 
     enum ReQuantPolicy
@@ -57,19 +61,21 @@ namespace bfp::quantization
       public:
       template<int BlockSize>
       static constexpr inline void quantize_f32_scale(
-          float *BFP_RESTRICT input, 
+          const float *BFP_RESTRICT input, 
           Float8_E4M3 *BFP_RESTRICT out_elements, 
-          float *BFP_RESTRICT out_scales) noexcept 
+          float *BFP_RESTRICT out_scales,
+          int length) noexcept 
       {
         assert(false);
       }
 
       template<int BlockSize>
       static constexpr inline void quantize_f32_scale_bias(
-          float *BFP_RESTRICT input,
+          const float *BFP_RESTRICT input,
           Float8_E4M3 *BFP_RESTRICT out_elements,
           float *BFP_RESTRICT out_scales,
-          float *BFP_RESTRICT out_biases) noexcept 
+          float *BFP_RESTRICT out_biases,
+          int length) noexcept 
       {
         assert(false);
       }
@@ -77,14 +83,14 @@ namespace bfp::quantization
 
     // Helper function for max-abs scaling per block
     template<int BlockSize>
-    constexpr inline void quantize_block_max_abs(
+    constexpr inline void quantize_block_maxabs(
         const float *BFP_RESTRICT input,
         Float8_E4M3 *BFP_RESTRICT out_elements,
         float &scale) noexcept
     {
         float s = 0.f;
         for (int j = 0; j < BlockSize; ++j) {
-            s = std::max(s, fabs(input[j]));
+            s = std::max(s, std::fabs(input[j]));
         }
         scale = (s == 0.0f) ? 1.0f : s;
 
@@ -97,7 +103,7 @@ namespace bfp::quantization
 
     // Helper function for max-abs scaling with bias per block
     template<int BlockSize>
-    constexpr inline void quantize_block_max_abs_bias(
+    constexpr inline void quantize_block_maxabs_bias(
         const float *BFP_RESTRICT input,
         Float8_E4M3 *BFP_RESTRICT out_elements,
         float &scale,
@@ -112,7 +118,7 @@ namespace bfp::quantization
         bias = 0.5f * (max_val + min_val);
         float s = 0.f;
         for (int j = 0; j < BlockSize; ++j) {
-            s = std::max(s, fabs(input[j] - bias));
+            s = std::max(s, std::fabs(input[j] - bias));
         }
 
         scale = (s == 0.0f) ? 1.0f : s;
@@ -146,21 +152,21 @@ namespace bfp::quantization
         return _mm_cvtss_f32(_mm256_castps256_ps128(m));
     }
 
-    // Alternative implementation for max-abs scaling using AVX2
+    // Alternative implementation for max-abs scaling using AVX2 (uses unaligned loads)
     template<int BlockSize>
-    constexpr inline void quantize_block_max_abs_avx2(
+    constexpr inline void quantize_block_maxabs_avx2(
         const float *BFP_RESTRICT input,
         Float8_E4M3 *BFP_RESTRICT out_elements,
         float &scale) noexcept
     {
         if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
-          quantize_block_max_abs<BlockSize>(input, out_elements, scale);
+          quantize_block_maxabs<BlockSize>(input, out_elements, scale);
           return;
         }
 
         __m256 max_vals = _mm256_setzero_ps();
         for (int j = 0; j < BlockSize; j += 8) {
-            __m256 elems = _mm256_load_ps(input + j);
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
             max_vals = _mm256_max_ps(max_vals, _mm256_andnot_ps(_mm256_set1_ps(-0.0f), elems));
         }
 
@@ -171,7 +177,7 @@ namespace bfp::quantization
         alignas(32) float quantized_arr[8];
 
         for (int j = 0; j < BlockSize; j += 8) {
-            __m256 elems = _mm256_load_ps(input + j);
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
             __m256 quantized = _mm256_round_ps(_mm256_mul_ps(elems, inv_scale_vec), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
             _mm256_store_ps(quantized_arr, quantized);
 
@@ -181,16 +187,15 @@ namespace bfp::quantization
         }
     }
 
-    // Alternative implementation for max-abs scaling with bias using AVX2
     template<int BlockSize>
-    constexpr inline void quantize_block_max_abs_bias_avx2(
+    constexpr inline void quantize_block_maxabs_bias_avx2(
         const float *BFP_RESTRICT input,
         Float8_E4M3 *BFP_RESTRICT out_elements,
         float &scale,
         float &bias) noexcept
     {
         if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
-          quantize_block_max_abs_bias<BlockSize>(input, out_elements, scale, bias);
+          quantize_block_maxabs_bias<BlockSize>(input, out_elements, scale, bias);
           return;
         }
 
@@ -198,7 +203,7 @@ namespace bfp::quantization
         __m256 max_vals = _mm256_set1_ps(-FLT_MAX);
 
         for (int j = 0; j < BlockSize; j += 8) {
-            __m256 elems = _mm256_load_ps(input + j);
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
             min_vals = _mm256_min_ps(min_vals, elems);
             max_vals = _mm256_max_ps(max_vals, elems);
         }
@@ -216,7 +221,7 @@ namespace bfp::quantization
         alignas(32) float quantized_arr[8];
 
         for (int j = 0; j < BlockSize; j += 8) {
-            __m256 elems = _mm256_load_ps(input + j);
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
             __m256 quantized = _mm256_round_ps(
                 _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec),
                 _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC
@@ -230,7 +235,6 @@ namespace bfp::quantization
 
 #endif
 
-    // Helper function for L2-norm scaling per block
     template<int BlockSize>
     constexpr inline void quantize_block_l2_norm(
         const float *BFP_RESTRICT input,
@@ -292,7 +296,6 @@ namespace bfp::quantization
     }
 
 #ifdef BFP_AVX2 
-    // Alternative implementation for L2-norm scaling using AVX2
     template<int BlockSize>
     constexpr inline void quantize_block_l2_norm_avx2(
         const float *BFP_RESTRICT input,
@@ -306,7 +309,7 @@ namespace bfp::quantization
 
         __m256 sum_sq_vec = _mm256_setzero_ps();
         for (int j = 0; j < BlockSize; j += 8) {
-            __m256 elems = _mm256_load_ps(input + j);
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
             sum_sq_vec = _mm256_fmadd_ps(elems, elems, sum_sq_vec);
         }
 
@@ -324,7 +327,7 @@ namespace bfp::quantization
         alignas(32) float quantized_arr[8];
 
         for (int j = 0; j < BlockSize; j += 8) {
-            __m256 elems = _mm256_load_ps(input + j);
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
             __m256 quantized = _mm256_round_ps(_mm256_mul_ps(elems, inv_scale_vec), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
             _mm256_store_ps(quantized_arr, quantized);
 
@@ -333,7 +336,128 @@ namespace bfp::quantization
             }
         }
     }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_l2_norm_bias_avx2(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
+            quantize_block_l2_norm_bias<BlockSize>(input, out_elements, scale, bias);
+            return;
+        }
+
+        __m256 min_vals = _mm256_set1_ps(FLT_MAX);
+        __m256 max_vals = _mm256_set1_ps(-FLT_MAX);
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            min_vals = _mm256_min_ps(min_vals, elems);
+            max_vals = _mm256_max_ps(max_vals, elems);
+        }
+
+        float min_val = _mm256_min_elem(min_vals);
+        float max_val = _mm256_max_elem(max_vals);
+
+        bias = 0.5f * (max_val + min_val);
+
+        __m256 sum_sq_vec = _mm256_setzero_ps();
+        __m256 bias_vec = _mm256_set1_ps(bias);
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 centered = _mm256_sub_ps(elems, bias_vec);
+            sum_sq_vec = _mm256_fmadd_ps(centered, centered, sum_sq_vec);
+        }
+
+        alignas(32) float sum_sq_arr[8];
+        _mm256_store_ps(sum_sq_arr, sum_sq_vec);
+        float sum_sq = 0.0f;
+        for (int k = 0; k < 8; ++k) sum_sq += sum_sq_arr[k];
+
+        float s = sqrtf(sum_sq / static_cast<float>(BlockSize));
+        scale = (s == 0.0f) ? 1.0f : s;
+        const float inv_scale = 1.0f / scale;
+
+        __m256 inv_scale_vec = _mm256_set1_ps(inv_scale);
+        alignas(32) float quantized_arr[8];
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 quantized = _mm256_round_ps(
+                _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec),
+                _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC
+            );
+            _mm256_store_ps(quantized_arr, quantized);
+            for (int k = 0; k < 8; ++k) {
+                out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
+            }
+        }
+    }
 #endif
+
+    // largest power-of-two <= v
+    constexpr inline float floor_pow2(float v) noexcept {
+        if (v <= 0.0f) return 0.0f;
+        int exp = 0;
+        std::frexp(v, &exp);
+        return std::ldexp(1.0f, exp - 1);
+    }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_pow2_maxabs(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale) noexcept
+    {
+        float max_abs = 0.0f;
+        for (int j = 0; j < BlockSize; ++j) {
+            float a = std::fabs(input[j]);
+            if (a > max_abs) max_abs = a;
+        }
+
+        float s = floor_pow2(max_abs); 
+        scale = (s == 0.0f) ? 1.0f : (s / 128);
+
+        const float inv_scale = 1.0f / scale;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint(input[j] * inv_scale));
+        }
+    }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_pow2_maxabs_bias(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        float min_val = input[0];
+        float max_val = input[0];
+        for (int j = 0; j < BlockSize; ++j) {
+            float v = input[j];
+            min_val = std::min(min_val, v);
+            max_val = std::max(max_val, v);
+        }
+
+        bias = 0.5f * (max_val + min_val);
+        float max_abs = 0.0f;
+        for (int j = 0; j < BlockSize; ++j) {
+            float a = std::fabs(input[j] - bias);
+            max_abs = std::max(max_abs, a);
+        }
+
+        float s = floor_pow2(max_abs);
+        float denom = 128.0;
+        scale = (s == 0.0f) ? 1.0f : (s / denom);
+
+        const float inv_scale = 1.0f / scale;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint((input[j] - bias) * inv_scale));
+        }
+    }
 
     template<>
     struct Quantizer<QuantPolicy::MaxAbs> {
@@ -359,20 +483,17 @@ namespace bfp::quantization
 #endif
         for (int i = 0; i < n_blocks; i++) {
 #ifdef BFP_AVX2
-          alignas(32) float block[BlockSize];
-          memcpy(block, input + i * BlockSize, BlockSize * sizeof(float));
-          quantize_block_max_abs_avx2<BlockSize>(
-              block,
-              out_elements + i * BlockSize,
-              out_scales[i]);
-        }
-#else
-          quantize_block_max_abs<BlockSize>(
+          quantize_block_maxabs_avx2<BlockSize>(
               input + i * BlockSize,
               out_elements + i * BlockSize,
               out_scales[i]);
-        }
+#else
+          quantize_block_maxabs<BlockSize>(
+              input + i * BlockSize,
+              out_elements + i * BlockSize,
+              out_scales[i]);
 #endif
+        }
       }
 
       /**
@@ -398,121 +519,150 @@ namespace bfp::quantization
 #endif
         for (int i = 0; i < n_blocks; i++) {
 #ifdef BFP_AVX2
-          alignas(32) float block[BlockSize];
-          memcpy(block, input + i * BlockSize, BlockSize * sizeof(float));
-          quantize_block_max_abs_bias_avx2<BlockSize>(
-              block,
+          quantize_block_maxabs_bias_avx2<BlockSize>(
+              input + i * BlockSize,
               out_elements + i * BlockSize,
               out_scales[i],
               out_biases[i]);
-        }
 #else
-        quantize_block_max_abs_bias<BlockSize>(
+        quantize_block_maxabs_bias<BlockSize>(
             input + i * BlockSize,
             out_elements + i * BlockSize,
             out_scales[i],
             out_biases[i]);
-      }
 #endif
+        }
       }
 
       private:
 
-      constexpr static inline float floor_pow2(float v) noexcept {
-        if (v <= 0.0f) return 0.0f;
-        int exp = 0;
-        float mant = frexpf(v, &exp);
-        return ldexpf(1.0f, exp - 1);
-      }
     };
 
     template<>
-    struct Quantizer<QuantPolicy::L2Norm> {
-      public:
-
-    /**
-     * @brief Quantize a block of floats using L2-norm scaling.
-     *
-     * s = sqrt((1/n) * sum(X_i^2)). 
-     * Each element is quantized as: Y_i = round(X_i / s)
-     */
-      template<int BlockSize>
-      static constexpr inline void quantize_f32_scale(
-          const float *BFP_RESTRICT input,
-          Float8_E4M3 *BFP_RESTRICT out_elements,
-          float *BFP_RESTRICT out_scales,
-          int length) noexcept 
-      {
-        assert(length % BlockSize == 0);
-        int n_blocks = length / BlockSize;
+    struct Quantizer<QuantPolicy::L2Norm>
+    {
+    public:
+        /**
+         * @brief Quantize a block of floats using L2-norm scaling.
+         *
+         * s = sqrt((1/n) * sum(X_i^2)).
+         * Each element is quantized as: Y_i = round(X_i / s)
+         */
+        template<int BlockSize>
+        static constexpr inline void quantize_f32_scale(
+            const float* BFP_RESTRICT input,
+            Float8_E4M3* BFP_RESTRICT out_elements,
+            float* BFP_RESTRICT out_scales,
+            int length) noexcept
+        {
+            assert(length % BlockSize == 0);
+            int n_blocks = length / BlockSize;
 
 #ifdef BFP_OMP
-        #pragma omp parallel for
+#pragma omp parallel for
 #endif
-        for (int i = 0; i < n_blocks; i++) {
+            for (int i = 0; i < n_blocks; i++)
+            {
 #ifdef BFP_AVX2
-          alignas(32) float block[BlockSize];
-          memcpy(block, input + i * BlockSize, BlockSize * sizeof(float));
-          quantize_block_l2_norm_avx2<BlockSize>(
-              block,
-              out_elements + i * BlockSize,
-              out_scales[i]);
-        }
+                quantize_block_l2_norm_avx2<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i]);
 #else
-          quantize_block_l2_norm<BlockSize>(
-              input + i * BlockSize,
-              out_elements + i * BlockSize,
-              out_scales[i]);
-        }
+                quantize_block_l2_norm<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i]);
 #endif
-      }
-
-      /**
-       * @brief Quantize a block of floats using L2-norm scaling with bias.
-       *
-       * t = (max + min) / 2
-       * s = sqrt((1/n) * sum((X_i - t)^2)).
-       * Each element is quantized as: Y_i = round((X_i - t) / s)
-       */
-      template<int BlockSize>
-      static constexpr inline void quantize_f32_scale_bias(
-          const float *BFP_RESTRICT input,
-          Float8_E4M3 *BFP_RESTRICT out_elements,
-          float *BFP_RESTRICT out_scales,
-          float *BFP_RESTRICT out_biases,
-          int length) noexcept 
-      {
-        assert(length % BlockSize == 0);
-        int n_blocks = length / BlockSize;
-
-        #pragma omp parallel for
-        for (int i = 0; i < n_blocks; i++) {
-          quantize_block_l2_norm_bias<BlockSize>(
-              input + i * BlockSize,
-              out_elements + i * BlockSize,
-              out_scales[i],
-              out_biases[i]);
+            }
         }
-      }
+
+        /**
+         * @brief Quantize a block of floats using L2-norm scaling with bias.
+         *
+         * t = (max + min) / 2
+         * s = sqrt((1/n) * sum((X_i - t)^2)).
+         * Each element is quantized as: Y_i = round((X_i - t) / s)
+         */
+        template<int BlockSize>
+        static constexpr inline void quantize_f32_scale_bias(
+            const float* BFP_RESTRICT input,
+            Float8_E4M3* BFP_RESTRICT out_elements,
+            float* BFP_RESTRICT out_scales,
+            float* BFP_RESTRICT out_biases,
+            int length) noexcept
+        {
+            assert(length % BlockSize == 0);
+            int n_blocks = length / BlockSize;
+
+#ifdef BFP_OMP
+#pragma omp parallel for
+#endif
+            for (int i = 0; i < n_blocks; i++)
+            {
+#ifdef BFP_AVX2
+                quantize_block_l2_norm_bias_avx2<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i],
+                    out_biases[i]);
+#else
+                quantize_block_l2_norm_bias<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i],
+                    out_biases[i]);
+#endif
+            }
+        }
     };
 
-
-
-    template<typename ElementT>
-    void encode(std::span<const float>, bfp::storage::BlockView<ElementT>)
+    template<>
+    struct Quantizer<QuantPolicy::Pow2MaxAbs>
     {
-      // TODO: implement block encoding once quantisation math is available.
-    }
+    public:
+        template<int BlockSize>
+        static constexpr inline void quantize_f32_scale(
+            const float* BFP_RESTRICT input,
+            Float8_E4M3* BFP_RESTRICT out_elements,
+            float* BFP_RESTRICT out_scales,
+            int length) noexcept
+        {
+            assert(length % BlockSize == 0);
+            int n_blocks = length / BlockSize;
 
-  template<typename ElementT>
-    void decode(bfp::storage::ConstBlockView<ElementT>, std::span<float>)
-    {
-      // TODO: implement block decoding once quantisation math is available.
-    }
+#ifdef BFP_OMP
+#pragma omp parallel for
+#endif
+            for (int i = 0; i < n_blocks; ++i) {
+                quantize_block_pow2_maxabs<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i]);
+            }
+        }
 
-  template<typename ElementT>
-    void requantize(bfp::storage::BlockView<ElementT>, const QuantPolicy&)
-    {
-      // TODO: implement block requantisation once quantisation math is available.
-    }
+        template<int BlockSize>
+        static constexpr inline void quantize_f32_scale_bias(
+            const float* BFP_RESTRICT input,
+            Float8_E4M3* BFP_RESTRICT out_elements,
+            float* BFP_RESTRICT out_scales,
+            float* BFP_RESTRICT out_biases,
+            int length) noexcept
+        {
+            assert(length % BlockSize == 0);
+            int n_blocks = length / BlockSize;
+
+#ifdef BFP_OMP
+#pragma omp parallel for
+#endif
+            for (int i = 0; i < n_blocks; ++i) {
+                quantize_block_pow2_maxabs_bias<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i],
+                    out_biases[i]);
+            }
+        }
+    };
 };

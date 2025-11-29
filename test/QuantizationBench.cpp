@@ -18,8 +18,8 @@ static void setupInput(float* input, int length) {
 
 static void BM_MaxAbsQuantization(benchmark::State& state) {
     const int length = state.range(0);
-    const int blockSize = 16;
-    const int n_blocks = length / blockSize;
+    const int BlockSize = 32;
+    const int n_blocks = length / BlockSize;
 
     std::vector<float> input(length);
     std::vector<float> scales(n_blocks, 0.0f);
@@ -28,7 +28,7 @@ static void BM_MaxAbsQuantization(benchmark::State& state) {
     setupInput(input.data(), length);
 
     for (auto _ : state) {
-        MaxAbsQuant::quantize_f32_scale<blockSize>(input.data(), out.data(), scales.data(), length);
+        MaxAbsQuant::quantize_f32_scale<BlockSize>(input.data(), out.data(), scales.data(), length);
         benchmark::DoNotOptimize(out);
         benchmark::ClobberMemory();
     }
@@ -36,8 +36,8 @@ static void BM_MaxAbsQuantization(benchmark::State& state) {
 
 static void BM_L2Quantization(benchmark::State& state) {
     const int length = state.range(0);
-    const int blockSize = 16;
-    const int n_blocks = length / blockSize;
+    const int BlockSize = 32;
+    const int n_blocks = length / BlockSize;
 
     std::vector<float> input(length);
     std::vector<float> scales(n_blocks, 0.0f);
@@ -46,7 +46,7 @@ static void BM_L2Quantization(benchmark::State& state) {
     setupInput(input.data(), length);
 
     for (auto _ : state) {
-        L2Quant::quantize_f32_scale<blockSize>(input.data(), out.data(), scales.data(), length);
+        L2Quant::quantize_f32_scale<BlockSize>(input.data(), out.data(), scales.data(), length);
         benchmark::DoNotOptimize(out);
         benchmark::ClobberMemory();
     }
