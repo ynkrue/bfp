@@ -163,7 +163,6 @@ namespace bfp::cu::kernel::tiled
         if (n == 0) return;
         
         // define gpu layout
-        
         const int num_ctas = (n + THREADS_PER_BLOCK * ITEMS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ITEMS_PER_THREAD); // number of cuda thread blocks
         const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
