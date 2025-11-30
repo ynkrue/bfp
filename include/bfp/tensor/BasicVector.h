@@ -13,7 +13,6 @@
 #include "bfp/cu/kernel/CuBlasKernel.h"
 #endif
 
-
 namespace bfp
 {
 
@@ -28,7 +27,7 @@ namespace bfp
     public:
         // ===== Constructors =====
         constexpr Vector();
-        explicit constexpr Vector(std::size_t length);                                                      // allocate new memory
+        explicit constexpr Vector(std::size_t length, bfp::MemoryType memType = bfp::MemoryType::HOST);     // allocate new memory
         constexpr Vector(std::size_t length, T* external, bfp::MemoryType memType = bfp::MemoryType::HOST); // alias external
         constexpr Vector(std::initializer_list<T> init);                                                    // alloc + copy
 
@@ -84,9 +83,9 @@ namespace bfp
     }
 
     template<typename T>
-    constexpr Vector<T>::Vector(std::size_t length)
+    constexpr Vector<T>::Vector(std::size_t length, bfp::MemoryType memType)
         : length(length),
-          storage(bfp::Memory<T>::alloc(length, bfp::MemoryType::HOST))
+          storage(bfp::Memory<T>::alloc(length, memType))
     {
     }
 
@@ -218,8 +217,8 @@ namespace bfp
     constexpr void Vector<T>::setSize(std::size_t newLength) noexcept
     {
         length = newLength;
-	auto type = storage.memType();
-	storage.free();
+        auto type = storage.memType();
+        storage.free();
         storage = bfp::Memory<T>::alloc(newLength, type);
     }
 
@@ -268,11 +267,11 @@ namespace bfp
             kernel::CBlasKernel<T> kernel;
 
             kernel.dot(length,
-                        storage.ptr(), 1,
-                        other.storage.ptr(), 1,
-                        &result);
+                       storage.ptr(), 1,
+                       other.storage.ptr(), 1,
+                       &result);
         }
-        
+
         return result;
     }
 
