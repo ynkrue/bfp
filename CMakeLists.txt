@@ -3,7 +3,12 @@ cmake_minimum_required(VERSION 3.20)
 project(block-float CXX)
 
 set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
+# turn off annoying cuda terminate warnings (i dont know if these are reasonable)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-terminate")
+# for my beloved arm user
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=core-avx2")
+endif()
 
 find_package(BLAS REQUIRED)
 
@@ -110,5 +115,3 @@ if (TARGET venv)
 else()
     message(STATUS "'venv' target not found — 'readTheDocs' target will not be available.")
 endif()
-
-

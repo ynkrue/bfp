@@ -48,6 +48,77 @@ namespace bfp::kernel
             }
         }
 
+        inline void decode2D(int nrows, int ncols,
+                             const Float8_E4M3* __restrict__ elements,
+                             const float* __restrict__ scales,
+                             const float* __restrict__ biases,
+                             float* __restrict__ out) const
+        {
+            const int blocks_per_row = ncols / BlockSize;
+            const int blocks_per_col = nrows / BlockSize;
+
+            for (int block_row = 0; block_row < blocks_per_col; ++block_row)
+            {
+                for (int block_col = 0; block_col < blocks_per_row; ++block_col)
+                {
+                    int block_index = block_row * blocks_per_row + block_col;
+                    float scale = scales[block_index];
+                    float bias = biases[block_index];
+
+                    int row_start = block_row * BlockSize;
+                    int col_start = block_col * BlockSize;
+
+                    for (int r = 0; r < BlockSize; ++r)
+                    {
+                        for (int c = 0; c < BlockSize; ++c)
+                        {
+                            int global_row = row_start + r;
+                            int global_col = col_start + c;
+                            int out_idx = global_col * nrows + global_row; // column-major output
+
+                            int elem_idx = block_index * (BlockSize * BlockSize) + r * BlockSize + c; // row-major within block
+                            out[out_idx] = static_cast<float>(elements[elem_idx]) * scale + bias;
+                        }
+                    }
+                }
+            }
+        }
+        inline void encode2D(int nrows, int ncols,
+                             const float* __restrict__ in,
+                             const float* __restrict__ scales,
+                             const float* __restrict__ biases,
+                             Float8_E4M3* __restrict__ elements) const
+        {
+            const int blocks_per_row = ncols / BlockSize;
+            const int blocks_per_col = nrows / BlockSize;
+
+            for (int block_row = 0; block_row < blocks_per_col; ++block_row)
+            {
+                for (int block_col = 0; block_col < blocks_per_row; ++block_col)
+                {
+                    int block_index = block_row * blocks_per_row + block_col;
+                    float scale = scales[block_index];
+                    float bias = biases[block_index];
+
+                    int row_start = block_row * BlockSize;
+                    int col_start = block_col * BlockSize;
+
+                    for (int r = 0; r < BlockSize; ++r)
+                    {
+                        for (int c = 0; c < BlockSize; ++c)
+                        {
+                            int global_row = row_start + r;
+                            int global_col = col_start + c;
+                            int in_idx = global_col * nrows + global_row; // column-major input
+
+                            int elem_idx = block_index * (BlockSize * BlockSize) + r * BlockSize + c; // row-major within block
+                            elements[elem_idx] = static_cast<Float8_E4M3>((in[in_idx] - bias) / scale);
+                        }
+                    }
+                }
+            }
+        }
+
     public:
         // ----------------------
         // Level 1: Vector ops
@@ -115,6 +186,69 @@ namespace bfp::kernel
             encode(n, tmp_y, y_scales, y_biases, y_elements);
         }
 
+        virtual void scale2D(int m, int n,
+                             const float* __restrict__ alpha,
+                             Float8_E4M3* __restrict__ x_elements,
+                             float* __restrict__ x_scales,
+                             float* __restrict__ x_biases,
+                             int incx) override
+        {
+            float tmp[n*m]; // stack array
+            decode2D(m,n, x_elements, x_scales, x_biases, tmp);
+            cblas_sscal(m*n, *alpha, tmp, incx);
+            encode2D(m,n, tmp, x_scales, x_biases, x_elements);
+        }
+
+        virtual void axpy2D(int m, int n,
+                            const float* __restrict__ alpha,
+                            const Float8_E4M3* __restrict__ x_elements,
+                            const float* __restrict__ x_scales,
+                            const float* __restrict__ x_biases, int incx,
+                            Float8_E4M3* __restrict__ y_elements,
+                            float* __restrict__ y_scales,
+                            float* __restrict__ y_biases, int incy) override
+        {
+            float tmp_x[n*m], tmp_y[n*m];
+            decode2D(m,n, x_elements, x_scales, x_biases, tmp_x);
+            decode2D(m,n, y_elements, y_scales, y_biases, tmp_y);
+
+            cblas_saxpy(m*n, *alpha, tmp_x, incx, tmp_y, incy);
+
+            encode2D(m,n, tmp_y, y_scales, y_biases, y_elements);
+        }
+
+        virtual void copy2D(int m, int n,
+                            const Float8_E4M3* __restrict__ x_elements,
+                            const float* __restrict__ x_scales,
+                            const float* __restrict__ x_biases, int incx,
+                            Float8_E4M3* __restrict__ y_elements,
+                            float* __restrict__ y_scales,
+                            float* __restrict__ y_biases, int incy) override
+        {
+	  int size = m*n;
+            std::copy_n(x_elements, size, y_elements);
+            std::copy_n(x_scales, size / BlockSize / BlockSize, y_scales);
+            std::copy_n(x_biases, size / BlockSize / BlockSize, y_biases);
+        }
+
+        virtual void swap2D(int m, int n,
+                            Float8_E4M3* __restrict__ x_elements,
+                            float* __restrict__ x_scales,
+                            float* __restrict__ x_biases, int incx,
+                            Float8_E4M3* __restrict__ y_elements,
+                            float* __restrict__ y_scales,
+                            float* __restrict__ y_biases, int incy) override
+        {
+            float tmp_x[n*m], tmp_y[n*m];
+            decode2D(m, n, x_elements, x_scales, x_biases, tmp_x);
+            decode2D(m, n, y_elements, y_scales, y_biases, tmp_y);
+
+            cblas_sswap(m*n, tmp_x, incx, tmp_y, incy);
+
+            encode2D(m, n, tmp_x, x_scales, x_biases, x_elements);
+            encode2D(m, n, tmp_y, y_scales, y_biases, y_elements);
+        }
+
         virtual void dot(int n,
                          const Float8_E4M3* __restrict__ x_elements,
                          const float* __restrict__ x_scales,
@@ -148,10 +282,12 @@ namespace bfp::kernel
                           float* __restrict__ C_scales,
                           float* __restrict__ C_biases, int ldc) override
         {
-            float tmp_A[m * k], tmp_B[k * n], tmp_C[m * n];
-            decode(m * k, A_elements, A_scales, A_biases, tmp_A);
-            decode(k * n, B_elements, B_scales, B_biases, tmp_B);
-            decode(m * n, C_elements, C_scales, C_biases, tmp_C);
+            float* tmp_A = (float*)malloc(sizeof(float) * m * k);
+            float* tmp_B = (float*)malloc(sizeof(float) * n * k);
+            float* tmp_C = (float*)malloc(sizeof(float) * m * n);
+            decode2D(m, k, A_elements, A_scales, A_biases, tmp_A);
+            decode2D(k, n, B_elements, B_scales, B_biases, tmp_B);
+            decode2D(m, n, C_elements, C_scales, C_biases, tmp_C);
 
             cblas_sgemm(kCBlasOrder,
                         toCblasTranspose(transa),
@@ -163,13 +299,16 @@ namespace bfp::kernel
                         *beta,
                         tmp_C, ldc);
 
-            for (int i = 0; i < n / BlockSize; ++i)
+            for (int i = 0; i < n*m / BlockSize/BlockSize; ++i)
             { // For now, set bias manually TODO: Repalce with requantisation
                 C_scales[i] = 1;
                 C_biases[i] = 0;
             }
 
-            encode(m * n, tmp_C, C_scales, C_biases, C_elements);
+            encode2D(m, n, tmp_C, C_scales, C_biases, C_elements);
+            free(tmp_A);
+            free(tmp_B);
+            free(tmp_C);
         }
 
         // ----------------------
@@ -193,7 +332,7 @@ namespace bfp::kernel
             float* tmp_x = (float*)malloc(sizeof(float) * n);
             float* tmp_y = (float*)malloc(sizeof(float) * m);
 
-            decode(m * n, A_elements, A_scales, A_biases, tmp_A);
+            decode2D(m, n, A_elements, A_scales, A_biases, tmp_A);
             decode(n, x_elements, x_scales, x_biases, tmp_x);
             decode(m, y_elements, y_scales, y_biases, tmp_y);
 

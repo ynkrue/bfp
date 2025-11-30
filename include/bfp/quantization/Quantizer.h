@@ -3,12 +3,12 @@
 #include <omp.h>
 
 #include "bfp/scalar/Float8_E4M3.h"
-#include "bfp/Types.h"
+#include "bfp/tensor/BlockVector.h"
+// #include "bfp/Types.h"
 
-#include "bfp/storage/BlockView.h"
 #include <math.h>
 
-#include <span>
+// #include <span>
 
 #if defined(__GNUC__) || defined(__clang__)
 #  define BFP_RESTRICT __restrict__
@@ -48,13 +48,13 @@ namespace bfp::quantization
       Pow2MaxAbs,
     };
 
-    enum ReQuantPolicy
-    {
-      Never,
-      Hybrid, // ?
-      /* TODO */
+//     enum ReQuantPolicy
+//     {
+//       Never,
+//       Hybrid, // ?
+//       /* TODO */
 
-    };
+//     };
 
     template<QuantPolicy Policy>
     struct Quantizer {
@@ -534,7 +534,7 @@ namespace bfp::quantization
         }
       }
 
-      private:
+//       private:
 
     };
 

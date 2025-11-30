@@ -11,6 +11,13 @@
 
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
+#include "bfp/utils.h"
+
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/FP8_CuBlasKernel.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#include <cublas_v2.h>
+#endif
 
 namespace bfp
 {
@@ -67,7 +74,7 @@ namespace bfp
         constexpr std::size_t blockCount() const noexcept;
 
         // ===== Dot product =====
-        constexpr float dot(const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other, bool useBlas = false) const noexcept;
+        constexpr float dot(const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept;
 
         // ===== Value access =====
         constexpr float operator()(std::size_t i) const noexcept
@@ -186,7 +193,7 @@ namespace bfp
     {
         assert(vec.data() != nullptr);
         // TODO: Fill in the definitve function call
-        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+        // quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
@@ -206,7 +213,7 @@ namespace bfp
         storageBias = bfp::Memory<Bias_T>::alloc(static_cast<size_t>(length / BlockSize), bfp::MemoryType::HOST);
 
         // TODO: Fill in the definitve function call
-        quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
+        // quantization::Quantizer<quantization::QuantPolicy::MaxAbs>::quantize_f32_scale_bias<BlockSize>(vec.data(), storageElement.ptr(), storageScale.ptr(), storageBias.ptr(), length);
         return *this;
     }
 
@@ -283,38 +290,5 @@ namespace bfp
     constexpr std::size_t BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::blockCount() const noexcept
     {
         return (length + BlockSize - 1) / BlockSize;
-    }
-
-    // ===== Dot products =====
-    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
-    constexpr float BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::dot(
-        const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other,
-        bool useBlas) const noexcept
-    {
-        assert(length == other.size());
-
-        float result;
-
-        // TODO: to be called via Handler, also perhaps change the selection of function to compile time
-        std::unique_ptr<kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>> kernel;
-
-        if (useBlas)
-        {
-            kernel = std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
-        }
-        else
-        {
-            kernel = std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
-        }
-        kernel->dot(length,
-                    storageElement.ptr(),
-                    storageScale.ptr(),
-                    storageBias.ptr(), 1,
-                    other.storageElement.ptr(),
-                    other.storageScale.ptr(),
-                    other.storageBias.ptr(), 1,
-                    &result);
-
-        return result;
     }
 }
