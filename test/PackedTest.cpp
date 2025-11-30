@@ -112,7 +112,6 @@ TEST(PackedTest, Cast_FP8_to_FP32_AllNan)
     }
 }
 
-
 TEST(PackedTest, Cast_FP8_to_FP32_AllNormalPositiveAlternative)
 {
     std::uniform_real_distribution<float> normalDistrib(1.0, 20.0);
@@ -214,12 +213,10 @@ TEST(PackedTest, Cast_FP8_to_FP32_AllNanAlternative)
     }
 }
 
-
 TEST(PackedTest, hsum256)
 {
     alignas(32) float values[8] = {
-        1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0
-    };
+        1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0};
     __m256 vec = _mm256_load_ps(values);
     float res = PackedE4M3::hsum256PsFast(vec);
 
@@ -247,11 +244,11 @@ TEST(PackedTest, dotPackedBlocks)
     a.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
     b.biases = new (std::align_val_t{32}) float[N / BLOCK_SIZE];
     BlockVector<BLOCK_SIZE, Float8_E4M3, float, float>
-      blockA(N, reinterpret_cast<Float8_E4M3*>(a.elems),
+        blockA(N, reinterpret_cast<Float8_E4M3*>(a.elems),
                a.scales,
                a.biases);
     BlockVector<BLOCK_SIZE, Float8_E4M3, float, float>
-      blockB(N, reinterpret_cast<Float8_E4M3*>(b.elems),
+        blockB(N, reinterpret_cast<Float8_E4M3*>(b.elems),
                b.scales,
                b.biases);
 
@@ -267,10 +264,9 @@ TEST(PackedTest, dotPackedBlocks)
         a.scales[i] = distrib(rng);
         b.scales[i] = distrib(rng);
 
-        a.biases[i] = 0; //biases have to be 0 as Packed vecotr does not implement biases
+        a.biases[i] = 0; // biases have to be 0 as Packed vecotr does not implement biases
         b.biases[i] = 0;
     }
-
 
     float packedRes = PackedE4M3::dotPackedBlocks<BLOCK_SIZE>(a, b, N / BLOCK_SIZE);
     float expected = blockA.dot(blockB);

@@ -86,21 +86,22 @@ namespace
         BFP_CUDA_CHECK(cudaEventCreate(&start));
         BFP_CUDA_CHECK(cudaEventCreate(&stop));
 
-        const auto runKernel = [&]() {
+        const auto runKernel = [&]()
+        {
             BFP_CUDA_CHECK(cudaMemsetAsync(d_res, 0, sizeof(float), stream));
             BFP_CUDA_CHECK(cudaEventRecord(start, stream));
             // bfp::cu::kernel::manual::launchDotKernel(BlockSize,
             // bfp::cu::kernel::tiled::launchDotKernel(BlockSize,
             bfp::cu::kernel::opt::launchDotKernel(BlockSize,
-                                                     static_cast<int>(n),
-                                                     deviceA.elements(),
-                                                     deviceA.scales(),
-                                                     deviceA.biases(),
-                                                     deviceB.elements(),
-                                                     deviceB.scales(),
-                                                     deviceB.biases(),
-                                                     d_res,
-                                                     stream);
+                                                  static_cast<int>(n),
+                                                  deviceA.elements(),
+                                                  deviceA.scales(),
+                                                  deviceA.biases(),
+                                                  deviceB.elements(),
+                                                  deviceB.scales(),
+                                                  deviceB.biases(),
+                                                  d_res,
+                                                  stream);
             BFP_CUDA_CHECK(cudaEventRecord(stop, stream));
             BFP_CUDA_CHECK(cudaEventSynchronize(stop));
             float elapsedMs = 0.0f;

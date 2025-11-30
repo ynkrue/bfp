@@ -10,7 +10,6 @@
 // using MaxAbsQuant = quant::Quantizer<quant::QuantPolicy::MaxAbs>;
 // using L2Quant = quant::Quantizer<quant::QuantPolicy::L2Norm>;
 
-
 // TEST(Quantization, test)
 // {
 //   constexpr int Length = 3 * 4;
@@ -41,7 +40,6 @@
 //   //   }
 //   // }
 // }
-
 
 // TEST(Quantization, test2)
 // {
@@ -118,4 +116,3 @@
 //     }
 //   }
 // }
-

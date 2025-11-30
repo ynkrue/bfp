@@ -624,9 +624,8 @@ TEST(Tensor, BlockOperations)
     EXPECT_NEAR(D(0, 0), 4.f, 2.f);
     EXPECT_NEAR(D(1, 1), 4.f, 2.f);
 
-
     /* Matrix Matrix no longer supported */
-    
+
     // // ----- matrix × matrix -----
     // BlockMatrix<BS, E, float, float> M1(2, 4,
     //                                     {1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f},

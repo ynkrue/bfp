@@ -221,9 +221,9 @@ void RegisterTensorSizes(benchmark::internal::Benchmark* bench)
 //     ->Apply(RegisterTensorSizes<16>);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_CudaManual, 32, bfp::KernelMode::CUDA_MANUAL)
-->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block32")
-->ArgNames({"N", "Block"})
-->Apply(RegisterTensorSizes<32>);
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block32")
+    ->ArgNames({"N", "Block"})
+    ->Apply(RegisterTensorSizes<32>);
 
 // BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_CudaManual, 64, bfp::KernelMode::CUDA_MANUAL)
 //     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block64")
@@ -237,15 +237,15 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_CudaManual, 32, bfp::KernelMode
 
 // ================================================ Tiled Kernel ================================================
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_CudaManual_Tiled, 32, bfp::KernelMode::CUDA_TILED)
-->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Tiled/Block32")
-->ArgNames({"N", "Block"})
-->Apply(RegisterTensorSizes<32>);
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Tiled/Block32")
+    ->ArgNames({"N", "Block"})
+    ->Apply(RegisterTensorSizes<32>);
 
 // ================================================ Optimized Kernel ================================================
 BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_CudaManual_Optimized, 32, bfp::KernelMode::CUDA_OPT)
-->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Optimized/Block32")
-->ArgNames({"N", "Block"})
-->Apply(RegisterTensorSizes<32>);
+    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Optimized/Block32")
+    ->ArgNames({"N", "Block"})
+    ->Apply(RegisterTensorSizes<32>);
 
 // ================================================ Cublas Kernel ================================================
 BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)

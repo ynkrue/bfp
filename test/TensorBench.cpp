@@ -310,15 +310,12 @@ static void BM_tensor_FP8_MatVec(benchmark::State& state)
 // BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 64, bfp::KernelMode::VECTORISE)->Name("Tensor/CPU/Vector_Dot/FP8/64/BlockVector_Vectorise")->RangeMultiplier(2)->Range(256, 524288);
 // #endif
 
-
 // /* Cold Cache */
 // // BENCHMARK_TEMPLATE(BM_tensor_FP32_Vector_DotBlas, true)->Name("Tensor/CPU/Vector_Dot/FP32/Blas")->RangeMultiplier(2)->Range(256, 524288);
 // // #ifdef __AVX2__
 // // BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 128, bfp::KernelMode::VECTORISE, true)->Name("Tensor/CPU/Vector_Dot/FP8/128/BlockVector_Vectorise")->RangeMultiplier(2)->Range(256, 524288);
 // // BENCHMARK_TEMPLATE(BM_tensor_FP8_Vector_Dot, 128, bfp::KernelMode::ALTERNATIVE, true)->Name("Tensor/CPU/Vector_Dot/FP8/128/BlockVector_Vectorise_Alternative")->RangeMultiplier(2)->Range(256, 524288);
 // // #endif
-
-
 
 // // #ifdef __AVX2__
 // // BENCHMARK_TEMPLATE(BM_tensor_FP8_Packed_Vector_Dot,128)->Name("Tensor/CPU/Vector_Dot/FP8/PackedVector_DotPackedBlock")->RangeMultiplier(2)->Range(256, 262144);
