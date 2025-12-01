@@ -71,7 +71,7 @@ namespace bfp
     public:
         // ===== Constructors =====
         constexpr BlockMatrix();
-        constexpr BlockMatrix(std::size_t rows, std::size_t cols); // allocate new memory
+        constexpr BlockMatrix(std::size_t rows, std::size_t cols, bfp::MemoryType memType = bfp::MemoryType::HOST); // allocate new memory
         constexpr BlockMatrix(std::size_t rows, std::size_t cols,
                               Element_T* elements,
                               Scale_T* scales,
@@ -106,7 +106,7 @@ namespace bfp
         constexpr std::size_t rows() const noexcept;
         constexpr std::size_t cols() const noexcept;
         constexpr std::size_t size() const noexcept;       // total elements
-        constexpr std::size_t blockCount() const noexcept; // (Rows*Cols) / BlockSize
+        constexpr std::size_t blockCount() const noexcept; // (Rows*Cols) / BlockSize^2
 
         // ===== Value access =====
         constexpr float operator()(std::size_t row, std::size_t col) const noexcept;
@@ -120,8 +120,8 @@ namespace bfp
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T, typename BlockLayout, typename ElemLayout>
-    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T, BlockLayout, ElemLayout>::BlockMatrix(std::size_t rows, std::size_t cols)
-        : m_rows(rows), m_cols(cols), m_blockRows(rows / BlockSize), m_blockCols(cols / BlockSize), storageElement(bfp::Memory<Element_T>::alloc(rows * cols, bfp::MemoryType::HOST)), storageScale(bfp::Memory<Scale_T>::alloc((rows * cols) / BlockSize, bfp::MemoryType::HOST)), storageBias(bfp::Memory<Bias_T>::alloc((rows * cols) / BlockSize, bfp::MemoryType::HOST))
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T, BlockLayout, ElemLayout>::BlockMatrix(std::size_t rows, std::size_t cols, bfp::MemoryType memType)
+        : m_rows(rows), m_cols(cols), m_blockRows(rows / BlockSize), m_blockCols(cols / BlockSize), storageElement(bfp::Memory<Element_T>::alloc(rows * cols, memType)), storageScale(bfp::Memory<Scale_T>::alloc((rows * cols) / BlockSize, memType)), storageBias(bfp::Memory<Bias_T>::alloc((rows * cols) / BlockSize, memType))
     {
         assert((rows * cols) % BlockSize == 0 && "Total elements must be divisible by BlockSize");
     }

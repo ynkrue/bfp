@@ -60,6 +60,9 @@ namespace bfp::cu::kernel
 
     /**
         * @brief Launches the device kernel that quantizes float data back into Float8 blocks.
+        * 
+        * This function uses the MaxAbs quantization kernel which computes scale factors
+        * from the input data and quantizes elements accordingly.
         */
     void launchEncodeKernel(int blockSize,
                             int n,
