@@ -14,18 +14,18 @@ namespace bfp::cu::kernel
     namespace opt
     {
         inline constexpr int THREADS_PER_BLOCK = 256;
-        inline constexpr int ITEMS_PER_THREAD = 8;
         inline constexpr int WARP_SIZE = 32;
 
-        void launchDotKernel(int blockSize, int n,
-                             const Float8_E4M3* x_elements,
-                             const float* x_scales,
-                             const float* x_biases,
-                             const Float8_E4M3* y_elements,
-                             const float* y_scales,
-                             const float* y_biases,
-                             float* result,
-                             cudaStream_t stream);
+        template<int BlockSize>
+        void launchDotKernelOpt(int n,
+                                const Float8_E4M3* x_elements,
+                                const float* x_scales,
+                                const float* x_biases,
+                                const Float8_E4M3* y_elements,
+                                const float* y_scales,
+                                const float* y_biases,
+                                float* result,
+                                cudaStream_t stream);
     }
 
     template<int BlockSize>
@@ -109,16 +109,15 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
                                            stream_));
 
-            opt::launchDotKernel(BlockSize,
-                                    n,
-                                    x_elements,
-                                    x_scales,
-                                    x_biases,
-                                    y_elements,
-                                    y_scales,
-                                    y_biases,
-                                    deviceResult,
-                                    stream_);
+            opt::launchDotKernelOpt<BlockSize>(n,
+                                               x_elements,
+                                               x_scales,
+                                               x_biases,
+                                               y_elements,
+                                               y_scales,
+                                               y_biases,
+                                               deviceResult,
+                                               stream_);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
                                            deviceResult,

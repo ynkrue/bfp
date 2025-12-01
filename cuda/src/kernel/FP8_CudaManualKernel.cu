@@ -13,15 +13,15 @@ namespace bfp::cu::kernel::manual
      *  Uses a single thread for each dot element. GPU Blocks of BLOCK-Size are created,
      *  but without taking tensor block size into account.
      */
-    __global__ void dotKernel0(int blockSize,
-                              int n,
-                              const f8* __restrict__ x_elements,
-                              const float* __restrict__ x_scales,
-                              const float* __restrict__ x_biases,
-                              const f8* __restrict__ y_elements,
-                              const float* __restrict__ y_scales,
-                              const float* __restrict__ y_biases,
-                              float* __restrict__ result)
+    template<int BlockSize>
+    __global__ void dotKernel0(int n,
+                               const f8* __restrict__ x_elements,
+                               const float* __restrict__ x_scales,
+                               const float* __restrict__ x_biases,
+                               const f8* __restrict__ y_elements,
+                               const float* __restrict__ y_scales,
+                               const float* __restrict__ y_biases,
+                               float* __restrict__ result)
     {
         extern __shared__ float cta_sum[];
 
@@ -31,7 +31,7 @@ namespace bfp::cu::kernel::manual
         if (i >= n) {
             result[tid] = 0;
         } else {
-            int tb_id = i / blockSize;
+            int tb_id = i / BlockSize;
             float x = static_cast<float>(x_elements[i]);
             float y = static_cast<float>(y_elements[i]);
             cta_sum[tid] = (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -54,15 +54,15 @@ namespace bfp::cu::kernel::manual
     }
 
     // reduce warp divergence
-    __global__ void dotKernel1(int blockSize,
-                              int n,
-                              const f8* __restrict__ x_elements,
-                              const float* __restrict__ x_scales,
-                              const float* __restrict__ x_biases,
-                              const f8* __restrict__ y_elements,
-                              const float* __restrict__ y_scales,
-                              const float* __restrict__ y_biases,
-                              float* __restrict__ result)
+    template<int BlockSize>
+    __global__ void dotKernel1(int n,
+                               const f8* __restrict__ x_elements,
+                               const float* __restrict__ x_scales,
+                               const float* __restrict__ x_biases,
+                               const f8* __restrict__ y_elements,
+                               const float* __restrict__ y_scales,
+                               const float* __restrict__ y_biases,
+                               float* __restrict__ result)
     {
         extern __shared__ float cta_sum[];
 
@@ -72,7 +72,7 @@ namespace bfp::cu::kernel::manual
         if (i >= n) {
             cta_sum[tid] = 0;
         } else {
-            int tb_id = i / blockSize;
+            int tb_id = i / BlockSize;
             float x = static_cast<float>(x_elements[i]);
             float y = static_cast<float>(y_elements[i]);
             cta_sum[tid] = (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -94,15 +94,15 @@ namespace bfp::cu::kernel::manual
     }
 
     // reduce bank conflicts
-    __global__ void dotKernel2(int blockSize,
-                              int n,
-                              const f8* __restrict__ x_elements,
-                              const float* __restrict__ x_scales,
-                              const float* __restrict__ x_biases,
-                              const f8* __restrict__ y_elements,
-                              const float* __restrict__ y_scales,
-                              const float* __restrict__ y_biases,
-                              float* __restrict__ result)
+    template<int BlockSize>
+    __global__ void dotKernel2(int n,
+                               const f8* __restrict__ x_elements,
+                               const float* __restrict__ x_scales,
+                               const float* __restrict__ x_biases,
+                               const f8* __restrict__ y_elements,
+                               const float* __restrict__ y_scales,
+                               const float* __restrict__ y_biases,
+                               float* __restrict__ result)
     {
         extern __shared__ float cta_sum[];
 
@@ -112,7 +112,7 @@ namespace bfp::cu::kernel::manual
         if (i >= n) {
             cta_sum[tid] = 0;
         } else {
-            int tb_id = i / blockSize;
+            int tb_id = i / BlockSize;
             float x = static_cast<float>(x_elements[i]);
             float y = static_cast<float>(y_elements[i]);
             cta_sum[tid] = (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -128,11 +128,12 @@ namespace bfp::cu::kernel::manual
             __syncthreads();
         }
 
-        // if (tid == 0) cta_sums[blockIdx.x] = cta_sum[0];
-        if (tid == 0) atomicAdd(cta_sums, cta_sum[0]);
+        // if (tid == 0) result[blockIdx.x] = cta_sum[0];
+        if (tid == 0) atomicAdd(result, cta_sum[0]);
     }
 
-    void launchDotKernelManual(int blockSize, int n,
+    template<int BlockSize>
+    void launchDotKernelManual(int n,
                                const Float8_E4M3* x_elements,
                                const float* x_scales,
                                const float* x_biases,
@@ -150,11 +151,10 @@ namespace bfp::cu::kernel::manual
         const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         // per cuda thread block recuction
-        // float* cta_sums;
-        // BFP_CUDA_CHECK(cudaMalloc(&cta_sums, num_ctas * sizeof(float)));
+        // float* result;
+        // BFP_CUDA_CHECK(cudaMalloc(&result, num_ctas * sizeof(float)));
 
-        dotKernel2<<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(
-            blockSize,
+        dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(
             n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
             detail::toDevicePtr(y_elements), y_scales, y_biases,
@@ -162,6 +162,8 @@ namespace bfp::cu::kernel::manual
         // reduce<<<>>>();
         BFP_CUDA_CHECK(cudaGetLastError());
     }
+
+    // ========================================================= GEMV =========================================================
 
     /**
      * @brief Manual naive matrix-vector multiplication y = Ax.
@@ -182,8 +184,8 @@ namespace bfp::cu::kernel::manual
                                      const float* beta,
                                      float* result)
     {
-        const int blocks_dim_m = m / BlockSize;
-        const int blocks_dim_n = n / BlockSize;
+        // const int blocks_dim_m = m / BlockSize; // use gridDim.x and .y
+        // const int blocks_dim_n = n / BlockSize;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
 
@@ -265,7 +267,114 @@ namespace bfp::cu::kernel::manual
     }
 
     // Instatiate some sizes to be used from gcc
+    // template DOT
+    template void launchDotKernelManual<2>(int,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*,
+                                           cudaStream_t);
+    template void launchDotKernelManual<4>(int,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*,
+                                           cudaStream_t);
+    template void launchDotKernelManual<8>(int,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*,
+                                           cudaStream_t);
+    template void launchDotKernelManual<16>(int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*,
+                                            cudaStream_t);
+    template void launchDotKernelManual<32>(int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*,
+                                            cudaStream_t);
+    template void launchDotKernelManual<64>(int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*,
+                                            cudaStream_t);
+    template void launchDotKernelManual<128>(int,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             float*,
+                                             cudaStream_t);
+    template void launchDotKernelManual<256>(int,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             float*,
+                                             cudaStream_t);
+    
+    // template GEMV
     template void launchGEMVKernelManual<2>(bfp::kernel::KernelMatOp,
+                                            int, int,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            int,
+                                            const float*,
+                                            Float8_E4M3*,
+                                            float*,
+                                            float*,
+                                            int);
+    template void launchGEMVKernelManual<4>(bfp::kernel::KernelMatOp,
+                                            int, int,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            int,
+                                            const float*,
+                                            Float8_E4M3*,
+                                            float*,
+                                            float*,
+                                            int);
+    template void launchGEMVKernelManual<8>(bfp::kernel::KernelMatOp,
                                             int, int,
                                             const float*,
                                             const Float8_E4M3*,

@@ -8,96 +8,98 @@ namespace bfp::cu::kernel::opt
     /**
      * @brief Manual naive block vector dot product.
      *
-     * Reduction optimization as in the recitation session.
-     * Parallel layout:
-     *  CUDA thread block handles multiple tensor blocks,
-     *  depending on the blocksize.
-     *  Reduce dot product of the cuda thread block in shared memory.
-     *  Process multiple elements for each thread.
-     */
-    __global__ void dotKernel0(int blockSize,
-                              int n,
-                              const f8* __restrict__ x_elements,
-                              const float* __restrict__ x_scales,
-                              const float* __restrict__ x_biases,
-                              const f8* __restrict__ y_elements,
-                              const float* __restrict__ y_scales,
-                              const float* __restrict__ y_biases,
-                              float* __restrict__ cta_sums)
+     * Reduction optimization
+
+     * TODO: fix for 2 and 4 blocksizes
+    */
+    template<int BlockSize>
+    __global__ void dotKernel0(int n,
+                               const f8* __restrict__ x_elements,
+                               const float4* __restrict__ x_scales_vec,
+                               const float4* __restrict__ x_biases_vec,
+                               const f8* __restrict__ y_elements,
+                               const float4* __restrict__ y_scales_vec,
+                               const float4* __restrict__ y_biases_vec,
+                               float* __restrict__ result)
     {
         extern __shared__ float cta_sum[];
 
-        int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ITEMS_PER_THREAD + threadIdx.x;
+        const int tid = threadIdx.x;
+        const int lane = tid & (WARP_SIZE - 1);     // lane for threads local to eac warp
+        const int local_warp_id = tid / WARP_SIZE;  // warp id inside current cta
+        const int warps_per_cta = blockDim.x / WARP_SIZE;
+        const int global_warp_id = blockIdx.x * warps_per_cta + local_warp_id;
+        
+        const int tb_base_id = global_warp_id * 4;       // each warp handles 4 tensor blocks
+        const int lanes_per_tb = WARP_SIZE / 4;          // 8 lanes per tensor block
+        const int lane_in_tb   = lane % lanes_per_tb;
+        const int tb_group     = lane / lanes_per_tb;    // which of the 4 blocks in the warp
+        const int tb_id        = tb_base_id + tb_group;
+        const int elem_base    = tb_id * BlockSize;
 
+        // vectorized loads of metadata
+        float4 x_scale4 = make_float4(0.f, 0.f, 0.f, 0.f);
+        float4 x_bias4  = make_float4(0.f, 0.f, 0.f, 0.f);
+        float4 y_scale4 = make_float4(0.f, 0.f, 0.f, 0.f);
+        float4 y_bias4  = make_float4(0.f, 0.f, 0.f, 0.f);
+        if (lane == 0) {
+            x_scale4 = x_scales_vec[global_warp_id];
+            x_bias4 = x_biases_vec[global_warp_id];
+            y_scale4 = y_scales_vec[global_warp_id];
+            y_bias4 = y_biases_vec[global_warp_id];
+        }
+        
+        // distribute across warp with shuffles
+        unsigned int mask = __activemask();
+        x_scale4.x = __shfl_sync(mask, x_scale4.x, 0);
+        x_scale4.y = __shfl_sync(mask, x_scale4.y, 0);
+        x_scale4.z = __shfl_sync(mask, x_scale4.z, 0);
+        x_scale4.w = __shfl_sync(mask, x_scale4.w, 0);
+        
+        x_bias4.x = __shfl_sync(mask, x_bias4.x, 0);
+        x_bias4.y = __shfl_sync(mask, x_bias4.y, 0);
+        x_bias4.z = __shfl_sync(mask, x_bias4.z, 0);
+        x_bias4.w = __shfl_sync(mask, x_bias4.w, 0);
+        
+        y_scale4.x = __shfl_sync(mask, y_scale4.x, 0);
+        y_scale4.y = __shfl_sync(mask, y_scale4.y, 0);
+        y_scale4.z = __shfl_sync(mask, y_scale4.z, 0);
+        y_scale4.w = __shfl_sync(mask, y_scale4.w, 0);
+        
+        y_bias4.x = __shfl_sync(mask, y_bias4.x, 0);
+        y_bias4.y = __shfl_sync(mask, y_bias4.y, 0);
+        y_bias4.z = __shfl_sync(mask, y_bias4.z, 0);
+        y_bias4.w = __shfl_sync(mask, y_bias4.w, 0);
+
+        float xs = reinterpret_cast<float*>(&x_scale4)[tb_group];
+        float xb = reinterpret_cast<float*>(&x_bias4)[tb_group];
+        float ys = reinterpret_cast<float*>(&y_scale4)[tb_group];
+        float yb = reinterpret_cast<float*>(&y_bias4)[tb_group];
+
+        // strided loop over tensorblocks with 4 groups
         float val = 0.0f;
-
-        #pragma unroll
-        for (unsigned int j = 0; j < ITEMS_PER_THREAD; ++j) {
-            int idx = i + j * blockDim.x;
-            if (idx < n) {
-                int tb_id = idx / blockSize;
-                    float x = static_cast<float>(x_elements[idx]);
-                    float y = static_cast<float>(y_elements[idx]);
-                    val += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
-            }
+        for (int elem = lane_in_tb; elem < BlockSize; elem += lanes_per_tb) {
+            int idx = elem_base + elem;
+            if (idx >= n) break;    // tail gurad
+            float x = static_cast<float>(x_elements[idx]);
+            float y = static_cast<float>(y_elements[idx]);
+            val += (xs * x + xb) * (ys * y + yb);
         }
         __syncthreads();
 
-        // reduce within each warp, only lane 0 write to smem
         val = detail::warpReduceSum(val);
-        if ((tid & 31) == 0) cta_sum[tid >> 5] = val;
+        if ((tid & 31) == 0) cta_sum[local_warp_id] = val;
         __syncthreads();
 
         // reduce across warps
-        float warp_val = (tid < blockDim.x / WARP_SIZE) ? cta_sum[tid] : 0.0f;
+        float warp_val = (tid < warps_per_cta) ? cta_sum[tid] : 0.0f;
         warp_val = detail::warpReduceSum(warp_val);
-        // if (tid == 0) cta_sums[blockIdx.x] = warp_val;
-        if (tid == 0) atomicAdd(cta_sums, warp_val);
+        // if (tid == 0) result[blockIdx.x] = warp_val;
+        if (tid == 0) atomicAdd(result, warp_val);
     }
 
-    __global__ void dotKernel1(int blockSize,
-                              int n,
-                              const f8* __restrict__ x_elements,
-                              const float* __restrict__ x_scales,
-                              const float* __restrict__ x_biases,
-                              const f8* __restrict__ y_elements,
-                              const float* __restrict__ y_scales,
-                              const float* __restrict__ y_biases,
-                              float* __restrict__ cta_sums)
-    {
-        extern __shared__ float cta_sum[];
-
-        int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ITEMS_PER_THREAD + threadIdx.x;
-
-        float val = 0.0f;
-
-        #pragma unroll
-        for (unsigned int j = 0; j < ITEMS_PER_THREAD; ++j) {
-            int idx = i + j * blockDim.x;
-            if (idx < n) {
-                int tb_id = idx / blockSize;
-                    float x = static_cast<float>(x_elements[idx]);
-                    float y = static_cast<float>(y_elements[idx]);
-                    val += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
-            }
-        }
-        __syncthreads();
-
-        // reduce within each warp, only lane 0 write to smem
-        val = detail::warpReduceSum(val);
-        if ((tid & 31) == 0) cta_sum[tid >> 5] = val;
-        __syncthreads();
-
-        // reduce across warps
-        float warp_val = (tid < blockDim.x / WARP_SIZE) ? cta_sum[tid] : 0.0f;
-        warp_val = detail::warpReduceSum(warp_val);
-        // if (tid == 0) cta_sums[blockIdx.x] = warp_val;
-        if (tid == 0) atomicAdd(cta_sums, warp_val);
-    }
-
-    void launchDotKernel(int blockSize, int n,
+    template<int BlockSize>
+    void launchDotKernelOpt(int n,
                          const Float8_E4M3* x_elements,
                          const float* x_scales,
                          const float* x_biases,
@@ -110,21 +112,100 @@ namespace bfp::cu::kernel::opt
         if (n == 0) return;
         
         // define gpu layout
-        const int num_ctas = (n + THREADS_PER_BLOCK * ITEMS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ITEMS_PER_THREAD); // number of cuda thread blocks
+        const int num_ctas = (n + THREADS_PER_BLOCK * 4 - 1) / (THREADS_PER_BLOCK * 4); // number of cuda thread blocks
         const int shared_bytes = (THREADS_PER_BLOCK/WARP_SIZE) * sizeof(float);
 
         // per cuda thread block recuction
-        // float* cta_sums;
-        // BFP_CUDA_CHECK(cudaMalloc(&cta_sums, num_ctas * sizeof(float)));
+        // float* result;
+        // BFP_CUDA_CHECK(cudaMalloc(&result, num_ctas * sizeof(float)));
 
-        dotKernel0<<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(
-            blockSize,
+        dotKernel0<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(
             n,
-            detail::toDevicePtr(x_elements), x_scales, x_biases,
-            detail::toDevicePtr(y_elements), y_scales, y_biases,
+            detail::toDevicePtr(x_elements),
+            detail::toPackedDevicePtr(x_scales),
+            detail::toPackedDevicePtr(x_biases),
+            detail::toDevicePtr(y_elements),
+            detail::toPackedDevicePtr(y_scales),
+            detail::toPackedDevicePtr(y_biases),
             result);
-            // cta_sums);
         // reduce<<<>>>();
         BFP_CUDA_CHECK(cudaGetLastError());
     }
+
+    // Instatiate some sizes to be used from gcc
+    // template DOT
+    template void launchDotKernelOpt<2>(int,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*,
+                                           cudaStream_t);
+    template void launchDotKernelOpt<4>(int,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*,
+                                           cudaStream_t);
+    template void launchDotKernelOpt<8>(int,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*,
+                                           cudaStream_t);
+    template void launchDotKernelOpt<16>(int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*,
+                                            cudaStream_t);
+    template void launchDotKernelOpt<32>(int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*,
+                                            cudaStream_t);
+    template void launchDotKernelOpt<64>(int,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*,
+                                            cudaStream_t);
+    template void launchDotKernelOpt<128>(int,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             float*,
+                                             cudaStream_t);
+    template void launchDotKernelOpt<256>(int,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             const Float8_E4M3*,
+                                             const float*,
+                                             const float*,
+                                             float*,
+                                             cudaStream_t);
+    
+
 }

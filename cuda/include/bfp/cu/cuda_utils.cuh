@@ -23,17 +23,6 @@ namespace bfp::cu::kernel::detail
         return val;
     }
 
-    __device__ __forceinline__ void warpReduceRegister(float* cta_sum, int tid) {
-#if defined(__CUDA_ARCH__)
-        if (tid < 32) {
-            float val = cta_sum[tid] + cta_sum[tid + 32];
-            val = warpReduceSum(val);
-            if (tid == 0) cta_sum[0] = val;
-        }
-#endif
-    }
-
-
     __device__ __forceinline__ void warpReduceShared(float* cta_sum, int tid)
     {
 #if defined(__CUDA_ARCH__)
@@ -63,5 +52,17 @@ namespace bfp::cu::kernel::detail
     {
         static_assert(sizeof(f8) == sizeof(bfp::Float8_E4M3));
         return reinterpret_cast<f8*>(ptr);
+    }
+
+    __host__ __device__ inline const float4* toPackedDevicePtr(const float* ptr)
+    {
+        static_assert(sizeof(float4) == sizeof(float) * 4);
+        return reinterpret_cast<const float4*>(ptr);
+    }
+
+    __host__ __device__ inline float4* toPackedDevicePtr(float* ptr)
+    {
+        static_assert(sizeof(float4) == sizeof(float) * 4);
+        return reinterpret_cast<float4*>(ptr);
     }
 }

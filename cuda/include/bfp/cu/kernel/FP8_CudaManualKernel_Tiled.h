@@ -15,8 +15,10 @@ namespace bfp::cu::kernel
     {
         inline constexpr int THREADS_PER_BLOCK = 256;
         inline constexpr int ITEMS_PER_THREAD = 4;
+        inline constexpr int WARP_SIZE = 32;
 
-        void launchDotKernel(int blockSize, int n,
+        template<int BlockSize>
+        void launchDotKernelTiled(int n,
                              const Float8_E4M3* x_elements,
                              const float* x_scales,
                              const float* x_biases,
@@ -108,16 +110,15 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
                                            stream_));
 
-            tiled::launchDotKernel(BlockSize,
-                                    n,
-                                    x_elements,
-                                    x_scales,
-                                    x_biases,
-                                    y_elements,
-                                    y_scales,
-                                    y_biases,
-                                    deviceResult,
-                                    stream_);
+            tiled::launchDotKernelTiled<BlockSize>(n,
+                                                   x_elements,
+                                                   x_scales,
+                                                   x_biases,
+                                                   y_elements,
+                                                   y_scales,
+                                                   y_biases,
+                                                   deviceResult,
+                                                   stream_);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
                                            deviceResult,

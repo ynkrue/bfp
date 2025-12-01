@@ -90,9 +90,9 @@ namespace
         {
             BFP_CUDA_CHECK(cudaMemsetAsync(d_res, 0, sizeof(float), stream));
             BFP_CUDA_CHECK(cudaEventRecord(start, stream));
-            // bfp::cu::kernel::manual::launchDotKernel(BlockSize,
-            // bfp::cu::kernel::tiled::launchDotKernel(BlockSize,
-            bfp::cu::kernel::opt::launchDotKernel(BlockSize,
+            // bfp::cu::kernel::manual::launchDotKernelManual<BlockSize>(
+            bfp::cu::kernel::tiled::launchDotKernelTiled<BlockSize>(
+            // bfp::cu::kernel::opt::launchDotKernelOpt<BlockSize>(
                                                   static_cast<int>(n),
                                                   deviceA.elements(),
                                                   deviceA.scales(),

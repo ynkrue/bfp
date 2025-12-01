@@ -15,7 +15,8 @@ namespace bfp::cu::kernel
     {
         inline constexpr int THREADS_PER_BLOCK = 256;
 
-        void launchDotKernelManual(int blockSize, int n,
+        template<int BlockSize>
+        void launchDotKernelManual(int n,
                                    const Float8_E4M3* x_elements,
                                    const float* x_scales,
                                    const float* x_biases,
@@ -122,16 +123,15 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
                                            stream_));
 
-            manual::launchDotKernelManual(BlockSize,
-                                          n,
-                                          x_elements,
-                                          x_scales,
-                                          x_biases,
-                                          y_elements,
-                                          y_scales,
-                                          y_biases,
-                                          deviceResult,
-                                          stream_);
+            manual::launchDotKernelManual<BlockSize>(n,
+                                                     x_elements,
+                                                     x_scales,
+                                                     x_biases,
+                                                     y_elements,
+                                                     y_scales,
+                                                     y_biases,
+                                                     deviceResult,
+                                                     stream_);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
                                            deviceResult,
@@ -179,20 +179,19 @@ namespace bfp::cu::kernel
                           float* y_scales,
                           float* y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
-	  detail::launchGEMVKernelManual<BlockSize>(trans,
-                                              m, n,
-                                              alpha,
-                                              A_elements,
-                                              A_scales,
-                                              A_biases, lda,
-                                              x_elements,
-                                              x_scales,
-                                              x_biases, incx,
-                                              beta,
-                                              y_elements,
-                                              y_scales,
-                                              y_biases, incy);
+        manual::launchGEMVKernelManual<BlockSize>(trans,
+                                                  m, n,
+                                                  alpha,
+                                                  A_elements,
+                                                  A_scales,
+                                                  A_biases, lda,
+                                                  x_elements,
+                                                  x_scales,
+                                                  x_biases, incx,
+                                                  beta,
+                                                  y_elements,
+                                                  y_scales,
+                                                  y_biases, incy);
         }
 
         // ----------------------
