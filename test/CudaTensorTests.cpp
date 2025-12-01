@@ -1,4 +1,5 @@
 #include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BlockOperations.h"
 #include "bfp/tensor/BasicVector.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/utils.h"
@@ -82,7 +83,7 @@ namespace
     }
 }
 
-TEST(BlockVectorCuda, DotMatchesHostReference)
+TEST(BlockVectorCuda, DotMatchesHostCublasKernel)
 {
     std::mt19937 rng(42);
     std::uniform_real_distribution<float> dist(-5.0f, 5.0f);
@@ -100,16 +101,17 @@ TEST(BlockVectorCuda, DotMatchesHostReference)
     fillBlockVector(hostA, valuesA);
     fillBlockVector(hostB, valuesB);
 
-    // CPU result for reference
-    const float expected = hostA.dot(hostB, /*useBlas=*/false);
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+    const float expected = hostA.dot(hostB);
 
     BlockVec deviceA(N, bfp::MemoryType::DEVICE);
     BlockVec deviceB(N, bfp::MemoryType::DEVICE);
     copyHostToDevice(hostA, deviceA);
     copyHostToDevice(hostB, deviceB);
 
-    // Run device dot (kernel selection should pick CUDA backend for device memory)
-    const float result = deviceA.dot(deviceB, /*useBlas=*/true);
+    bfp::setKernelMode(bfp::KernelMode::CUBLAS);
+    const float result = deviceA.dot(deviceB);
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
 
     const float tol = 1e-3f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
@@ -133,20 +135,23 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel)
     fillBlockVector(hostA, valuesA);
     fillBlockVector(hostB, valuesB);
 
-    const float expected = hostA.dot(hostB, /*useBlas=*/false);
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    const float expected = hostA.dot(hostB);
 
     BlockVec deviceA(N, bfp::MemoryType::DEVICE);
     BlockVec deviceB(N, bfp::MemoryType::DEVICE);
     copyHostToDevice(hostA, deviceA);
     copyHostToDevice(hostB, deviceB);
 
-    const float result = deviceA.dot(deviceB, /*useBlas=*/false);
+    bfp::setKernelMode(bfp::KernelMode::CUDA_MANUAL);
+    const float result = deviceA.dot(deviceB);
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
 
     const float tol = 2e-3f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
 }
 
-TEST(VectorCuda, DotMatchesHostReference)
+TEST(VectorCuda, DotMatchesHostCublasKernel)
 {
     std::mt19937 rng(1337);
     std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
@@ -179,7 +184,7 @@ TEST(VectorCuda, DotMatchesHostReference)
 
 #else
 
-TEST(BlockVectorCuda, DotMatchesHostReference)
+TEST(BlockVectorCuda, DotMatchesHostCublasKernel)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA dot test.";
 }
@@ -189,7 +194,7 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel)
     GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA manual dot test.";
 }
 
-TEST(VectorCuda, DotMatchesHostReference)
+TEST(VectorCuda, DotMatchesHostCublasKernel)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping Vector CUDA dot test.";
 }

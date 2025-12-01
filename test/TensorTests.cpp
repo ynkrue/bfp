@@ -361,7 +361,7 @@ TEST(Tensor, MatrixVectorMultiplication)
 
 TEST(Tensor, MatrixMatrixMultiplication)
 {
-    bfp::Matrix<float> A = {{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}}; // 2x3
+    bfp::Matrix<float> A = {{1.f, 2.f, 3.f}, {4.f, 5.f, 6.f}};      // 2x3
     bfp::Matrix<float> B = {{7.f, 8.f}, {9.f, 10.f}, {11.f, 12.f}}; // 3x2
 
     bfp::Matrix<float> C = A * B; // 2x2 result
@@ -431,33 +431,78 @@ TEST(Tensor, BlockVector)
     EXPECT_EQ(e.size(), 0) << "Move assignment: moved-from vector not empty";
 }
 
+TEST(Tensor, BlockVec_Dot_Block128_Manual)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BlockSize = 128;
+
+    const int N = 256; // total Elements (multiple of BlockSize)
+    const int blocks_per_dim = N / BlockSize;
+
+    // --- Allocate BlockMatrix and BlockVector ---
+    BlockVector<BlockSize, E, float, float> x(N);
+    BlockVector<BlockSize, E, float, float> y(N);
+
+    // --- Initialize vector x to 2 ---
+    for (int b = 0; b < blocks_per_dim; ++b)
+    {
+        int block_start = b * BlockSize;
+        for (int i = 0; i < BlockSize; ++i)
+        {
+            x.elements()[b * BlockSize + i] = 1.f;
+        }
+        x.scales()[b] = 1.f;
+        x.biases()[b] = 1.f;
+    }
+
+    // --- Initialize vector x to 4 ---
+    for (int b = 0; b < blocks_per_dim; ++b)
+    {
+        int block_start = b * BlockSize;
+        for (int i = 0; i < BlockSize; ++i)
+        {
+            y.elements()[b * BlockSize + i] = 2.f;
+        }
+        y.scales()[b] = 2.f;
+        y.biases()[b] = 0.f;
+    }
+
+    // --- Perform matrix-vector product ---
+    float result = x.dot(y);
+    // --- Verify results ---
+
+    EXPECT_NEAR(result, N * 2 * 4, 0.1f)
+        << "Failed Block Dot product";
+}
+
 TEST(Tensor, BlockMatrix)
 {
     // --- Test initializer-list constructor ---
     bfp::BlockMatrix<2, float, double, double> a(2, 2,
                                                  {1.f, 2.f, 3.f, 4.f}, // elements
-                                                 {0.5, 1.0},           // scales (2 blocks)
-                                                 {1.0, -1.0}           // biases (2 blocks)
+                                                 {0.5},                // scales (1 blocks)
+                                                 {1.0}                 // biases (1 blocks)
     );
 
     EXPECT_FLOAT_EQ(a(0, 0), 1.f * 0.5 + 1.0) << "Error in block computation";
-    EXPECT_FLOAT_EQ(a(1, 0), 2.f * 0.5 + 1.0) << "Error in block computation";
-    EXPECT_FLOAT_EQ(a(0, 1), 3.f * 1.0 - 1.0) << "Error in block computation";
-    EXPECT_FLOAT_EQ(a(1, 1), 4.f * 1.0 - 1.0) << "Error in block computation";
+    EXPECT_FLOAT_EQ(a(0, 1), 2.f * 0.5 + 1.0) << "Error in block computation";
+    EXPECT_FLOAT_EQ(a(1, 0), 3.f * 0.5 + 1.0) << "Error in block computation";
+    EXPECT_FLOAT_EQ(a(1, 1), 4.f * 0.5 + 1.0) << "Error in block computation";
 
     EXPECT_EQ(a.size(), 4) << "Error Wrong Size";
     EXPECT_EQ(a.rows(), 2) << "Error Wrong rows";
     EXPECT_EQ(a.cols(), 2) << "Error Wrong cols";
-    EXPECT_EQ(a.blockCount(), 2) << "Error Wrong block count";
+    EXPECT_EQ(a.blockCount(), 1) << "Error Wrong block count";
 
     // --- Test element access ---
     a.elements()[0] = 10.f;
     EXPECT_FLOAT_EQ(a.elements()[0], 10.f) << "Error in elements() access";
 
     // --- Test scales/biases access ---
-    a.scales()[1] = 2.0;
-    a.biases()[1] = 3.0;
-    EXPECT_FLOAT_EQ(a(0, 1), 3.f * 2.0 + 3.0) << "Error in scales/biases update";
+    a.scales()[0] = 2.0;
+    a.biases()[0] = 3.0;
+    EXPECT_FLOAT_EQ(a(0, 1), 2.f * 2.0 + 3.0) << "Error in scales/biases update";
 
     // --- Test copy constructor (alias) ---
     auto b = a;
@@ -486,8 +531,8 @@ TEST(Tensor, BlockMatrix)
 
     // --- Test raw pointer aliasing ---
     float rawElements[4] = {1.f, 2.f, 3.f, 4.f};
-    double rawScales[2] = {1.0, 2.0};
-    double rawBiases[2] = {0.5, -0.5};
+    double rawScales[1] = {1.0};
+    double rawBiases[1] = {0.5};
 
     bfp::BlockMatrix<2, float, double, double> f(2, 2, rawElements, rawScales, rawBiases);
     EXPECT_FLOAT_EQ(f(0, 0), 1.f * 1.0 + 0.5);
@@ -508,3 +553,277 @@ TEST(Tensor, BlockMatrix)
 #endif
 }
 
+TEST(Tensor, BlockOperations)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BS = 2;
+
+    // Simple BlockVectors (2 blocks = 4 elements)
+    BlockVector<BS, E, float, float> a(
+        {1.f, 2.f, 3.f, 4.f},
+        {1.f, 2.f},
+        {0.f, 1.f});
+    BlockVector<BS, E, float, float> b(
+        {0.5f, 1.f, 1.5f, 2.f},
+        {1.f, 2.f},
+        {0.f, 1.f});
+
+    // ----- operator+ -----
+    BlockVector<BS, E, float, float> c = a + b;
+    EXPECT_FLOAT_EQ(c(0), a(0) + b(0));
+    EXPECT_FLOAT_EQ(c(1), a(1) + b(1));
+    EXPECT_FLOAT_EQ(c(2), a(2) + b(2));
+    EXPECT_FLOAT_EQ(c(3), a(3) + b(3));
+
+    // ----- operator- -----
+    BlockVector<BS, E, float, float> d = a - b;
+    EXPECT_FLOAT_EQ(d(0), a(0) - b(0));
+    EXPECT_FLOAT_EQ(d(1), a(1) - b(1));
+    EXPECT_FLOAT_EQ(d(2), a(2) - b(2));
+    EXPECT_FLOAT_EQ(d(3), a(3) - b(3));
+
+    // ----- operator+= -----
+    BlockVector<BS, E, float, float> e(
+        {1.f, 2.f, 3.f, 4.f},
+        {1.f, 2.f},
+        {0.f, 1.f}); // Same as a, but not alias
+    e += b;
+    EXPECT_FLOAT_EQ(e(0), a(0) + b(0));
+    EXPECT_FLOAT_EQ(e(3), a(3) + b(3));
+
+    // ----- operator-= -----
+    BlockVector<BS, E, float, float> f(
+        {1.f, 2.f, 3.f, 4.f},
+        {1.f, 2.f},
+        {0.f, 1.f}); // Same as a, but not alias
+    f -= b;
+    EXPECT_FLOAT_EQ(f(0), a(0) - b(0));
+    EXPECT_FLOAT_EQ(f(3), a(3) - b(3));
+
+    // ----- scalar * vector -----
+    BlockVector<BS, E, float, float> g = 2.0f * a;
+    EXPECT_NEAR(g(0), 2.0f * a(0), 2.f);
+    EXPECT_NEAR(g(3), 2.0f * a(3), 2.f);
+
+    // ----- matrix + matrix -----
+    BlockMatrix<BS, E, float, float> A(2, 2,
+                                       {1.f, 2.f, 3.f, 4.f},
+                                       {1.f},
+                                       {0.f});
+    BlockMatrix<BS, E, float, float> B(2, 2,
+                                       {5.f, 6.f, 7.f, 8.f},
+                                       {1.f},
+                                       {0.f});
+
+    auto C = A + B;
+    EXPECT_NEAR(C(0, 0), 6.f, 2.f);
+    EXPECT_NEAR(C(1, 1), 12.f, 2.f);
+
+    auto D = B - A;
+    EXPECT_NEAR(D(0, 0), 4.f, 2.f);
+    EXPECT_NEAR(D(1, 1), 4.f, 2.f);
+
+
+    /* Matrix Matrix no longer supported */
+    
+    // // ----- matrix × matrix -----
+    // BlockMatrix<BS, E, float, float> M1(2, 4,
+    //                                     {1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f},
+    //                                     {1.f, 1.f},
+    //                                     {0.f, 0.f});
+    // BlockMatrix<BS, E, float, float> M2(4, 2,
+    //                                     {1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 7.f, 8.f},
+    //                                     {1.f, 1.f},
+    //                                     {0.f, 0.f});
+
+    // auto M3 = M1 * M2;
+
+    // // Expected result from float math
+    // EXPECT_NEAR(M3(0, 0), 30.f, 2.f);
+    // EXPECT_NEAR(M3(0, 1), 70.f, 2.f);
+
+    // ----- matrix × vector -----
+    BlockVector<BS, E, float, float> x(
+        {5.f, 7.f},
+        {1.f},
+        {0.f});
+    BlockMatrix<BS, E, float, float> H(2, 2,
+                                       {1.f, 2.f, 3.f, 4.f},
+                                       {1.f},
+                                       {0.f});
+    BlockVector<BS, E, float, float> y = H * x;
+    // y[0] = 1*5 + 2*7 = 19
+    // y[1] = 3*5 + 4*7 = 38
+    EXPECT_NEAR(y(0), 19.f, 2.f);
+    EXPECT_NEAR(y(1), 43.f, 2.f);
+}
+
+TEST(Tensor, BlockMatVec_LowerTriangular_Block128_Manual)
+{
+    using namespace bfp;
+    using E = Float8_E4M3;
+    constexpr int BlockSize = 128;
+
+    const int N = 256; // total rows/cols (multiple of BlockSize)
+    const int blocks_per_dim = N / BlockSize;
+
+    // --- Allocate BlockMatrix and BlockVector ---
+    BlockMatrix<BlockSize, E, float, float> mat(N, N);
+    BlockVector<BlockSize, E, float, float> x(N);
+    BlockVector<BlockSize, E, float, float> y(N);
+
+    // --- Initialize vector x to ones ---
+    for (int b = 0; b < blocks_per_dim; ++b)
+    {
+        int block_start = b * BlockSize;
+        for (int i = 0; i < BlockSize; ++i)
+        {
+            x.elements()[b * BlockSize + i] = 1.f;
+        }
+        x.scales()[b] = 1.f;
+        x.biases()[b] = 0.f;
+    }
+
+    // --- Initialize lower-triangular matrix with scales=1, biases=0 ---
+    for (int i = 0; i < N * N / BlockSize / BlockSize; ++i)
+    {
+        mat.scales()[i] = 1.f;
+        mat.biases()[i] = 0.f;
+    }
+
+    for (int r_block = 0; r_block < N / BlockSize; ++r_block)
+    {
+        for (int c_block = 0; c_block < N / BlockSize; ++c_block)
+        {
+            int block_index = r_block * N / BlockSize + c_block;
+            int block_base = block_index * BlockSize * BlockSize;
+            mat.scales()[block_index] = 1.f;
+            mat.biases()[block_index] = 0.f;
+            for (int r = 0; r < BlockSize; ++r)
+            {
+                for (int c = 0; c < BlockSize; ++c)
+                {
+                    float val = r_block > c_block || (r_block == c_block && r >= c) ? 1.f : 0.f;
+                    mat.elements()[block_base + r * BlockSize + c] = val;
+                }
+            }
+        }
+    }
+
+    // --- Perform matrix-vector product ---
+    bfp::setKernelMode(bfp::KernelMode::ACCUMULATE);
+
+    y = mat * x;
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+    // --- Verify results ---
+    for (int r = 0; r < N; ++r)
+    {
+        float expected = static_cast<float>(r + 1); // sum of first (r+1) ones
+        EXPECT_NEAR(y(r), expected, 10.f)           // What a fault tolerance :)
+            << "Failed at row " << r;
+    }
+}
+
+// TEST(Tensor, BlockMatMat_LowerTriangular_Block128_Manual)
+// {
+//     using namespace bfp;
+//     using E = Float8_E4M3;
+//     constexpr int BlockSize = 128;
+
+//     const int N = 256; // total rows/cols (multiple of BlockSize)
+//     const int blocks_per_dim = N / BlockSize;
+
+//     // --- Allocate BlockMatrices ---
+//     BlockMatrix<BlockSize, E, float, float> A(N, N);
+//     BlockMatrix<BlockSize, E, float, float> B(N, N);
+//     BlockMatrix<BlockSize, E, float, float> C(N, N);
+
+//     // --- Initialize lower-triangular matrix A and B ---
+//     for (int i = 0; i < N * N / BlockSize/BlockSize; ++i)
+//     {
+//         A.scales()[i] = 1.f;
+//         A.biases()[i] = 0.f;
+//         B.scales()[i] = 1.f;
+//         B.biases()[i] = 0.f;
+//     }
+
+//     for (int i = 0; i < N; ++i)
+//     {
+//         for (int j = 0; j < N; ++j)
+//         {
+//             float val = (i >= j) ? 1.f : 0.f; // lower-triangular
+//             A.elements()[i + j * N] = val;
+//             B.elements()[i + j * N] = val;
+//         }
+//     }
+
+//     // --- Perform matrix-matrix product ---
+//     bfp::setUseBlas(false);
+//     C = A * B;
+//     bfp::setUseBlas(true);
+
+//     // --- Verify results ---
+//     for (int r = 0; r < N; ++r)
+//     {
+//         for (int c = 0; c < N; ++c)
+//         {
+//             float expected = static_cast<float>(std::max(r + 1 - c, 0)); // sum of ones in row r up to column r
+//             EXPECT_NEAR(C(r, c), expected, 10.f)
+//                 << "Failed at C(" << r << "," << c << ")";
+//         }
+//     }
+// }
+
+// TEST(Tensor, BlockMatMat_LowerTriangular_Block128_ManualBias)
+// {
+//     using namespace bfp;
+//     using E = Float8_E4M3;
+//     constexpr int BlockSize = 128;
+
+//     const int N = 256; // total rows/cols (multiple of BlockSize)
+//     const int blocks_per_dim = N / BlockSize;
+
+//     // --- Allocate BlockMatrices ---
+//     BlockMatrix<BlockSize, E, float, float> A(N, N);
+//     BlockMatrix<BlockSize, E, float, float> B(N, N);
+//     BlockMatrix<BlockSize, E, float, float> C(N, N);
+
+//     // --- Initialize lower-triangular matrix A and B---
+//     // a = 2 * 1 - 1 = 1 or 2 * 0.5 - 1 = 0
+//     // b = 0.25 * 2 + 0.5 = 1 or 0.25 * -2 + 0.5
+//     for (int i = 0; i < N * N / BlockSize; ++i)
+//     {
+//         A.scales()[i] = 2.f;
+//         A.biases()[i] = -1.f;
+//         B.scales()[i] = 0.25f;
+//         B.biases()[i] = 0.5f;
+//     }
+
+//     for (int i = 0; i < N; ++i)
+//     {
+//         for (int j = 0; j < N; ++j)
+//         {
+//             float valA = (i >= j) ? 1.f : 0.5f; // lower-triangular
+//             float valB = (i >= j) ? 2.f : -2.f; // lower-triangular
+//             A.elements()[i + j * N] = valA;
+//             B.elements()[i + j * N] = valB;
+//         }
+//     }
+
+//     // --- Perform matrix-matrix product ---
+//     bfp::setUseBlas(false);
+//     C = A * B;
+//     bfp::setUseBlas(true);
+
+//     // --- Verify results ---
+//     for (int r = 0; r < N; ++r)
+//     {
+//         for (int c = 0; c < N; ++c)
+//         {
+//             float expected = static_cast<float>(std::max(r + 1 - c, 0)); // sum of ones in row r up to column r
+//             EXPECT_NEAR(C(r, c), expected, 10.f)
+//                 << "Failed at C(" << r << "," << c << ")";
+//         }
+//     }
+// }

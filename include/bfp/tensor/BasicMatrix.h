@@ -20,7 +20,7 @@ namespace bfp
     public:
         // ===== Constructors =====
         constexpr Matrix() noexcept;
-        constexpr Matrix(std::size_t rows, std::size_t cols) noexcept; // allocate new memory
+        constexpr Matrix(std::size_t rows, std::size_t cols, bfp::MemoryType memType = bfp::MemoryType::HOST) noexcept; // allocate new memory
 
         // From pointer: Dangerous but fast. Creates an alias (non owning)
         constexpr Matrix(std::size_t rows, std::size_t cols, T* external, bfp::MemoryType memType = bfp::MemoryType::HOST) noexcept;
@@ -79,7 +79,6 @@ namespace bfp
         constexpr RowProxy operator[](std::size_t row) noexcept;
         constexpr const RowProxy operator[](std::size_t row) const noexcept;
 
-
         // ===== Functions =====
         constexpr void setZero() noexcept;
         constexpr void setValue(const T& value) noexcept;
@@ -94,10 +93,10 @@ namespace bfp
     }
 
     template<typename T>
-    constexpr Matrix<T>::Matrix(std::size_t rows, std::size_t cols) noexcept
+    constexpr Matrix<T>::Matrix(std::size_t rows, std::size_t cols,  bfp::MemoryType memType) noexcept
         : m_rows(rows),
           m_cols(cols),
-          storage(bfp::Memory<T>::alloc((rows == 0 || cols == 0) ? 0 : (rows * cols), bfp::MemoryType::HOST))
+          storage(bfp::Memory<T>::alloc((rows == 0 || cols == 0) ? 0 : (rows * cols), memType))
     {
     }
 

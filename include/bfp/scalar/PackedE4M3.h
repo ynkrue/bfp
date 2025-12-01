@@ -1,7 +1,9 @@
 #pragma once
-
+#ifdef __AVX2__
 #include "immintrin.h"
+#endif // __AVX2__
 
+#ifdef __AVX2__
 namespace bfp
 {
     inline std::ostream& operator<<(std::ostream& os, const __m256& vec)
@@ -59,32 +61,66 @@ namespace bfp
     struct PackedE4M3
     {
     private:
-        static inline void fp8_to_fp32_lane(__m128i valueBits,
-                                            __m128i signs,
-                                            __m128i mants,
-                                            __m128i denormMask,
-                                            __m128i nanMask,
-                                            __m128i normalMask,
-                                            __m256* out)
+        static inline void fp8_to_fp32_PackedLow(__m128i valueBits,
+                                                 __m128i signs,
+                                                 __m128i mants,
+                                                 __m128i denormMask,
+                                                 __m128i nanMask,
+                                                 __m128i normalMask,
+                                                 __m256* out)
         {
             constexpr float nan = std::numeric_limits<float>::quiet_NaN();
             const __m256i nanPack = _mm256_castps_si256(_mm256_set1_ps(nan));
-            alignas(32) const static float denormLookupTable[8] = {
-                0.f,
-                1.f / 512.f,
-                2.f / 512.f,
-                3.f / 512.f,
-                4.f / 512.f,
-                5.f / 512.f,
-                6.f / 512.f,
-                7.f / 512.f};
+
 
             __m256i resultLow{};
 
             // denormal case
             __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
             __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
-            __m256 denormLowRes = _mm256_i32gather_ps(denormLookupTable, mants32Low, 4); // = denormLookupTable[mant]
+            __m256 denormLowRes = _mm256_cvtepi32_ps(mants32Low) * (1.f / 512.f);
+
+            resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
+
+            // normal case
+            __m256i exponentBiasAdjust = _mm256_set1_epi32(static_cast<uint32_t>(127 - 7) << 23);
+            __m256i valueBits32Low = _mm256_cvtepu8_epi32(valueBits);
+            __m256i normalMask32Low = _mm256_cvtepi8_epi32(normalMask);
+            __m256i normalLowRes = _mm256_add_epi32(
+                _mm256_slli_epi32(valueBits32Low, 20),
+                exponentBiasAdjust); // (valueLongBits << 20) + exponentBiasAdjust
+
+            resultLow = _mm256_blendv_epi8(resultLow, normalLowRes, normalMask32Low);
+
+            // restore sign bit
+            __m256i signMaskLow = _mm256_and_si256(_mm256_cvtepi8_epi32(signs),
+                                                   _mm256_set1_epi32(0x80'00'00'00));
+            resultLow = _mm256_or_si256(resultLow, signMaskLow);
+
+            // nan case
+            __m256i nanMaskLow = _mm256_cvtepi8_epi32(nanMask);
+            resultLow = _mm256_blendv_epi8(resultLow, nanPack, nanMaskLow);
+
+            *out = _mm256_castsi256_ps(resultLow);
+        }
+
+        static inline void fp8_to_fp32_PackedLow_Optimized(__m128i valueBits,
+                                                           __m128i signs,
+                                                           __m128i mants,
+                                                           __m128i denormMask,
+                                                           __m128i nanMask,
+                                                           __m128i normalMask,
+                                                           __m256* out)
+        {
+            constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+            const __m256i nanPack = _mm256_castps_si256(_mm256_set1_ps(nan));
+	    
+            __m256i resultLow{};
+
+            // denormal case
+            __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
+            __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
+            __m256 denormLowRes = _mm256_cvtepi32_ps(mants32Low) * (1.f / 512.f);
 
             resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
 
@@ -124,7 +160,7 @@ namespace bfp
             return _mm_cvtss_f32(sums);
         }
 
-        static inline void fp8_to_fp32(__m128i valueBits, __m256* outHigh, __m256* outLow)
+        static inline void fp8_to_fp32_Packed(__m128i valueBits, __m256* outHigh, __m256* outLow)
         {
 
             __m128i signs = _mm_and_si128(valueBits, _mm_set1_epi8(0x80)); // valueBit & 0x80
@@ -143,7 +179,7 @@ namespace bfp
                 _mm_or_si128(nanMask, denormMask),
                 _mm_set1_epi32(-1)); // ~(nanMask | denormMask)
 
-            fp8_to_fp32_lane(
+            fp8_to_fp32_PackedLow(
                 valueBits,
                 signs,
                 mants,
@@ -160,7 +196,53 @@ namespace bfp
             nanMask = _mm_srli_si128(nanMask, 8);
             normalMask = _mm_srli_si128(normalMask, 8);
 
-            fp8_to_fp32_lane(
+            fp8_to_fp32_PackedLow(
+                valueBits,
+                signs,
+                mants,
+                denormMask,
+                nanMask,
+                normalMask,
+                outHigh);
+        }
+
+        static inline void fp8_to_fp32_Optimized(__m128i valueBits, __m256* outHigh, __m256* outLow)
+        {
+
+            __m128i signs = _mm_and_si128(valueBits, _mm_set1_epi8(0x80)); // valueBit & 0x80
+            __m128i exps = _mm_and_si128(valueBits, _mm_set1_epi8(0x78));  // valueBits & 0x78
+            __m128i mants = _mm_and_si128(valueBits, _mm_set1_epi8(0x07)); // valueBits & 0x07
+
+            valueBits = _mm_and_si128(valueBits, _mm_set1_epi8(0x7f)); // set sign bits to 0
+
+            __m128i denormMask = _mm_cmpeq_epi8(exps, _mm_setzero_si128());
+
+            __m128i expEq78 = _mm_cmpeq_epi8(exps, _mm_set1_epi8(0x78));
+            __m128i mantEq07 = _mm_cmpeq_epi8(mants, _mm_set1_epi8(0x07));
+            __m128i nanMask = _mm_and_si128(expEq78, mantEq07); // exp == 0x78 && mant == 0x07
+
+            __m128i normalMask = _mm_xor_si128(
+                _mm_or_si128(nanMask, denormMask),
+                _mm_set1_epi32(-1)); // ~(nanMask | denormMask)
+
+            fp8_to_fp32_PackedLow_Optimized(
+                valueBits,
+                signs,
+                mants,
+                denormMask,
+                nanMask,
+                normalMask,
+                outLow);
+
+            // shift [ hi | lo ] to [ 0 | hi ]
+            valueBits = _mm_srli_si128(valueBits, 8);
+            signs = _mm_srli_si128(signs, 8);
+            mants = _mm_srli_si128(mants, 8);
+            denormMask = _mm_srli_si128(denormMask, 8);
+            nanMask = _mm_srli_si128(nanMask, 8);
+            normalMask = _mm_srli_si128(normalMask, 8);
+
+            fp8_to_fp32_PackedLow_Optimized(
                 valueBits,
                 signs,
                 mants,
@@ -185,8 +267,8 @@ namespace bfp
             {
                 __m128i aVal = _mm_load_si128(&a[i]);
                 __m128i bVal = _mm_load_si128(&b[i]);
-                fp8_to_fp32(aVal, &aHigh, &aLow);
-                fp8_to_fp32(bVal, &bHigh, &bLow);
+                fp8_to_fp32_Packed(aVal, &aHigh, &aLow);
+                fp8_to_fp32_Packed(bVal, &bHigh, &bLow);
 
                 result1 = _mm256_fmadd_ps(aHigh, bHigh, result1);
                 result2 = _mm256_fmadd_ps(aLow, bLow, result2);
@@ -216,3 +298,5 @@ namespace bfp
         }
     };
 }
+
+#endif //__AVX2__
