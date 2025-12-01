@@ -4,6 +4,9 @@
 
 namespace bfp::cu::kernel::tiled
 {
+    using bfp::cu::THREADS_PER_BLOCK;
+    using bfp::cu::ELEMENTS_PER_THREAD;
+    using bfp::cu::WARP_SIZE;
 
     /**
      * @brief Manual naive block vector dot product.
@@ -28,12 +31,12 @@ namespace bfp::cu::kernel::tiled
         extern __shared__ float cta_sum[];
 
         int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ITEMS_PER_THREAD + threadIdx.x;
+        int i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (unsigned int j = 0; j < ITEMS_PER_THREAD; ++j) {
+        for (unsigned int j = 0; j < ELEMENTS_PER_THREAD; ++j) {
             int idx = i + j * blockDim.x;
             if (idx < n) {
                 int tb_id = idx / BlockSize;
@@ -72,12 +75,12 @@ namespace bfp::cu::kernel::tiled
         extern __shared__ float cta_sum[];
 
         int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ITEMS_PER_THREAD + threadIdx.x;
+        int i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (unsigned int j = 0; j < ITEMS_PER_THREAD; ++j) {
+        for (unsigned int j = 0; j < ELEMENTS_PER_THREAD; ++j) {
             int idx = i + j * blockDim.x;
             if (idx < n) {
                 int tb_id = idx / BlockSize;
@@ -118,12 +121,12 @@ namespace bfp::cu::kernel::tiled
         extern __shared__ float cta_sum[];
 
         int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ITEMS_PER_THREAD + threadIdx.x;
+        int i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
 
         float val = 0.0f;
 
         #pragma unroll
-        for (unsigned int j = 0; j < ITEMS_PER_THREAD; ++j) {
+        for (unsigned int j = 0; j < ELEMENTS_PER_THREAD; ++j) {
             int idx = i + j * blockDim.x;
             if (idx < n) {
                 int tb_id = idx / BlockSize;
@@ -160,7 +163,7 @@ namespace bfp::cu::kernel::tiled
         if (n == 0) return;
         
         // define gpu layout
-        const int num_ctas = (n + THREADS_PER_BLOCK * ITEMS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ITEMS_PER_THREAD); // number of cuda thread blocks
+        const int num_ctas = (n + THREADS_PER_BLOCK * ELEMENTS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ELEMENTS_PER_THREAD); // number of cuda thread blocks
         const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         // per cuda thread block recuction

@@ -4,6 +4,8 @@
 
 namespace bfp::cu::kernel::opt
 {
+    using bfp::cu::THREADS_PER_BLOCK;
+    using bfp::cu::WARP_SIZE;
 
     /**
      * @brief Manual naive block vector dot product.

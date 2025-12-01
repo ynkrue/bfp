@@ -1,45 +1,30 @@
 #pragma once
 
+#include "bfp/cu/Config.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/kernel/KernelBase.h"
 #include "bfp/utils.h"
+#include "bfp/cu/cuda_utils.cuh"
 
 #include <cuda_runtime.h>
 
 namespace bfp::cu::kernel
 {
-    namespace detail
+    using cu::THREADS_PER_BLOCK;
+    using cu::WARP_SIZE;
+    using cu::ELEMENTS_PER_THREAD;
+
+    namespace l1
     {
-        void launchDotKernel(int blockSize, int threadsPerBlock, int n,
-                             const Float8_E4M3* x_elements,
-                             const float* x_scales,
-                             const float* x_biases,
-                             const Float8_E4M3* y_elements,
-                             const float* y_scales,
-                             const float* y_biases,
-                             float* result,
-                             cudaStream_t stream);
-
-        void launchGemvKernel(int blockSize, int threadsPerBlock, int n, int m,
-                           const Float8_E4M3* x_elements,
-                           const float* x_scales,
-                           const float* x_biases,
-                           const Float8_E4M3* A_elements,
-                           const float* A_scales,
-                           const float* A_biases,
-                           const Float8_E4M3* y_elements,
-                           const float* y_scales,
-                           const float* y_biases,
-                           float* result,
-                           cudaStream_t stream);
-
-        void launchScaleKernel(int blockSize, int threadsPerBlock, int n,
+        template<int BlockSize>
+        void launchScaleKernel(int n,
                                float* x_scales,
                                float* x_biases,
                                const float* alpha,
                                cudaStream_t stream);
 
-        void launchAxpyKernel(int blockSize, int threadsPerBlock, int n,
+        template<int BlockSize>
+        void launchAxpyKernel(int n,
                               const Float8_E4M3* x_elements,
                               const float* x_scales,
                               const float* x_biases,
@@ -49,8 +34,8 @@ namespace bfp::cu::kernel
                               const float* alpha,
                               cudaStream_t stream);
 
-
-        void launchCopyKernel(int blockSize, int threadsPerBlock, int n,
+        template<int BlockSize>
+        void launchCopyKernel(int n,
                               const Float8_E4M3* x_elements,
                               const float* x_scales,
                               const float* x_biases,
@@ -59,7 +44,8 @@ namespace bfp::cu::kernel
                               float* y_biases,
                               cudaStream_t stream);
 
-        void launchSwapKernel(int blockSize, int threadsPerBlock, int n,
+        template<int BlockSize>
+        void launchSwapKernel(int n,
                               Float8_E4M3* x_elements,
                               float* x_scales,
                               float* x_biases,
@@ -67,6 +53,17 @@ namespace bfp::cu::kernel
                               float* y_scales,
                               float* y_biases,
                               cudaStream_t stream);
+
+        template<int BlockSize>
+        void launchDotKernel(int n,
+                             const Float8_E4M3* x_elements,
+                             const float* x_scales,
+                             const float* x_biases,
+                             const Float8_E4M3* y_elements,
+                             const float* y_scales,
+                             const float* y_biases,
+                             float* result,
+                             cudaStream_t stream);
     }
 
     template<int BlockSize>
@@ -76,10 +73,10 @@ namespace bfp::cu::kernel
         virtual ~CudaKernelFloat8() = default;
 
         void setContext(cudaStream_t stream) { stream_ = stream; }
-    
-    private:
-        static constexpr int THREADS_PER_BLOCK = 256;
+
+    protected:
         cudaStream_t stream_{};
+        cudaStream_t stream() const { return stream_; }
 
     public:
         // ----------------------
@@ -95,13 +92,12 @@ namespace bfp::cu::kernel
             (void)x_elements;   //unused
             (void)incx;        //unused
 
-            detail::launchScaleKernel(BlockSize,
-                                    THREADS_PER_BLOCK,
-                                    n,
-                                    x_scales,
-                                    x_biases,
-                                    alpha,
-                                    stream_);
+            l1::launchScaleKernel<BlockSize>(
+                n,
+                x_scales,
+                x_biases,
+                alpha,
+                stream_);
         }
 
         virtual void axpy(int n,
@@ -115,17 +111,16 @@ namespace bfp::cu::kernel
         {
             (void)incx;        //unused
             (void)incy;        //unused
-            detail::launchAxpyKernel(BlockSize,
-                                     THREADS_PER_BLOCK,
-                                     n,
-                                     x_elements,
-                                     x_scales,
-                                     x_biases,
-                                     y_elements,
-                                     y_scales,
-                                     y_biases,
-                                     alpha,
-                                     stream_);
+            l1::launchAxpyKernel<BlockSize>(
+                n,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                alpha,
+                stream_);
         }
 
         virtual void copy(int n,
@@ -138,16 +133,15 @@ namespace bfp::cu::kernel
         {
             (void)incx;        //unused
             (void)incy;        //unused
-            detail::launchCopyKernel(BlockSize,
-                                     THREADS_PER_BLOCK,
-                                     n,
-                                     x_elements,
-                                     x_scales,
-                                     x_biases,
-                                     y_elements,
-                                     y_scales,
-                                     y_biases,
-                                     stream_);
+            l1::launchCopyKernel<BlockSize>(
+                n,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                stream_);
         }
 
         virtual void swap(int n,
@@ -160,26 +154,25 @@ namespace bfp::cu::kernel
         {
             (void)incx;        //unused
             (void)incy;        //unused
-            detail::launchSwapKernel(BlockSize,
-                                     THREADS_PER_BLOCK,
-                                     n,
-                                     x_elements,
-                                     x_scales,
-                                     x_biases,
-                                     y_elements,
-                                     y_scales,
-                                     y_biases,
-                                     stream_);
+            l1::launchSwapKernel<BlockSize>(
+                n,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                stream_);
         }
 
         virtual void dot(int n,
-                         const Float8_E4M3*  x_elements,
-                         const float*  x_scales,
-                         const float*  x_biases, int incx,
-                         const Float8_E4M3*  y_elements,
-                         const float*  y_scales,
-                         const float*  y_biases, int incy,
-                         float*  result) override
+                         const Float8_E4M3* x_elements,
+                         const float* x_scales,
+                         const float* x_biases, int incx,
+                         const Float8_E4M3* y_elements,
+                         const float* y_scales,
+                         const float* y_biases, int incy,
+                         float* result) override
         {
             (void)incx;
             (void)incy;
@@ -191,20 +184,18 @@ namespace bfp::cu::kernel
 
             float* deviceResult = nullptr;
             BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
-                                           stream_));
+            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float), stream_));
 
-            detail::launchDotKernel(BlockSize,
-                                    THREADS_PER_BLOCK,
-                                    n,
-                                    x_elements,
-                                    x_scales,
-                                    x_biases,
-                                    y_elements,
-                                    y_scales,
-                                    y_biases,
-                                    deviceResult,
-                                    stream_);
+            l1::launchDotKernel<BlockSize>(
+                n,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                deviceResult,
+                stream_);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
                                            deviceResult,
@@ -215,71 +206,121 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaFree(deviceResult));
         }
 
-        // ----------------------
-        // GEMM
-        // ----------------------
-        virtual void gemm(bfp::kernel::KernelMatOp transa, bfp::kernel::KernelMatOp transb,
-                          int m, int n, int k,
-                          const float*  alpha,
-                          const Float8_E4M3*  A_elements,
-                          const float*  A_scales,
-                          const float*  A_biases, int lda,
-                          const Float8_E4M3*  B_elements,
-                          const float*  B_scales,
-                          const float*  B_biases, int ldb,
-                          const float*  beta,
-                          Float8_E4M3*  C_elements,
-                          float*  C_scales,
-                          float*  C_biases, int ldc) override
+        virtual void gemm(bfp::kernel::KernelMatOp,
+                          bfp::kernel::KernelMatOp,
+                          int, int, int,
+                          const float*,
+                          const Float8_E4M3*,
+                          const float*,
+                          const float*, int,
+                          const Float8_E4M3*,
+                          const float*,
+                          const float*, int,
+                          const float*,
+                          Float8_E4M3*,
+                          float*,
+                          float*, int) override
         {
-            // TODO: Not implmeneted yet
+            BFP_UNREACHABLE();
         }
 
-        // ----------------------
-        // GEMV
-        // ----------------------
-        virtual void gemv(bfp::kernel::KernelMatOp trans,
-                          int m, int n,
-                          const float*  alpha,
-                          const Float8_E4M3*  A_elements,
-                          const float*  A_scales,
-                          const float*  A_biases, int lda,
-                          const Float8_E4M3*  x_elements,
-                          const float*  x_scales,
-                          const float*  x_biases, int incx,
-                          const float*  beta,
-                          Float8_E4M3*  y_elements,
-                          float*  y_scales,
-                          float*  y_biases, int incy) override
+        virtual void gemv(bfp::kernel::KernelMatOp,
+                          int, int,
+                          const float*,
+                          const Float8_E4M3*,
+                          const float*,
+                          const float*, int,
+                          const Float8_E4M3*,
+                          const float*,
+                          const float*, int,
+                          const float*,
+                          Float8_E4M3*,
+                          float*,
+                          float*, int) override
         {
-            //y_scales is fp32 output atm, y_elements and y_biases are ignored
+            BFP_UNREACHABLE();
+        }
+
+        virtual void scale2D(int m, int n,
+                             const float* alpha,
+                             Float8_E4M3* x_elements,
+                             float* x_scales,
+                             float* x_biases,
+                             int ldx) override
+        {
+            (void)m;
+            (void)n;
+            (void)alpha;
+            (void)x_elements;
+            (void)x_scales;
+            (void)x_biases;
+            (void)ldx;
+            BFP_UNREACHABLE();
+        }
+
+        virtual void axpy2D(int m, int n,
+                            const float* alpha,
+                            const Float8_E4M3* x_elements,
+                            const float* x_scales,
+                            const float* x_biases, int lda,
+                            Float8_E4M3* y_elements,
+                            float* y_scales,
+                            float* y_biases, int ldy) override
+        {
+            (void)m;
+            (void)n;
+            (void)alpha;
+            (void)x_elements;
+            (void)x_scales;
+            (void)x_biases;
             (void)lda;
-            (void)incx;
-            (void)incy;
-            if (n == 0 || m == 0)
-            {
-                *y_scales = 0.0f;
-                return;
-            }
-            BFP_CUDA_CHECK(cudaMalloc(&y_scales, sizeof(float) * n));
+            (void)y_elements;
+            (void)y_scales;
+            (void)y_biases;
+            (void)ldy;
+            BFP_UNREACHABLE();
+        }
 
-            detail::launchGemvKernel(BlockSize,
-                                     THREADS_PER_BLOCK,
-                                     n,
-                                     m,
-                                     x_elements,
-                                     x_scales,
-                                     x_biases,
-                                     A_elements,
-                                     A_scales,
-                                     A_biases,
-                                     nullptr,
-                                     nullptr,
-                                     nullptr,
-                                     y_scales,  //result
-                                     stream_);
+        virtual void copy2D(int m, int n,
+                            const Float8_E4M3* x_elements,
+                            const float* x_scales,
+                            const float* x_biases, int lda,
+                            Float8_E4M3* y_elements,
+                            float* y_scales,
+                            float* y_biases, int ldy) override
+        {
+            (void)m;
+            (void)n;
+            (void)x_elements;
+            (void)x_scales;
+            (void)x_biases;
+            (void)lda;
+            (void)y_elements;
+            (void)y_scales;
+            (void)y_biases;
+            (void)ldy;
+            BFP_UNREACHABLE();
+        }
 
-            BFP_CUDA_CHECK(cudaStreamSynchronize(stream_));
+        virtual void swap2D(int m, int n,
+                            Float8_E4M3* x_elements,
+                            float* x_scales,
+                            float* x_biases, int lda,
+                            Float8_E4M3* y_elements,
+                            float* y_scales,
+                            float* y_biases, int ldy) override
+        {
+            (void)m;
+            (void)n;
+            (void)x_elements;
+            (void)x_scales;
+            (void)x_biases;
+            (void)lda;
+            (void)y_elements;
+            (void)y_scales;
+            (void)y_biases;
+            (void)ldy;
+            BFP_UNREACHABLE();
         }
     };
 

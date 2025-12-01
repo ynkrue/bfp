@@ -4,6 +4,7 @@
 
 namespace bfp::cu::kernel::manual
 {
+    using bfp::cu::THREADS_PER_BLOCK;
 
     /**
      * @brief Manual naive block vector dot product.

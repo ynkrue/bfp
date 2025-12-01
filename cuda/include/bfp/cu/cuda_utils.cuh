@@ -3,6 +3,7 @@
 #include <cuda_runtime.h>
 #include <cuda_fp8.h>
 
+#include "bfp/cu/Config.h"
 #include "bfp/scalar/Float8_E4M3.h"
 
 namespace bfp::cu::kernel::detail
@@ -13,14 +14,53 @@ namespace bfp::cu::kernel::detail
     {
 #if defined(__CUDA_ARCH__)
         constexpr unsigned int fullMask = 0xffffffffu;
-        constexpr unsigned int warpSize = 32;
 
-        for (int offset =  warpSize / 2; offset > 0; offset >>= 1)
+        for (int offset =  cu::WARP_SIZE / 2; offset > 0; offset >>= 1)
         {
             val += __shfl_down_sync(fullMask, val, offset);
         }
 #endif
         return val;
+    }
+
+    __device__ __forceinline__ float warpReduceSum(float val, unsigned mask)
+    {
+#if defined(__CUDA_ARCH__)
+        for (int offset = cu::WARP_SIZE / 2; offset > 0; offset >>= 1)
+        {
+            val += __shfl_down_sync(mask, val, offset);
+        }
+#endif
+        return val;
+    }
+
+    __device__ __forceinline__ float warpReduceMax(float val, unsigned mask)
+    {
+#if defined(__CUDA_ARCH__)
+        for (int offset = cu::WARP_SIZE / 2; offset > 0; offset >>= 1)
+        {
+            val = fmaxf(val, __shfl_down_sync(mask, val, offset));
+        }
+#endif
+        return val;
+    }
+
+    struct WarpMinMax
+    {
+        float min;
+        float max;
+    };
+
+    __device__ __forceinline__ WarpMinMax warpReduceMinMax(WarpMinMax local, unsigned mask)
+    {
+#if defined(__CUDA_ARCH__)
+        for (int offset = cu::WARP_SIZE / 2; offset > 0; offset >>= 1)
+        {
+            local.min = fminf(local.min, __shfl_down_sync(mask, local.min, offset));
+            local.max = fmaxf(local.max, __shfl_down_sync(mask, local.max, offset));
+        }
+#endif
+        return local;
     }
 
     __device__ __forceinline__ void warpReduceShared(float* cta_sum, int tid)
