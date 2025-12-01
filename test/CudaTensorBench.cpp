@@ -11,7 +11,7 @@
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/utils.h"
 #include "bfp/kernel/FP8_CBlasKernel.h"
-#include "bfp/cu/kernel/FP8_CudaKernelEx.h"
+// #include "bfp/cu/kernel/FP8_CudaKernelEx.h"
 
 
 #if BFP_CUDA_ENABLED
@@ -164,43 +164,43 @@ static void BM_tensor_FP8_BlockVector_Dot_ManualCu(benchmark::State& state)
 }
 
 
-template<int BlockSize>
-static void BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental(benchmark::State& state)
-{
-    bfp::cu::kernelEx::CudaKernelFloat8Ex<BlockSize> kernelEx;
-    kernelEx.setContext(0); // default stream
+// template<int BlockSize>
+// static void BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental(benchmark::State& state)
+// {
+//     bfp::cu::kernelEx::CudaKernelFloat8Ex<BlockSize> kernelEx;
+//     kernelEx.setContext(0); // default stream
 
-    const size_t N = state.range(0);
-    const int blockSizeParam = static_cast<int>(state.range(1));
-    assert(blockSizeParam == BlockSize);
+//     const size_t N = state.range(0);
+//     const int blockSizeParam = static_cast<int>(state.range(1));
+//     assert(blockSizeParam == BlockSize);
 
-    BlockVec<BlockSize> hostA(N, bfp::MemoryType::HOST);
-    BlockVec<BlockSize> hostB(N, bfp::MemoryType::HOST);
-    fillBlockVector<BlockSize>(hostA);
-    fillBlockVector<BlockSize>(hostB);
+//     BlockVec<BlockSize> hostA(N, bfp::MemoryType::HOST);
+//     BlockVec<BlockSize> hostB(N, bfp::MemoryType::HOST);
+//     fillBlockVector<BlockSize>(hostA);
+//     fillBlockVector<BlockSize>(hostB);
 
-    BlockVec<BlockSize> deviceA(N, bfp::MemoryType::DEVICE);
-    BlockVec<BlockSize> deviceB(N, bfp::MemoryType::DEVICE);
-    copyHostToDevice(hostA, deviceA);
-    copyHostToDevice(hostB, deviceB);
+//     BlockVec<BlockSize> deviceA(N, bfp::MemoryType::DEVICE);
+//     BlockVec<BlockSize> deviceB(N, bfp::MemoryType::DEVICE);
+//     copyHostToDevice(hostA, deviceA);
+//     copyHostToDevice(hostB, deviceB);
 
-    float result = 0.0f;
+//     float result = 0.0f;
 
-    for (auto _ : state)
-    {
-        kernelEx.dot(
-            N,
-            deviceA.elements(), deviceA.scales(), deviceA.biases(), 1,
-            deviceB.elements(), deviceB.scales(), deviceB.biases(), 1,
-            &result);
+//     for (auto _ : state)
+//     {
+//         kernelEx.dot(
+//             N,
+//             deviceA.elements(), deviceA.scales(), deviceA.biases(), 1,
+//             deviceB.elements(), deviceB.scales(), deviceB.biases(), 1,
+//             &result);
 
-        benchmark::DoNotOptimize(result);
-        benchmark::DoNotOptimize(deviceA);
-        benchmark::DoNotOptimize(deviceB);
-    }
+//         benchmark::DoNotOptimize(result);
+//         benchmark::DoNotOptimize(deviceA);
+//         benchmark::DoNotOptimize(deviceB);
+//     }
 
-    state.SetItemsProcessed(state.iterations() * N);
-}
+//     state.SetItemsProcessed(state.iterations() * N);
+// }
 
 static void BM_tensor_FP32_Vector_Dot_CuBlas(benchmark::State& state)
 {
@@ -308,10 +308,10 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 16)
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<16>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 16)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block16")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<16>);
+// BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 16)
+//     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block16")
+//     ->ArgNames({"N", "Block"})
+//     ->Apply(RegisterTensorSizes<16>);
 
 // BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 32)
 //     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual/Block32")
@@ -338,10 +338,10 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu, 128)
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<128>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 128)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block128")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<128>);
+// BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_ManualCu_Experimental, 128)
+//     ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Experimental/Block128")
+//     ->ArgNames({"N", "Block"})
+//     ->Apply(RegisterTensorSizes<128>);
 
 // BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
 //     ->Name("Tensor/CUDA/FP32/Vector_Dot_CuBlas")
