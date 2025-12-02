@@ -25,7 +25,7 @@ namespace bfp::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const float* __restrict__ alpha,
                            Float8_E4M3* __restrict__ x_elements_param,
                            float* __restrict__ x_scales_param,
@@ -48,7 +48,7 @@ namespace bfp::kernel
             }
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ x_elements_param,
                           const float* __restrict__ x_scales_param,
@@ -74,7 +74,7 @@ namespace bfp::kernel
             // TODO: Not implmeneted yet
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const Float8_E4M3* __restrict__ x_elements_param,
                           const float* __restrict__ x_scales_param,
                           const float* __restrict__ x_biases_param, int incx,
@@ -100,7 +100,7 @@ namespace bfp::kernel
             std::copy_n(x_biases, n / BlockSize, y_biases);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           Float8_E4M3* __restrict__ x_elements_param,
                           float* __restrict__ x_scales_param,
                           float* __restrict__ x_biases_param, int incx,
@@ -125,7 +125,7 @@ namespace bfp::kernel
             // TODO: Not implmeneted yet
         }
 
-        virtual void scale2D(int m, int n,
+        virtual void scale2D(std::size_t m, std::size_t n,
                              const float* __restrict__ alpha,
                              Float8_E4M3* __restrict__ x_elements,
                              float* __restrict__ x_scales,
@@ -135,7 +135,7 @@ namespace bfp::kernel
             // TODO
         }
 
-        virtual void axpy2D(int m, int n,
+        virtual void axpy2D(std::size_t m, std::size_t n,
                             const float* __restrict__ alpha,
                             const Float8_E4M3* __restrict__ x_elements,
                             const float* __restrict__ x_scales,
@@ -147,7 +147,7 @@ namespace bfp::kernel
             // TODO
         }
 
-        virtual void copy2D(int m, int n,
+        virtual void copy2D(std::size_t m, std::size_t n,
                             const Float8_E4M3* __restrict__ x_elements,
                             const float* __restrict__ x_scales,
                             const float* __restrict__ x_biases, int incx,
@@ -155,13 +155,13 @@ namespace bfp::kernel
                             float* __restrict__ y_scales,
                             float* __restrict__ y_biases, int incy) override
         {
-            int size = m * n;
+            std::size_t size = m * n;
             std::copy_n(x_elements, size, y_elements);
             std::copy_n(x_scales, size / BlockSize / BlockSize, y_scales);
             std::copy_n(x_biases, size / BlockSize / BlockSize, y_biases);
         }
 
-        virtual void swap2D(int m, int n,
+        virtual void swap2D(std::size_t m, std::size_t n,
                             Float8_E4M3* __restrict__ x_elements,
                             float* __restrict__ x_scales,
                             float* __restrict__ x_biases, int incx,
@@ -172,7 +172,7 @@ namespace bfp::kernel
             // TODO
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const Float8_E4M3* __restrict__ x_elements_param,
                          const float* __restrict__ x_scales_param,
                          const float* __restrict__ x_biases_param, int incx,
@@ -238,7 +238,7 @@ namespace bfp::kernel
         // GEMV
         // ----------------------
         virtual void gemv(KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ A_elements_param,
                           const float* __restrict__ A_scales_param,
@@ -276,26 +276,26 @@ namespace bfp::kernel
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
-            const unsigned blocks_dim_n = n / BlockSize; // How many blocks are stored above each other in dimension n (for x)
-            const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
-            const unsigned block_elems = BlockSize * BlockSize;
+            const std::size_t blocks_dim_n = n / BlockSize; // How many blocks are stored above each other in dimension n (for x)
+            const std::size_t blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
+            const std::size_t block_elems = BlockSize * BlockSize;
 
 #pragma omp parallel for schedule(static) proc_bind(spread)
-            for (unsigned row_block = 0; row_block < blocks_dim_m; ++row_block)
+            for (std::size_t row_block = 0; row_block < blocks_dim_m; ++row_block)
             {
                 // output block range (rows)
-                const unsigned row_start = row_block * BlockSize;
+                const std::size_t row_start = row_block * BlockSize;
                 alignas(32) float result[BlockSize];
 
 #pragma omp unroll partial(16)
-                for (unsigned j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                     result[j] = 0.0f; // TODO: Instead Initalise result with values from y to get general MatVec mul;
 
-                for (unsigned col_block = 0; col_block < blocks_dim_n; ++col_block)
+                for (std::size_t col_block = 0; col_block < blocks_dim_n; ++col_block)
                 {
-                    const unsigned A_block_index = row_block * blocks_dim_n + col_block; // Block in row major
-                    const unsigned A_block_base = A_block_index * block_elems;
-                    const unsigned x_block_base = col_block * BlockSize;
+                    const std::size_t A_block_index = row_block * blocks_dim_n + col_block; // Block in row major
+                    const std::size_t A_block_base = A_block_index * block_elems;
+                    const std::size_t x_block_base = col_block * BlockSize;
 
                     const float scaleA = A_scales[A_block_index];
                     const float biasA = A_biases[A_block_index];
@@ -313,22 +313,22 @@ namespace bfp::kernel
                     alignas(32) float elementx[BlockSize]; 
                     // cast elements of x once
 #pragma omp unroll partial(16)
-                    for (unsigned r = 0; r < BlockSize; ++r)
+                    for (std::size_t r = 0; r < BlockSize; ++r)
                     {
                         const float x_val = static_cast<float>(x_elements[x_block_base + r]);
                         elementx[r] = x_val;
                         sumx += x_val;
                      }
 
-                    for (unsigned r = 0; r < BlockSize; ++r)
+                    for (std::size_t r = 0; r < BlockSize; ++r)
                     {
 
                         float temp_sumA = 0.f;
                         float temp_dotAx = 0.f;
 #pragma omp unroll partial(16)
-                        for (unsigned c = 0; c < BlockSize; ++c)
+                        for (std::size_t c = 0; c < BlockSize; ++c)
                         {
-                            const unsigned A_idx = A_block_base + r * BlockSize + c; // row-major within block
+                            const std::size_t A_idx = A_block_base + r * BlockSize + c; // row-major within block
                             const float elementA = static_cast<float>(A_elements[A_idx]);
                             temp_sumA += elementA;
                             temp_dotAx += elementA * elementx[c];
@@ -345,7 +345,7 @@ namespace bfp::kernel
                 // requantisation
                 float min_val = result[0];
                 float max_val = result[0];
-                for (int j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     float v = result[j];
                     if (v < min_val)
@@ -357,7 +357,7 @@ namespace bfp::kernel
                 float t = 0.5f * (max_val + min_val);
 
                 float s = 0.f;
-                for (int j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     float abs_dev = fabsf(result[j] - t);
                     if (abs_dev > s) [[unlikely]]
@@ -370,7 +370,7 @@ namespace bfp::kernel
                 {
                     y_biases[row_block] = t;
                     y_scales[row_block] = 1.f;
-                    for (int j = 0; j < BlockSize; ++j)
+                    for (std::size_t j = 0; j < BlockSize; ++j)
                         y_elements[row_start + j] = static_cast<Float8_E4M3>(0);
                     continue;
                 }
@@ -378,7 +378,7 @@ namespace bfp::kernel
                 y_biases[row_block] = t;
                 y_scales[row_block] = s;
 #pragma omp unroll partial(16)
-                for (int j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     y_elements[row_start + j] =
                         static_cast<Float8_E4M3>(roundf((result[j] - t) / s));
@@ -391,7 +391,7 @@ namespace bfp::kernel
         // GEMM not supported
         // ----------------------
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ A_elements_param,
                           const float* __restrict__ A_scales_param,

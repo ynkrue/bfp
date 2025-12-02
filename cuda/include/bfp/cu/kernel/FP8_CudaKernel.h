@@ -10,7 +10,7 @@ namespace bfp::cu::kernel
 {
     namespace detail
     {
-        void launchDotKernel(int blockSize, int threadsPerBlock, int n,
+        void launchDotKernel(int blockSize, int threadsPerBlock, std::size_t n,
                              const Float8_E4M3* x_elements,
                              const float* x_scales,
                              const float* x_biases,
@@ -20,7 +20,7 @@ namespace bfp::cu::kernel
                              float* result,
                              cudaStream_t stream);
 
-        void launchGemvKernel(int blockSize, int threadsPerBlock, int n, int m,
+        void launchGemvKernel(int blockSize, int threadsPerBlock, std::size_t n, std::size_t m,
                            const Float8_E4M3* x_elements,
                            const float* x_scales,
                            const float* x_biases,
@@ -33,13 +33,13 @@ namespace bfp::cu::kernel
                            float* result,
                            cudaStream_t stream);
 
-        void launchScaleKernel(int blockSize, int threadsPerBlock, int n,
+        void launchScaleKernel(int blockSize, int threadsPerBlock, std::size_t n,
                                float* x_scales,
                                float* x_biases,
                                const float* alpha,
                                cudaStream_t stream);
 
-        void launchAxpyKernel(int blockSize, int threadsPerBlock, int n,
+        void launchAxpyKernel(int blockSize, int threadsPerBlock, std::size_t n,
                               const Float8_E4M3* x_elements,
                               const float* x_scales,
                               const float* x_biases,
@@ -50,7 +50,7 @@ namespace bfp::cu::kernel
                               cudaStream_t stream);
 
 
-        void launchCopyKernel(int blockSize, int threadsPerBlock, int n,
+        void launchCopyKernel(int blockSize, int threadsPerBlock, std::size_t n,
                               const Float8_E4M3* x_elements,
                               const float* x_scales,
                               const float* x_biases,
@@ -59,7 +59,7 @@ namespace bfp::cu::kernel
                               float* y_biases,
                               cudaStream_t stream);
 
-        void launchSwapKernel(int blockSize, int threadsPerBlock, int n,
+        void launchSwapKernel(int blockSize, int threadsPerBlock, std::size_t n,
                               Float8_E4M3* x_elements,
                               float* x_scales,
                               float* x_biases,
@@ -85,7 +85,7 @@ namespace bfp::cu::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const float*  alpha,
                            Float8_E4M3*  x_elements,
                            float*  x_scales,
@@ -104,7 +104,7 @@ namespace bfp::cu::kernel
                                     stream_);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float*  alpha,
                           const Float8_E4M3*  x_elements,
                           const float*  x_scales,
@@ -128,7 +128,7 @@ namespace bfp::cu::kernel
                                      stream_);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const Float8_E4M3*  x_elements,
                           const float*  x_scales,
                           const float*  x_biases, int incx,
@@ -150,7 +150,7 @@ namespace bfp::cu::kernel
                                      stream_);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           Float8_E4M3*  x_elements,
                           float*  x_scales,
                           float*  x_biases, int incx,
@@ -172,7 +172,7 @@ namespace bfp::cu::kernel
                                      stream_);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const Float8_E4M3*  x_elements,
                          const float*  x_scales,
                          const float*  x_biases, int incx,
@@ -219,7 +219,7 @@ namespace bfp::cu::kernel
         // GEMM
         // ----------------------
         virtual void gemm(bfp::kernel::KernelMatOp transa, bfp::kernel::KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float*  alpha,
                           const Float8_E4M3*  A_elements,
                           const float*  A_scales,
@@ -239,7 +239,7 @@ namespace bfp::cu::kernel
         // GEMV
         // ----------------------
         virtual void gemv(bfp::kernel::KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float*  alpha,
                           const Float8_E4M3*  A_elements,
                           const float*  A_scales,

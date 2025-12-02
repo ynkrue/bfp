@@ -24,31 +24,31 @@ namespace bfp::kernel
         virtual ~CBlasKernelFloat8() {}
 
     private:
-        inline void decode(int n,
+        inline void decode(std::size_t n,
                            const Float8_E4M3* __restrict__ elements,
                            const float* __restrict__ scales,
                            const float* __restrict__ biases,
                            float* __restrict__ out) const
         {
-            for (int i = 0; i < n; ++i)
+            for (std::size_t i = 0; i < n; ++i)
             {
                 out[i] = ((elements[i] * scales[i / BlockSize]) + biases[i / BlockSize]);
             }
         }
 
-        inline void encode(int n,
+        inline void encode(std::size_t n,
                            const float* __restrict__ in,
                            const float* __restrict__ scales,
                            const float* __restrict__ biases,
                            Float8_E4M3* __restrict__ elements) const
         {
-            for (int i = 0; i < n; ++i)
+            for (std::size_t i = 0; i < n; ++i)
             {
                 elements[i] = (in[i] - biases[i / BlockSize]) / scales[i / BlockSize];
             }
         }
 
-        inline void decode2D(int nrows, int ncols,
+        inline void decode2D(std::size_t nrows, std::size_t ncols,
                              const Float8_E4M3* __restrict__ elements,
                              const float* __restrict__ scales,
                              const float* __restrict__ biases,
@@ -72,18 +72,18 @@ namespace bfp::kernel
                     {
                         for (int c = 0; c < BlockSize; ++c)
                         {
-                            int global_row = row_start + r;
-                            int global_col = col_start + c;
-                            int out_idx = global_col * nrows + global_row; // column-major output
+                            std::size_t global_row = row_start + r;
+                            std::size_t global_col = col_start + c;
+                            std::size_t out_idx = global_col * nrows + global_row; // column-major output
 
-                            int elem_idx = block_index * (BlockSize * BlockSize) + r * BlockSize + c; // row-major within block
+                            std::size_t elem_idx = block_index * (BlockSize * BlockSize) + r * BlockSize + c; // row-major within block
                             out[out_idx] = static_cast<float>(elements[elem_idx]) * scale + bias;
                         }
                     }
                 }
             }
         }
-        inline void encode2D(int nrows, int ncols,
+        inline void encode2D(std::size_t nrows, int ncols,
                              const float* __restrict__ in,
                              const float* __restrict__ scales,
                              const float* __restrict__ biases,
@@ -96,22 +96,22 @@ namespace bfp::kernel
             {
                 for (int block_col = 0; block_col < blocks_per_row; ++block_col)
                 {
-                    int block_index = block_row * blocks_per_row + block_col;
+                    std::size_t block_index = block_row * blocks_per_row + block_col;
                     float scale = scales[block_index];
                     float bias = biases[block_index];
 
-                    int row_start = block_row * BlockSize;
-                    int col_start = block_col * BlockSize;
+                    std::size_t row_start = block_row * BlockSize;
+                    std::size_t col_start = block_col * BlockSize;
 
                     for (int r = 0; r < BlockSize; ++r)
                     {
                         for (int c = 0; c < BlockSize; ++c)
                         {
-                            int global_row = row_start + r;
-                            int global_col = col_start + c;
-                            int in_idx = global_col * nrows + global_row; // column-major input
+                            std::size_t global_row = row_start + r;
+                            std::size_t global_col = col_start + c;
+                            std::size_t in_idx = global_col * nrows + global_row; // column-major input
 
-                            int elem_idx = block_index * (BlockSize * BlockSize) + r * BlockSize + c; // row-major within block
+                            std::size_t elem_idx = block_index * (BlockSize * BlockSize) + r * BlockSize + c; // row-major within block
                             elements[elem_idx] = static_cast<Float8_E4M3>((in[in_idx] - bias) / scale);
                         }
                     }
@@ -123,7 +123,7 @@ namespace bfp::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const float* __restrict__ alpha,
                            Float8_E4M3* __restrict__ x_elements,
                            float* __restrict__ x_scales,
@@ -136,7 +136,7 @@ namespace bfp::kernel
             encode(n, tmp, x_scales, x_biases, x_elements);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ x_elements,
                           const float* __restrict__ x_scales,
@@ -154,7 +154,7 @@ namespace bfp::kernel
             encode(n, tmp_y, y_scales, y_biases, y_elements);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const Float8_E4M3* __restrict__ x_elements,
                           const float* __restrict__ x_scales,
                           const float* __restrict__ x_biases, int incx,
@@ -168,7 +168,7 @@ namespace bfp::kernel
             std::copy_n(x_biases, n / BlockSize, y_biases);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           Float8_E4M3* __restrict__ x_elements,
                           float* __restrict__ x_scales,
                           float* __restrict__ x_biases, int incx,
@@ -186,7 +186,7 @@ namespace bfp::kernel
             encode(n, tmp_y, y_scales, y_biases, y_elements);
         }
 
-        virtual void scale2D(int m, int n,
+        virtual void scale2D(std::size_t m, std::size_t n,
                              const float* __restrict__ alpha,
                              Float8_E4M3* __restrict__ x_elements,
                              float* __restrict__ x_scales,
@@ -199,7 +199,7 @@ namespace bfp::kernel
             encode2D(m,n, tmp, x_scales, x_biases, x_elements);
         }
 
-        virtual void axpy2D(int m, int n,
+        virtual void axpy2D(std::size_t m, std::size_t n,
                             const float* __restrict__ alpha,
                             const Float8_E4M3* __restrict__ x_elements,
                             const float* __restrict__ x_scales,
@@ -217,7 +217,7 @@ namespace bfp::kernel
             encode2D(m,n, tmp_y, y_scales, y_biases, y_elements);
         }
 
-        virtual void copy2D(int m, int n,
+        virtual void copy2D(std::size_t m, std::size_t n,
                             const Float8_E4M3* __restrict__ x_elements,
                             const float* __restrict__ x_scales,
                             const float* __restrict__ x_biases, int incx,
@@ -231,7 +231,7 @@ namespace bfp::kernel
             std::copy_n(x_biases, size / BlockSize / BlockSize, y_biases);
         }
 
-        virtual void swap2D(int m, int n,
+        virtual void swap2D(std::size_t m, std::size_t n,
                             Float8_E4M3* __restrict__ x_elements,
                             float* __restrict__ x_scales,
                             float* __restrict__ x_biases, int incx,
@@ -249,7 +249,7 @@ namespace bfp::kernel
             encode2D(m, n, tmp_y, y_scales, y_biases, y_elements);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const Float8_E4M3* __restrict__ x_elements,
                          const float* __restrict__ x_scales,
                          const float* __restrict__ x_biases, int incx,
@@ -269,7 +269,7 @@ namespace bfp::kernel
         // GEMM
         // ----------------------
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ A_elements,
                           const float* __restrict__ A_scales,
@@ -315,7 +315,7 @@ namespace bfp::kernel
         // GEMV
         // ----------------------
         virtual void gemv(KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ A_elements,
                           const float* __restrict__ A_scales,

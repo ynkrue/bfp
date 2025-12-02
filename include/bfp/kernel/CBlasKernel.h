@@ -47,14 +47,14 @@ namespace bfp::kernel
     public:
         virtual ~CBlasKernel() {}
 
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const float* alpha,
                            float* x, int incx) override
         {
             cblas_sscal(n, *alpha, x, incx);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float* alpha,
                           const float* x, int incx,
                           float* y, int incy) override
@@ -62,21 +62,21 @@ namespace bfp::kernel
             cblas_saxpy(n, *alpha, x, incx, y, incy);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const float* x, int incx,
                           float* y, int incy) override
         {
             cblas_scopy(n, x, incx, y, incy);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           float* x, int incx,
                           float* y, int incy) override
         {
             cblas_sswap(n, x, incx, y, incy);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const float* x, int incx,
                          const float* y, int incy,
                          float* result) override
@@ -86,7 +86,7 @@ namespace bfp::kernel
 
         virtual void gemm(
             KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
+            std::size_t m, std::size_t n, std::size_t k,
             const float* alpha,
             const float* A, int lda,
             const float* B, int ldb,
@@ -106,7 +106,7 @@ namespace bfp::kernel
 
         virtual void gemv(
             KernelMatOp trans,
-            int m, int n,
+            std::size_t m, std::size_t n,
             const float* alpha,
             const float* A, int lda,
             const float* x, int incx,
@@ -131,14 +131,14 @@ namespace bfp::kernel
     public:
         virtual ~CBlasKernel() {}
 
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const double* alpha,
                            double* x, int incx) override
         {
             cblas_dscal(n, *alpha, x, incx);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const double* alpha,
                           const double* x, int incx,
                           double* y, int incy) override
@@ -146,21 +146,21 @@ namespace bfp::kernel
             cblas_daxpy(n, *alpha, x, incx, y, incy);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const double* x, int incx,
                           double* y, int incy) override
         {
             cblas_dcopy(n, x, incx, y, incy);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           double* x, int incx,
                           double* y, int incy) override
         {
             cblas_dswap(n, x, incx, y, incy);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const double* x, int incx,
                          const double* y, int incy,
                          double* result) override
@@ -170,7 +170,7 @@ namespace bfp::kernel
 
         virtual void gemm(
             KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
+            std::size_t m, std::size_t n, std::size_t k,
             const double* alpha,
             const double* A, int lda,
             const double* B, int ldb,
@@ -190,7 +190,7 @@ namespace bfp::kernel
 
         virtual void gemv(
             KernelMatOp trans,
-            int m, int n,
+            std::size_t m, std::size_t n,
             const double* alpha,
             const double* A, int lda,
             const double* x, int incx,
@@ -215,7 +215,7 @@ namespace bfp::kernel
     public:
         virtual ~CBlasKernel() {}
 
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const std::complex<float>* alpha,
                            std::complex<float>* x, int incx) override
         {
@@ -224,7 +224,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(x), incx);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const std::complex<float>* alpha,
                           const std::complex<float>* x, int incx,
                           std::complex<float>* y, int incy) override
@@ -234,7 +234,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(y), incy);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const std::complex<float>* x, int incx,
                           std::complex<float>* y, int incy) override
         {
@@ -242,7 +242,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(y), incy);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           std::complex<float>* x, int incx,
                           std::complex<float>* y, int incy) override
         {
@@ -250,7 +250,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(y), incy);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const std::complex<float>* x, int incx,
                          const std::complex<float>* y, int incy,
                          std::complex<float>* result) override
@@ -263,7 +263,7 @@ namespace bfp::kernel
 
         virtual void gemm(
             KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
+            std::size_t m, std::size_t n, std::size_t k,
             const std::complex<float>* alpha,
             const std::complex<float>* A, int lda,
             const std::complex<float>* B, int ldb,
@@ -283,7 +283,7 @@ namespace bfp::kernel
 
         virtual void gemv(
             KernelMatOp trans,
-            int m, int n,
+            std::size_t m, std::size_t n,
             const std::complex<float>* alpha,
             const std::complex<float>* A, int lda,
             const std::complex<float>* x, int incx,
@@ -308,7 +308,7 @@ namespace bfp::kernel
     public:
         virtual ~CBlasKernel() {}
 
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const std::complex<double>* alpha,
                            std::complex<double>* x, int incx) override
         {
@@ -316,7 +316,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(x), incx);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const std::complex<double>* alpha,
                           const std::complex<double>* x, int incx,
                           std::complex<double>* y, int incy) override
@@ -326,7 +326,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(y), incy);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const std::complex<double>* x, int incx,
                           std::complex<double>* y, int incy) override
         {
@@ -334,7 +334,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(y), incy);
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           std::complex<double>* x, int incx,
                           std::complex<double>* y, int incy) override
         {
@@ -342,7 +342,7 @@ namespace bfp::kernel
                         reinterpret_cast<void*>(y), incy);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const std::complex<double>* x, int incx,
                          const std::complex<double>* y, int incy,
                          std::complex<double>* result) override
@@ -355,7 +355,7 @@ namespace bfp::kernel
 
         virtual void gemm(
             KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
+            std::size_t m, std::size_t n, std::size_t k,
             const std::complex<double>* alpha,
             const std::complex<double>* A, int lda,
             const std::complex<double>* B, int ldb,
@@ -375,7 +375,7 @@ namespace bfp::kernel
 
         virtual void gemv(
             KernelMatOp trans,
-            int m, int n,
+            std::size_t m, std::size_t n,
             const std::complex<double>* alpha,
             const std::complex<double>* A, int lda,
             const std::complex<double>* x, int incx,
