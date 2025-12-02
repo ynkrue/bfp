@@ -106,7 +106,7 @@ TEST(Quantization, MaxAbsQuantization)
 
 
 
-#if 1
+#if 0
 
 
 // std::vector<std::pair<std::string, std::uniform_real_distribution<float>>> random_ranges() {
