@@ -15,7 +15,7 @@ namespace bfp::cu::kernel
 
     namespace detail
     {
-        void launchDotKernelManual(int blockSize, int n,
+        void launchDotKernelManual(int blockSize, std::size_t n,
                                    const Float8_E4M3* x_elements,
                                    const float* x_scales,
                                    const float* x_biases,
@@ -27,7 +27,7 @@ namespace bfp::cu::kernel
 
         template<int BlockSize>
         void launchGEMVKernelManual(bfp::kernel::KernelMatOp trans,
-                                    int m, int n,
+                                    std::size_t m, std::size_t n,
                                     const float* alpha,
                                     const Float8_E4M3* A_elements,
                                     const float* A_scales,
@@ -56,7 +56,7 @@ namespace bfp::cu::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const float* alpha,
                            Float8_E4M3* x_elements,
                            float* x_scales,
@@ -66,7 +66,7 @@ namespace bfp::cu::kernel
             // TODO: not implemented yet
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float* alpha,
                           const Float8_E4M3* x_elements,
                           const float* x_scales,
@@ -78,7 +78,7 @@ namespace bfp::cu::kernel
             // TODO: Not implmeneted yet
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const Float8_E4M3* x_elements,
                           const float* x_scales,
                           const float* x_biases, int incx,
@@ -89,7 +89,7 @@ namespace bfp::cu::kernel
             // TODO: Not implmeneted yet
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           Float8_E4M3* x_elements,
                           float* x_scales,
                           float* x_biases, int incx,
@@ -100,7 +100,7 @@ namespace bfp::cu::kernel
             // TODO: Not implmeneted yet
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const Float8_E4M3* x_elements,
                          const float* x_scales,
                          const float* x_biases, int incx,
@@ -146,7 +146,7 @@ namespace bfp::cu::kernel
         // GEMM
         // ----------------------
         virtual void gemm(bfp::kernel::KernelMatOp transa, bfp::kernel::KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float* alpha,
                           const Float8_E4M3* A_elements,
                           const float* A_scales,
@@ -166,7 +166,7 @@ namespace bfp::cu::kernel
         // GEMV
         // ----------------------
         virtual void gemv(bfp::kernel::KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float* alpha,
                           const Float8_E4M3* A_elements,
                           const float* A_scales,
@@ -198,7 +198,7 @@ namespace bfp::cu::kernel
         // ----------------------
         // 2D helpers (not yet implemented)
         // ----------------------
-        virtual void scale2D(int m, int n,
+        virtual void scale2D(std::size_t m, std::size_t n,
                              const float* alpha,
                              Float8_E4M3* x_elements,
                              float* x_scales,
@@ -215,7 +215,7 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void axpy2D(int m, int n,
+        virtual void axpy2D(std::size_t m, std::size_t n,
                             const float* alpha,
                             const Float8_E4M3* x_elements,
                             const float* x_scales,
@@ -238,7 +238,7 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void copy2D(int m, int n,
+        virtual void copy2D(std::size_t m, std::size_t n,
                             const Float8_E4M3* x_elements,
                             const float* x_scales,
                             const float* x_biases, int lda,
@@ -259,7 +259,7 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void swap2D(int m, int n,
+        virtual void swap2D(std::size_t m, std::size_t n,
                             Float8_E4M3* x_elements,
                             float* x_scales,
                             float* x_biases, int lda,

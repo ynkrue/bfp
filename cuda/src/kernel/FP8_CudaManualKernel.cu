@@ -13,7 +13,7 @@ namespace bfp::cu::kernel::detail
      *  but without taking tensor block size into account.
      */
     __global__ void dotKernelManual(int blockSize,
-                                    int n,
+                                    std::size_t n,
                                     const f8* __restrict__ x_elements,
                                     const float* __restrict__ x_scales,
                                     const float* __restrict__ x_biases,
@@ -24,8 +24,8 @@ namespace bfp::cu::kernel::detail
     {
         extern __shared__ float ctb_sum[];
 
-        int tid = threadIdx.x;
-        int global_tid = blockIdx.x * blockDim.x + threadIdx.x;
+        std::size_t tid = threadIdx.x;
+        std::size_t global_tid = blockIdx.x * blockDim.x + threadIdx.x;
 
         if (global_tid >= n)
         {
@@ -33,7 +33,7 @@ namespace bfp::cu::kernel::detail
         }
         else
         {
-            int tb_id = global_tid / blockSize;
+            std::size_t tb_id = global_tid / blockSize;
             float x = static_cast<float>(x_elements[global_tid]);
             float y = static_cast<float>(y_elements[global_tid]);
             ctb_sum[tid] = (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -42,7 +42,7 @@ namespace bfp::cu::kernel::detail
 
         // Do reduction in shared memory
         // The stride double each iteration (1,2,4,8,...)
-        for (unsigned int s = 1; s < blockDim.x; s *= 2)
+        for (std::size_t s = 1; s < blockDim.x; s *= 2)
         {
             // Check if this thread should be active in this iteration
             if (tid % (2 * s) == 0)
@@ -56,7 +56,7 @@ namespace bfp::cu::kernel::detail
             atomicAdd(result, ctb_sum[0]);
     }
 
-    void launchDotKernelManual(int blockSize, int n,
+    void launchDotKernelManual(int blockSize, std::size_t n,
                                const Float8_E4M3* x_elements,
                                const float* x_scales,
                                const float* x_biases,
@@ -71,8 +71,8 @@ namespace bfp::cu::kernel::detail
 
         // define gpu layout
 
-        const int num_ctb = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK; // number of cuda thread blocks
-        const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
+        const std::size_t num_ctb = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK; // number of cuda thread blocks
+        const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         dotKernelManual<<<num_ctb, THREADS_PER_BLOCK, shared_bytes, stream>>>(
             blockSize,
@@ -91,7 +91,7 @@ namespace bfp::cu::kernel::detail
      *  which work off the complete Block.
      */
     template<int BlockSize>
-    __global__ void GEMVKernelManual(int m, int n,
+    __global__ void GEMVKernelManual(std::size_t m, std::size_t n,
                                      const float* alpha,
                                      const f8* A_elements,
                                      const float* A_scales,
@@ -102,20 +102,20 @@ namespace bfp::cu::kernel::detail
                                      const float* beta,
                                      float* result)
     {
-        const int blocks_dim_m = m / BlockSize;
-        const int blocks_dim_n = n / BlockSize;
+        const std::size_t blocks_dim_m = m / BlockSize;
+        const std::size_t blocks_dim_n = n / BlockSize;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
 
         /* Tensor Blocks in Row Major */
-        const unsigned A_tblock_index = blockIdx.x * gridDim.y + blockIdx.y;
+        const std::size_t A_tblock_index = blockIdx.x * gridDim.y + blockIdx.y;
 
         /* Tensor Blocks in Col Major */
         // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
 
-        const unsigned col_tblock = blockIdx.x; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
+        const std::size_t col_tblock = blockIdx.x; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
 
-        const unsigned A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
+        const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
 
         /* read tensor block scale and bias for A and x */
         const float scaleA = A_scales[A_tblock_index];
@@ -126,7 +126,7 @@ namespace bfp::cu::kernel::detail
 
         float sum = 0.f;
         // Assume collum major inside tensor blocks.
-        for (int col = 0; col < BlockSize; ++col)
+        for (std::size_t col = 0; col < BlockSize; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
             const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;
@@ -138,7 +138,7 @@ namespace bfp::cu::kernel::detail
 
     template<int BlockSize>
     void launchGEMVKernelManual(bfp::kernel::KernelMatOp trans,
-                                int m, int n,
+                                std::size_t m, std::size_t n,
                                 const float* alpha,
                                 const Float8_E4M3* A_elements,
                                 const float* A_scales,
@@ -155,8 +155,8 @@ namespace bfp::cu::kernel::detail
       // Just ignore too small blocksizes
         if constexpr (BlockSize >= 32)
         {
-            const int blocks_dim_m = m / BlockSize;
-            const int blocks_dim_n = n / BlockSize;
+            const std::size_t blocks_dim_m = m / BlockSize;
+            const std::size_t blocks_dim_n = n / BlockSize;
 
             // Split work like that: create a grid that exactly matches the tensor blocks
             // Inside each tensor block work on all elements in one dimension at the same time
@@ -186,7 +186,7 @@ namespace bfp::cu::kernel::detail
 
     // Instatiate some sizes to be used from gcc
     template void launchGEMVKernelManual<2>(bfp::kernel::KernelMatOp,
-                                            int, int,
+                                            std::size_t, std::size_t,
                                             const float*,
                                             const Float8_E4M3*,
                                             const float*,
@@ -202,7 +202,7 @@ namespace bfp::cu::kernel::detail
                                             float*,
                                             int);
     template void launchGEMVKernelManual<16>(bfp::kernel::KernelMatOp,
-                                             int, int,
+                                             std::size_t, std::size_t,
                                              const float*,
                                              const Float8_E4M3*,
                                              const float*,
@@ -218,7 +218,7 @@ namespace bfp::cu::kernel::detail
                                              float*,
                                              int);
     template void launchGEMVKernelManual<32>(bfp::kernel::KernelMatOp,
-                                             int, int,
+                                             std::size_t, std::size_t,
                                              const float*,
                                              const Float8_E4M3*,
                                              const float*,
@@ -234,7 +234,7 @@ namespace bfp::cu::kernel::detail
                                              float*,
                                              int);
     template void launchGEMVKernelManual<64>(bfp::kernel::KernelMatOp,
-                                             int, int,
+                                             std::size_t, std::size_t,
                                              const float*,
                                              const Float8_E4M3*,
                                              const float*,
@@ -250,7 +250,7 @@ namespace bfp::cu::kernel::detail
                                              float*,
                                              int);
     template void launchGEMVKernelManual<128>(bfp::kernel::KernelMatOp,
-                                              int, int,
+                                              std::size_t, std::size_t,
                                               const float*,
                                               const Float8_E4M3*,
                                               const float*,
@@ -266,7 +266,7 @@ namespace bfp::cu::kernel::detail
                                               float*,
                                               int);
     template void launchGEMVKernelManual<256>(bfp::kernel::KernelMatOp,
-                                              int, int,
+                                              std::size_t, std::size_t,
                                               const float*,
                                               const Float8_E4M3*,
                                               const float*,

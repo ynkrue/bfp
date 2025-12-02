@@ -50,7 +50,7 @@ namespace bfp::cu::kernel
             }
         }
 
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                             const float* alpha,
                             float* x, int incx) override
         {
@@ -58,7 +58,7 @@ namespace bfp::cu::kernel
             BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, x, incx));
         }
         
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float* alpha,
                           const float* x, int incx,
                           float* y, int incy) override
@@ -67,7 +67,7 @@ namespace bfp::cu::kernel
             BFP_CUBLAS_CHECK(cublasSaxpy(handle_, n, alpha, x, incx, y, incy));
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const float* x, int incx,
                           float* y, int incy) override
         {
@@ -75,7 +75,7 @@ namespace bfp::cu::kernel
             BFP_CUBLAS_CHECK(cublasScopy(handle_, n, x, incx, y, incy));
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           float* x, int incx,
                           float* y, int incy) override
         {
@@ -83,7 +83,7 @@ namespace bfp::cu::kernel
             BFP_CUBLAS_CHECK(cublasSswap(handle_, n, x, incx, y, incy));
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const float* x, int incx,
                          const float* y, int incy,
                          float* result) override
@@ -93,7 +93,7 @@ namespace bfp::cu::kernel
         }
 
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float* alpha,
                           const float* A, int lda,
                           const float* B, int ldb,
@@ -114,7 +114,7 @@ namespace bfp::cu::kernel
         }
 
         virtual void gemv(KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float* alpha,
                           const float* A, int lda,
                           const float* x, int incx,
