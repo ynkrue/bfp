@@ -34,7 +34,7 @@ namespace bfp::kernel
          * @param x Device pointer to the vector x.
          * @param incx Stride between elements of x.
          */
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const S* alpha,
                            S* x, int incx) = 0;
 
@@ -49,7 +49,7 @@ namespace bfp::kernel
          * @param y Device pointer to the vector y (input/output).
          * @param incy Stride between elements of y.
          */
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const S* alpha,
                           const S* x, int incx,
                           S* y, int incy) = 0;
@@ -64,7 +64,7 @@ namespace bfp::kernel
          * @param y Device pointer to the destination vector y.
          * @param incy Stride between elements of y.
          */
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const S* x, int incx,
                           S* y, int incy) = 0;
 
@@ -78,7 +78,7 @@ namespace bfp::kernel
          * @param y Device pointer to the vector y.
          * @param incy Stride between elements of y.
          */
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           S* x, int incx,
                           S* y, int incy) = 0;
 
@@ -93,7 +93,7 @@ namespace bfp::kernel
          * @param incy Stride between elements of y.
          * @param result Pointer to the scalar result (host or device).
          */
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const S* x, int incx,
                          const S* y, int incy,
                          S* result) = 0;
@@ -118,7 +118,7 @@ namespace bfp::kernel
          */
         virtual void gemm(
             KernelMatOp transa, KernelMatOp transb,
-            int m, int n, int k,
+            std::size_t m, std::size_t n, std::size_t k,
             const S* alpha,
             const S* A, int lda,
             const S* B, int ldb,
@@ -143,7 +143,7 @@ namespace bfp::kernel
          */
         virtual void gemv(
             KernelMatOp trans,
-            int m, int n,
+            std::size_t m, std::size_t n,
             const S* alpha,
             const S* A, int lda,
             const S* x, int incx,
@@ -183,7 +183,7 @@ namespace bfp::kernel
          * @param x_biases Pointer to vector x biases.
          * @param incx Stride between elements of x.
          */
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const Scale_T* alpha,
                            Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx) = 0;
 
@@ -200,7 +200,7 @@ namespace bfp::kernel
          * @param y_biases Pointer to vector y biases.
          * @param incy Stride between elements of y.
          */
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const Scale_T* alpha,
                           const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
                           Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
@@ -217,7 +217,7 @@ namespace bfp::kernel
          * @param y_biases Pointer to vector y biases.
          * @param incy Stride between elements of y.
          */
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
                           Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
@@ -233,7 +233,7 @@ namespace bfp::kernel
          * @param y_biases Pointer to vector y biases.
          * @param incy Stride between elements of y.
          */
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx,
                           Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
@@ -247,7 +247,7 @@ namespace bfp::kernel
          * @param x_biases Pointer to vector x biases.
          * @param incx Stride between elements of x.
          */
-        virtual void scale2D(int m, int n,
+        virtual void scale2D(std::size_t m, std::size_t n,
                              const Scale_T* alpha,
                              Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx) = 0;
 
@@ -265,7 +265,7 @@ namespace bfp::kernel
          * @param y_biases Pointer to vector y biases.
          * @param incy Stride between elements of y.
          */
-        virtual void axpy2D(int m, int n,
+        virtual void axpy2D(std::size_t m, std::size_t n,
                             const Scale_T* alpha,
                             const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
                             Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
@@ -283,7 +283,7 @@ namespace bfp::kernel
          * @param y_biases Pointer to vector y biases.
          * @param incy Stride between elements of y.
          */
-        virtual void copy2D(int m, int n,
+        virtual void copy2D(std::size_t m, std::size_t n,
                             const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
                             Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
@@ -299,7 +299,7 @@ namespace bfp::kernel
          * @param y_biases Pointer to vector y biases.
          * @param incy Stride between elements of y.
          */
-        virtual void swap2D(int m, int n,
+        virtual void swap2D(std::size_t m, std::size_t n,
                             Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx,
                             Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
         /**
@@ -315,7 +315,7 @@ namespace bfp::kernel
          * @param incy Stride between elements of y.
          * @param result Pointer to the result (Bias_T).
          */
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,
                          const Element_T* y_elements, const Scale_T* y_scales, const Bias_T* y_biases, int incy,
                          Bias_T* result) = 0;
@@ -349,7 +349,7 @@ namespace bfp::kernel
          * @param ldc Leading dimension of C.
          */
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const Scale_T* alpha,
                           const Element_T* A_elements, const Scale_T* A_scales, const Bias_T* A_biases, int lda,
                           const Element_T* B_elements, const Scale_T* B_scales, const Bias_T* B_biases, int ldb,
@@ -383,7 +383,7 @@ namespace bfp::kernel
          * @param incy Stride between elements of y.
          */
         virtual void gemv(KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const Scale_T* alpha,
                           const Element_T* A_elements, const Scale_T* A_scales, const Bias_T* A_biases, int lda,
                           const Element_T* x_elements, const Scale_T* x_scales, const Bias_T* x_biases, int incx,

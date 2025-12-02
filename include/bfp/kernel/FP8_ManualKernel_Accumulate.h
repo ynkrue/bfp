@@ -22,14 +22,14 @@ namespace bfp::kernel
     class ManualKernelFloat8_Accumulate : public KernelFloat8<BlockSize>
     {
     public:
-        void dot(int n,
-                         const Float8_E4M3* __restrict__ x_elements_param,
-                         const float* __restrict__ x_scales_param,
-                         const float* __restrict__ x_biases_param, int incx,
-                         const Float8_E4M3* __restrict__ y_elements_param,
-                         const float* __restrict__ y_scales_param,
-                         const float* __restrict__ y_biases_param, int incy,
-                         float* __restrict__ result) override final
+        void dot(std::size_t n,
+                 const Float8_E4M3* __restrict__ x_elements_param,
+                 const float* __restrict__ x_scales_param,
+                 const float* __restrict__ x_biases_param, int incx,
+                 const Float8_E4M3* __restrict__ y_elements_param,
+                 const float* __restrict__ y_scales_param,
+                 const float* __restrict__ y_biases_param, int incy,
+                 float* __restrict__ result) override final
         {
             // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ x_elements =
@@ -88,18 +88,18 @@ namespace bfp::kernel
         // GEMV
         // ----------------------
         void gemv(KernelMatOp trans,
-                          int m, int n,
-                          const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ A_elements_param,
-                          const float* __restrict__ A_scales_param,
-                          const float* __restrict__ A_biases_param, int lda,
-                          const Float8_E4M3* __restrict__ x_elements_param,
-                          const float* __restrict__ x_scales_param,
-                          const float* __restrict__ x_biases_param, int incx,
-                          const float* __restrict__ beta,
-                          Float8_E4M3* __restrict__ y_elements_param,
-                          float* __restrict__ y_scales_param,
-                          float* __restrict__ y_biases_param, int incy) override final
+                  std::size_t m, std::size_t n,
+                  const float* __restrict__ alpha,
+                  const Float8_E4M3* __restrict__ A_elements_param,
+                  const float* __restrict__ A_scales_param,
+                  const float* __restrict__ A_biases_param, int lda,
+                  const Float8_E4M3* __restrict__ x_elements_param,
+                  const float* __restrict__ x_scales_param,
+                  const float* __restrict__ x_biases_param, int incx,
+                  const float* __restrict__ beta,
+                  Float8_E4M3* __restrict__ y_elements_param,
+                  float* __restrict__ y_scales_param,
+                  float* __restrict__ y_biases_param, int incy) override final
         {
             // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ A_elements =
@@ -126,26 +126,26 @@ namespace bfp::kernel
             assert(BlockSize % 16 == 0 &&
                    "ManualKernelFloat8::dot() requires BlockSize to be a multiple of 16.");
 
-            const unsigned blocks_dim_n = n / BlockSize; // How many blocks are stored above each other in dimension n (for x)
-            const unsigned blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
-            const unsigned block_elems = BlockSize * BlockSize;
+            const std::size_t blocks_dim_n = n / BlockSize; // How many blocks are stored above each other in dimension n (for x)
+            const std::size_t blocks_dim_m = m / BlockSize; // How many blocks are stored above each other in each col of A;
+            const std::size_t block_elems = BlockSize * BlockSize;
 
 #pragma omp parallel for schedule(static) proc_bind(spread)
-            for (unsigned row_block = 0; row_block < blocks_dim_m; ++row_block)
+            for (std::size_t row_block = 0; row_block < blocks_dim_m; ++row_block)
             {
                 // output block range (rows)
-                const unsigned row_start = row_block * BlockSize;
+                const std::size_t row_start = row_block * BlockSize;
                 alignas(32) float result[BlockSize];
 
 #pragma omp unroll partial(16)
-                for (unsigned j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                     result[j] = 0.0f; // TODO: Instead Initalise result with values from y to get general MatVec mul;
 
-                for (unsigned col_block = 0; col_block < blocks_dim_n; ++col_block)
+                for (std::size_t col_block = 0; col_block < blocks_dim_n; ++col_block)
                 {
-                    const unsigned A_block_index = row_block * blocks_dim_n + col_block; // Block in row major
-                    const unsigned A_block_base = A_block_index * block_elems;
-                    const unsigned x_block_base = col_block * BlockSize;
+                    const std::size_t A_block_index = row_block * blocks_dim_n + col_block; // Block in row major
+                    const std::size_t A_block_base = A_block_index * block_elems;
+                    const std::size_t x_block_base = col_block * BlockSize;
 
                     const float scaleA = A_scales[A_block_index];
                     const float biasA = A_biases[A_block_index];
@@ -160,25 +160,25 @@ namespace bfp::kernel
 
                     float sumx = 0; // Sum of x (x unscaled and unbiased  (x_el))
 
-                    alignas(32) float elementx[BlockSize]; 
+                    alignas(32) float elementx[BlockSize];
                     // cast elements of x once
 #pragma omp unroll partial(16)
-                    for (unsigned r = 0; r < BlockSize; ++r)
+                    for (std::size_t r = 0; r < BlockSize; ++r)
                     {
                         const float x_val = static_cast<float>(x_elements[x_block_base + r]);
                         elementx[r] = x_val;
                         sumx += x_val;
-                     }
+                    }
 
-                    for (unsigned r = 0; r < BlockSize; ++r)
+                    for (std::size_t r = 0; r < BlockSize; ++r)
                     {
 
                         float temp_sumA = 0.f;
                         float temp_dotAx = 0.f;
 #pragma omp unroll partial(16)
-                        for (unsigned c = 0; c < BlockSize; ++c)
+                        for (std::size_t c = 0; c < BlockSize; ++c)
                         {
-                            const unsigned A_idx = A_block_base + r * BlockSize + c; // row-major within block
+                            const std::size_t A_idx = A_block_base + r * BlockSize + c; // row-major within block
                             const float elementA = static_cast<float>(A_elements[A_idx]);
                             temp_sumA += elementA;
                             temp_dotAx += elementA * elementx[c];
@@ -195,7 +195,7 @@ namespace bfp::kernel
                 // requantisation
                 float min_val = result[0];
                 float max_val = result[0];
-                for (int j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     float v = result[j];
                     if (v < min_val)
@@ -207,7 +207,7 @@ namespace bfp::kernel
                 float t = 0.5f * (max_val + min_val);
 
                 float s = 0.f;
-                for (int j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     float abs_dev = fabsf(result[j] - t);
                     if (abs_dev > s) [[unlikely]]
@@ -220,7 +220,7 @@ namespace bfp::kernel
                 {
                     y_biases[row_block] = t;
                     y_scales[row_block] = 1.f;
-                    for (int j = 0; j < BlockSize; ++j)
+                    for (std::size_t j = 0; j < BlockSize; ++j)
                         y_elements[row_start + j] = static_cast<Float8_E4M3>(0);
                     continue;
                 }
@@ -228,7 +228,7 @@ namespace bfp::kernel
                 y_biases[row_block] = t;
                 y_scales[row_block] = s;
 #pragma omp unroll partial(16)
-                for (int j = 0; j < BlockSize; ++j)
+                for (std::size_t j = 0; j < BlockSize; ++j)
                 {
                     y_elements[row_start + j] =
                         static_cast<Float8_E4M3>(roundf((result[j] - t) / s));
@@ -241,18 +241,19 @@ namespace bfp::kernel
         // GEMM not supported
         // ----------------------
         void gemm(KernelMatOp transa, KernelMatOp transb,
-                          int m, int n, int k,
-                          const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ A_elements_param,
-                          const float* __restrict__ A_scales_param,
-                          const float* __restrict__ A_biases_param, int lda,
-                          const Float8_E4M3* __restrict__ B_elements_param,
-                          const float* __restrict__ B_scales_param,
-                          const float* __restrict__ B_biases_param, int ldb,
-                          const float* __restrict__ beta,
-                          Float8_E4M3* __restrict__ C_elements_param,
-                          float* __restrict__ C_scales_param,
-                          float* __restrict__ C_biases_param, int ldc) override final
+                  std::size_t m, std::size_t n, std::size_t k,
+
+                  const float* __restrict__ alpha,
+                  const Float8_E4M3* __restrict__ A_elements_param,
+                  const float* __restrict__ A_scales_param,
+                  const float* __restrict__ A_biases_param, int lda,
+                  const Float8_E4M3* __restrict__ B_elements_param,
+                  const float* __restrict__ B_scales_param,
+                  const float* __restrict__ B_biases_param, int ldb,
+                  const float* __restrict__ beta,
+                  Float8_E4M3* __restrict__ C_elements_param,
+                  float* __restrict__ C_scales_param,
+                  float* __restrict__ C_biases_param, int ldc) override final
         {
             assert(false && "GEMM not supported in manual kernel");
         }

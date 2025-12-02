@@ -27,22 +27,22 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void quantizeMaxAbsKernel(int nBlocks,
+        __global__ void quantizeMaxAbsKernel(std::size_t nBlocks,
                                              const float* __restrict__ input,
                                              float* __restrict__ outScales,
                                              f8* __restrict__ outElements)
         {
-            const int warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const int laneId = threadIdx.x % cu::WARP_SIZE;
+            const std::size_t warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
 
             if (warpId >= nBlocks)
                 return;
 
-            const int blockStart = warpId * BlockSize;
+            const std::size_t blockStart = warpId * BlockSize;
             const unsigned mask = (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
 
             float maxAbs = 0.0f;
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 maxAbs = fmaxf(maxAbs, fabsf(input[blockStart + i]));
             }
@@ -59,7 +59,7 @@ namespace bfp::cu::quantization
 
             invScale = __shfl_sync(mask, invScale, 0);
 
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf(input[blockStart + i] * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
@@ -67,23 +67,23 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void quantizeMaxAbsBiasKernel(int nBlocks,
+        __global__ void quantizeMaxAbsBiasKernel(std::size_t nBlocks,
                                                  const float* __restrict__ input,
                                                  float* __restrict__ outScales,
                                                  float* __restrict__ outBiases,
                                                  f8* __restrict__ outElements)
         {
-            const int warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const int laneId = threadIdx.x % cu::WARP_SIZE;
+            const std::size_t warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
 
             if (warpId >= nBlocks)
                 return;
 
-            const int blockStart = warpId * BlockSize;
+            const std::size_t blockStart = warpId * BlockSize;
             const unsigned mask = (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
 
             WarpMinMax minMax{FLT_MAX, -FLT_MAX};
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float val = input[blockStart + i];
                 minMax.max = fmaxf(minMax.max, val);
@@ -100,7 +100,7 @@ namespace bfp::cu::quantization
             bias = __shfl_sync(mask, bias, 0);
 
             float maxAbs = 0.0f;
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 maxAbs = fmaxf(maxAbs, fabsf(input[blockStart + i] - bias));
             }
@@ -116,7 +116,7 @@ namespace bfp::cu::quantization
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
@@ -124,22 +124,22 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void quantizeL2NormKernel(int nBlocks,
+        __global__ void quantizeL2NormKernel(std::size_t nBlocks,
                                              const float* __restrict__ input,
                                              float* __restrict__ outScales,
                                              f8* __restrict__ outElements)
         {
-            const int warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const int laneId = threadIdx.x % cu::WARP_SIZE;
+            const std::size_t warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
 
             if (warpId >= nBlocks)
                 return;
 
-            const int blockStart = warpId * BlockSize;
+            const std::size_t blockStart = warpId * BlockSize;
             const unsigned mask = (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
 
             float sumSq = 0.0f;
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float val = input[blockStart + i];
                 sumSq += val * val;
@@ -157,7 +157,7 @@ namespace bfp::cu::quantization
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf(input[blockStart + i] * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
@@ -165,23 +165,23 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void quantizeL2NormBiasKernel(int nBlocks,
+        __global__ void quantizeL2NormBiasKernel(std::size_t nBlocks,
                                                  const float* __restrict__ input,
                                                  float* __restrict__ outScales,
                                                  float* __restrict__ outBiases,
                                                  f8* __restrict__ outElements)
         {
-            const int warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const int laneId = threadIdx.x % cu::WARP_SIZE;
+            const std::size_t warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
 
             if (warpId >= nBlocks)
                 return;
 
-            const int blockStart = warpId * BlockSize;
+            const std::size_t blockStart = warpId * BlockSize;
             const unsigned mask = (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
 
             WarpMinMax minMax{FLT_MAX, -FLT_MAX};
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float tmp = input[blockStart + i];
                 minMax.max = fmaxf(minMax.max, tmp);
@@ -198,7 +198,7 @@ namespace bfp::cu::quantization
             bias = __shfl_sync(mask, bias, 0);
 
             float sumSq = 0.0f;
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float centered = input[blockStart + i] - bias;
                 sumSq += centered * centered;
@@ -216,7 +216,7 @@ namespace bfp::cu::quantization
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
@@ -224,22 +224,22 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void quantizePow2MaxAbsKernel(int nBlocks,
+        __global__ void quantizePow2MaxAbsKernel(std::size_t nBlocks,
                                                  const float* __restrict__ input,
                                                  float* __restrict__ outScales,
                                                  f8* __restrict__ outElements)
         {
-            const int warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const int laneId = threadIdx.x % cu::WARP_SIZE;
+            const std::size_t warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
 
             if (warpId >= nBlocks)
                 return;
 
-            const int blockStart = warpId * BlockSize;
+            const std::size_t blockStart = warpId * BlockSize;
             const unsigned mask = (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
 
             float maxAbs = 0.0f;
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 maxAbs = fmaxf(maxAbs, fabsf(input[blockStart + i]));
             }
@@ -255,7 +255,7 @@ namespace bfp::cu::quantization
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf(input[blockStart + i] * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
@@ -263,23 +263,23 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void quantizePow2MaxAbsBiasKernel(int nBlocks,
+        __global__ void quantizePow2MaxAbsBiasKernel(std::size_t nBlocks,
                                                      const float* __restrict__ input,
                                                      float* __restrict__ outScales,
                                                      float* __restrict__ outBiases,
                                                      f8* __restrict__ outElements)
         {
-            const int warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const int laneId = threadIdx.x % cu::WARP_SIZE;
+            const std::size_t warpId = (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
 
             if (warpId >= nBlocks)
                 return;
 
-            const int blockStart = warpId * BlockSize;
+            const std::size_t blockStart = warpId * BlockSize;
             const unsigned mask = (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
 
             WarpMinMax minMax{FLT_MAX, -FLT_MAX};
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float tmp = input[blockStart + i];
                 minMax.max = fmaxf(minMax.max, tmp);
@@ -295,7 +295,7 @@ namespace bfp::cu::quantization
             bias = __shfl_sync(mask, bias, 0);
 
             float maxAbs = 0.0f;
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 maxAbs = fmaxf(maxAbs, fabsf(input[blockStart + i] - bias));
             }
@@ -312,7 +312,7 @@ namespace bfp::cu::quantization
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
-            for (int i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
@@ -320,34 +320,34 @@ namespace bfp::cu::quantization
         }
 
         template<int BlockSize>
-        __global__ void decodeKernel(int n,
+        __global__ void decodeKernel(std::size_t n,
                                      const f8* elements,
                                      const float* scales,
                                      const float* biases,
                                      float* out)
         {
-            const int stride = blockDim.x * gridDim.x;
+            const std::size_t stride = blockDim.x * gridDim.x;
 
-            for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride)
+            for (std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride)
             {
-                const int block = idx / BlockSize;
+                const std::size_t block = idx / BlockSize;
                 const float decoded = static_cast<float>(elements[idx]);
                 out[idx] = decoded * scales[block] + biases[block];
             }
         }
 
         template<int BlockSize>
-        __global__ void encodeKernel(int n,
+        __global__ void encodeKernel(std::size_t n,
                                      const float* in,
                                      const float* scales,
                                      const float* biases,
                                      f8* elements)
         {
-            const int stride = blockDim.x * gridDim.x;
+            const std::size_t stride = blockDim.x * gridDim.x;
 
-            for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride)
+            for (std::size_t idx = blockIdx.x * blockDim.x + threadIdx.x; idx < n; idx += stride)
             {
-                const int block = idx / BlockSize;
+                const std::size_t block = idx / BlockSize;
                 const float val = (in[idx] - biases[block]) / scales[block];
                 elements[idx] = static_cast<f8>(val);
             }
@@ -355,7 +355,7 @@ namespace bfp::cu::quantization
     } // namespace
 
     template<int BlockSize>
-    void launchDecodeKernel(int n,
+    void launchDecodeKernel(std::size_t n,
                             const f8* elements,
                             const float* scales,
                             const float* biases,
@@ -364,14 +364,14 @@ namespace bfp::cu::quantization
     {
         if (n == 0)
             return;
-        const int blocks = std::min((n + cu::THREADS_PER_BLOCK - 1) / cu::THREADS_PER_BLOCK, MAX_BLOCKS);
+        const std::size_t blocks = std::min((n + cu::THREADS_PER_BLOCK - 1) / cu::THREADS_PER_BLOCK, MAX_BLOCKS);
         decodeKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK, 0, stream>>>(
             n, elements, scales, biases, out);
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
     template<int BlockSize>
-    void launchEncodeKernel(int n,
+    void launchEncodeKernel(std::size_t n,
                             const float* in,
                             const float* scales,
                             const float* biases,
@@ -380,15 +380,15 @@ namespace bfp::cu::quantization
     {
         if (n == 0)
             return;
-        const int blocks = std::min((n + cu::THREADS_PER_BLOCK - 1) / cu::THREADS_PER_BLOCK, MAX_BLOCKS);
+        const std::size_t blocks = std::min((n + cu::THREADS_PER_BLOCK - 1) / cu::THREADS_PER_BLOCK, MAX_BLOCKS);
         encodeKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK, 0, stream>>>(
             n, in, scales, biases, elements);
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
 #define INSTANTIATE_FP8_QUANT(BLOCK_SIZE)                                                                 \
-    template void launchDecodeKernel<BLOCK_SIZE>(int, const f8*, const float*, const float*, float*, cudaStream_t); \
-    template void launchEncodeKernel<BLOCK_SIZE>(int, const float*, const float*, const float*, f8*, cudaStream_t);
+    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*, cudaStream_t); \
+    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, const float*, const float*, f8*, cudaStream_t);
 
     INSTANTIATE_FP8_QUANT(2)
     INSTANTIATE_FP8_QUANT(4)

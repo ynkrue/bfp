@@ -14,7 +14,7 @@ namespace bfp::cu::kernel
     namespace manual
     {
         template<int BlockSize>
-        void launchDotKernelManual(int n,
+        void launchDotKernelManual(std::size_t n,
                                    const Float8_E4M3* x_elements,
                                    const float* x_scales,
                                    const float* x_biases,
@@ -26,7 +26,7 @@ namespace bfp::cu::kernel
 
         template<int BlockSize>
         void launchGEMVKernelManual(bfp::kernel::KernelMatOp trans,
-                                    int m, int n,
+                                    std::size_t m, std::size_t n,
                                     const float* alpha,
                                     const Float8_E4M3* A_elements,
                                     const float* A_scales,
@@ -47,14 +47,14 @@ namespace bfp::cu::kernel
         ~CudaManualKernelFloat8() override = default;
 
     public:
-        void dot(int n,
-                         const Float8_E4M3* x_elements,
-                         const float* x_scales,
-                         const float* x_biases, int incx,
-                         const Float8_E4M3* y_elements,
-                         const float* y_scales,
-                         const float* y_biases, int incy,
-                         float* result) override final
+        void dot(std::size_t n,
+                 const Float8_E4M3* x_elements,
+                 const float* x_scales,
+                 const float* x_biases, int incx,
+                 const Float8_E4M3* y_elements,
+                 const float* y_scales,
+                 const float* y_biases, int incy,
+                 float* result) override final
         {
             (void)incx;
             (void)incy;
@@ -85,19 +85,20 @@ namespace bfp::cu::kernel
         // ----------------------
         // GEMM
         // ----------------------
+
         void gemm(bfp::kernel::KernelMatOp transa, bfp::kernel::KernelMatOp transb,
-                          int m, int n, int k,
-                          const float* alpha,
-                          const Float8_E4M3* A_elements,
-                          const float* A_scales,
-                          const float* A_biases, int lda,
-                          const Float8_E4M3* B_elements,
-                          const float* B_scales,
-                          const float* B_biases, int ldb,
-                          const float* beta,
-                          Float8_E4M3* C_elements,
-                          float* C_scales,
-                          float* C_biases, int ldc) override final
+                  std::size_t m, std::size_t n, std::size_t k,
+                  const float* alpha,
+                  const Float8_E4M3* A_elements,
+                  const float* A_scales,
+                  const float* A_biases, int lda,
+                  const Float8_E4M3* B_elements,
+                  const float* B_scales,
+                  const float* B_biases, int ldb,
+                  const float* beta,
+                  Float8_E4M3* C_elements,
+                  float* C_scales,
+                  float* C_biases, int ldc) override final
         {
             // TODO: Not implmeneted yet
         }
@@ -105,33 +106,34 @@ namespace bfp::cu::kernel
         // ----------------------
         // GEMV
         // ----------------------
+
         void gemv(bfp::kernel::KernelMatOp trans,
-                          int m, int n,
-                          const float* alpha,
-                          const Float8_E4M3* A_elements,
-                          const float* A_scales,
-                          const float* A_biases, int lda,
-                          const Float8_E4M3* x_elements,
-                          const float* x_scales,
-                          const float* x_biases, int incx,
-                          const float* beta,
-                          Float8_E4M3* y_elements,
-                          float* y_scales,
-                          float* y_biases, int incy) override final
+                  std::size_t m, std::size_t n,
+                  const float* alpha,
+                  const Float8_E4M3* A_elements,
+                  const float* A_scales,
+                  const float* A_biases, int lda,
+                  const Float8_E4M3* x_elements,
+                  const float* x_scales,
+                  const float* x_biases, int incx,
+                  const float* beta,
+                  Float8_E4M3* y_elements,
+                  float* y_scales,
+                  float* y_biases, int incy) override final
         {
             manual::launchGEMVKernelManual<BlockSize>(trans,
                                                       m, n,
-                                                  alpha,
-                                                  A_elements,
-                                                  A_scales,
-                                                  A_biases, lda,
-                                                  x_elements,
-                                                  x_scales,
-                                                  x_biases, incx,
-                                                  beta,
-                                                  y_elements,
-                                                  y_scales,
-                                                  y_biases, incy);
+                                                      alpha,
+                                                      A_elements,
+                                                      A_scales,
+                                                      A_biases, lda,
+                                                      x_elements,
+                                                      x_scales,
+                                                      x_biases, incx,
+                                                      beta,
+                                                      y_elements,
+                                                      y_scales,
+                                                      y_biases, incy);
         }
     };
 

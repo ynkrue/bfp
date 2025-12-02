@@ -24,7 +24,7 @@ namespace bfp::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        void scale(int n,
+        void scale(std::size_t n,
                            const float* __restrict__ alpha,
                            Float8_E4M3* __restrict__ x_elements_param,
                            float* __restrict__ x_scales_param,
@@ -47,7 +47,7 @@ namespace bfp::kernel
             }
         }
 
-        void axpy(int n,
+        void axpy(std::size_t n,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ x_elements_param,
                           const float* __restrict__ x_scales_param,
@@ -73,7 +73,7 @@ namespace bfp::kernel
             // TODO: Not implmeneted yet
         }
 
-        void copy(int n,
+        void copy(std::size_t n,
                           const Float8_E4M3* __restrict__ x_elements_param,
                           const float* __restrict__ x_scales_param,
                           const float* __restrict__ x_biases_param, int incx,
@@ -99,7 +99,7 @@ namespace bfp::kernel
             std::copy_n(x_biases, n / BlockSize, y_biases);
         }
 
-        void swap(int n,
+        void swap(std::size_t n,
                           Float8_E4M3* __restrict__ x_elements_param,
                           float* __restrict__ x_scales_param,
                           float* __restrict__ x_biases_param, int incx,
@@ -124,7 +124,7 @@ namespace bfp::kernel
             // TODO: Not implmeneted yet
         }
 
-        void scale2D(int m, int n,
+        void scale2D(std::size_t m, std::size_t n,
                              const float* __restrict__ alpha,
                              Float8_E4M3* __restrict__ x_elements,
                              float* __restrict__ x_scales,
@@ -134,7 +134,7 @@ namespace bfp::kernel
             // TODO
         }
 
-        void axpy2D(int m, int n,
+        void axpy2D(std::size_t m, std::size_t n,
                             const float* __restrict__ alpha,
                             const Float8_E4M3* __restrict__ x_elements,
                             const float* __restrict__ x_scales,
@@ -146,7 +146,7 @@ namespace bfp::kernel
             // TODO
         }
 
-        void copy2D(int m, int n,
+        void copy2D(std::size_t m, std::size_t n,
                             const Float8_E4M3* __restrict__ x_elements,
                             const float* __restrict__ x_scales,
                             const float* __restrict__ x_biases, int incx,
@@ -154,13 +154,13 @@ namespace bfp::kernel
                             float* __restrict__ y_scales,
                             float* __restrict__ y_biases, int incy) final override
         {
-            int size = m * n;
+            std::size_t size = m * n;
             std::copy_n(x_elements, size, y_elements);
             std::copy_n(x_scales, size / BlockSize / BlockSize, y_scales);
             std::copy_n(x_biases, size / BlockSize / BlockSize, y_biases);
         }
 
-        void swap2D(int m, int n,
+        void swap2D(std::size_t m, std::size_t n,
                             Float8_E4M3* __restrict__ x_elements,
                             float* __restrict__ x_scales,
                             float* __restrict__ x_biases, int incx,

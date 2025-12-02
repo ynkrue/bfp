@@ -7,10 +7,10 @@ namespace bfp::cu::quantization
 {
     using f8 = __nv_fp8_e4m3;
 
-    inline constexpr int MAX_BLOCKS = 65535;
+  inline constexpr std::size_t MAX_BLOCKS = 65535; // TODO: what does this mean?
 
     template<int BlockSize>
-    void launchDecodeKernel(int n,
+    void launchDecodeKernel(std::size_t n,
                             const f8* elements,
                             const float* scales,
                             const float* biases,
@@ -18,7 +18,7 @@ namespace bfp::cu::quantization
                             cudaStream_t stream);
 
     template<int BlockSize>
-    void launchEncodeKernel(int n,
+    void launchEncodeKernel(std::size_t n,
                             const float* in,
                             const float* scales,
                             const float* biases,
@@ -26,8 +26,8 @@ namespace bfp::cu::quantization
                             cudaStream_t stream);
 
 #define DECLARE_FP8_QUANT(BLOCK_SIZE)                                                                 \
-    extern template void launchDecodeKernel<BLOCK_SIZE>(int, const f8*, const float*, const float*, float*, cudaStream_t); \
-    extern template void launchEncodeKernel<BLOCK_SIZE>(int, const float*, const float*, const float*, f8*, cudaStream_t);
+    extern template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*, cudaStream_t); \
+    extern template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, const float*, const float*, f8*, cudaStream_t);
 
     DECLARE_FP8_QUANT(2)
     DECLARE_FP8_QUANT(4)

@@ -45,11 +45,13 @@ namespace bfp::cu::kernel
         }
     }
 
+
     using cu::THREADS_PER_BLOCK;
     using cu::WARP_SIZE;
     using cu::ELEMENTS_PER_THREAD;
     using quantization::launchDecodeKernel;
     using quantization::launchEncodeKernel;
+
 
     template<int BlockSize>
     class CuBlasKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, bfp::Float8_E4M3, float, float>
@@ -70,7 +72,7 @@ namespace bfp::cu::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        virtual void scale(int n,
+        virtual void scale(std::size_t n,
                            const float*  alpha,
                            bfp::Float8_E4M3*  x_elements,
                            float*  x_scales,
@@ -102,7 +104,7 @@ namespace bfp::cu::kernel
             cudaFree(tmp);
         }
 
-        virtual void axpy(int n,
+        virtual void axpy(std::size_t n,
                           const float*  alpha,
                           const bfp::Float8_E4M3*  x_elements,
                           const float*  x_scales,
@@ -147,7 +149,7 @@ namespace bfp::cu::kernel
             cudaFree(tmp_y);
         }
 
-        virtual void copy(int n,
+        virtual void copy(std::size_t n,
                           const bfp::Float8_E4M3*  x_elements,
                           const float*  x_scales,
                           const float*  x_biases, int incx,
@@ -167,7 +169,7 @@ namespace bfp::cu::kernel
             (void)incy;
         }
 
-        virtual void swap(int n,
+        virtual void swap(std::size_t n,
                           bfp::Float8_E4M3*  x_elements,
                           float*  x_scales,
                           float*  x_biases, int incx,
@@ -218,7 +220,7 @@ namespace bfp::cu::kernel
             cudaFree(tmp_y);
         }
 
-        virtual void dot(int n,
+        virtual void dot(std::size_t n,
                          const bfp::Float8_E4M3*  x_elements,
                          const float*  x_scales,
                          const float*  x_biases, int incx,
@@ -259,7 +261,7 @@ namespace bfp::cu::kernel
         // GEMM
         // ----------------------
         virtual void gemm(KernelMatOp transa, KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float*  alpha,
                           const bfp::Float8_E4M3*  A_elements,
                           const float*  A_scales,
@@ -337,7 +339,7 @@ namespace bfp::cu::kernel
         // GEMV
         // ----------------------
         virtual void gemv(KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float*  alpha,
                           const bfp::Float8_E4M3*  A_elements,
                           const float*  A_scales,
@@ -408,7 +410,7 @@ namespace bfp::cu::kernel
         }
 
         // 2D helpers (not currently implemented for this kernel)
-        virtual void scale2D(int m, int n,
+        virtual void scale2D(std::size_t m, std::size_t n,
                              const float* alpha,
                              bfp::Float8_E4M3* x_elements,
                              float* x_scales,
@@ -420,7 +422,7 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void axpy2D(int m, int n,
+        virtual void axpy2D(std::size_t m, std::size_t n,
                             const float* alpha,
                             const bfp::Float8_E4M3* x_elements,
                             const float* x_scales,
@@ -435,7 +437,7 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void copy2D(int m, int n,
+        virtual void copy2D(std::size_t m, std::size_t n,
                             const bfp::Float8_E4M3* x_elements,
                             const float* x_scales,
                             const float* x_biases, int lda,
@@ -449,7 +451,7 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void swap2D(int m, int n,
+        virtual void swap2D(std::size_t m, std::size_t n,
                             bfp::Float8_E4M3* x_elements,
                             float* x_scales,
                             float* x_biases, int lda,

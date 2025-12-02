@@ -469,7 +469,7 @@ namespace bfp::quantization
        * Each element is quantized as: Y_i = round(X_i / s)
        */
       template<int BlockSize>
-      static constexpr inline void quantize_f32_scale(
+      static inline void quantize_f32_scale(
           const float *BFP_RESTRICT input,
           Float8_E4M3 *BFP_RESTRICT out_elements,
           float *BFP_RESTRICT out_scales,
@@ -504,7 +504,7 @@ namespace bfp::quantization
        * s = max(|X_i - t|). Each element is quantized as: Y_i = round((X_i - t) / s)
        */
       template<int BlockSize>
-      static constexpr inline void quantize_f32_scale_bias(
+      static inline void quantize_f32_scale_bias(
           const float *BFP_RESTRICT input,
           Float8_E4M3 *BFP_RESTRICT out_elements,
           float *BFP_RESTRICT out_scales,
@@ -549,7 +549,7 @@ namespace bfp::quantization
          * Each element is quantized as: Y_i = round(X_i / s)
          */
         template<int BlockSize>
-        static constexpr inline void quantize_f32_scale(
+        static inline void quantize_f32_scale(
             const float* BFP_RESTRICT input,
             Float8_E4M3* BFP_RESTRICT out_elements,
             float* BFP_RESTRICT out_scales,
@@ -585,7 +585,7 @@ namespace bfp::quantization
          * Each element is quantized as: Y_i = round((X_i - t) / s)
          */
         template<int BlockSize>
-        static constexpr inline void quantize_f32_scale_bias(
+        static inline void quantize_f32_scale_bias(
             const float* BFP_RESTRICT input,
             Float8_E4M3* BFP_RESTRICT out_elements,
             float* BFP_RESTRICT out_scales,
@@ -622,7 +622,7 @@ namespace bfp::quantization
     {
     public:
         template<int BlockSize>
-        static constexpr inline void quantize_f32_scale(
+        static inline void quantize_f32_scale(
             const float* BFP_RESTRICT input,
             Float8_E4M3* BFP_RESTRICT out_elements,
             float* BFP_RESTRICT out_scales,
@@ -643,7 +643,7 @@ namespace bfp::quantization
         }
 
         template<int BlockSize>
-        static constexpr inline void quantize_f32_scale_bias(
+        static inline void quantize_f32_scale_bias(
             const float* BFP_RESTRICT input,
             Float8_E4M3* BFP_RESTRICT out_elements,
             float* BFP_RESTRICT out_scales,

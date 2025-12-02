@@ -14,7 +14,7 @@ namespace bfp::cu::kernel
     namespace opt
     {
         template<int BlockSize>
-        void launchDotKernelOpt(int n,
+        void launchDotKernelOpt(std::size_t n,
                                 const Float8_E4M3* x_elements,
                                 const float* x_scales,
                                 const float* x_biases,
@@ -32,7 +32,7 @@ namespace bfp::cu::kernel
         ~CudaManualKernelFloat8_Optimized() override = default;
 
     public:
-        void dot(int n,
+        void dot(std::size_t n,
                          const Float8_E4M3*  x_elements,
                          const float*  x_scales,
                          const float*  x_biases, int incx,
@@ -71,7 +71,7 @@ namespace bfp::cu::kernel
         // GEMM
         // ----------------------
         void gemm(bfp::kernel::KernelMatOp transa, bfp::kernel::KernelMatOp transb,
-                          int m, int n, int k,
+                          std::size_t m, std::size_t n, std::size_t k,
                           const float*  alpha,
                           const Float8_E4M3*  A_elements,
                           const float*  A_scales,
@@ -91,7 +91,7 @@ namespace bfp::cu::kernel
         // GEMV
         // ----------------------
         void gemv(bfp::kernel::KernelMatOp trans,
-                          int m, int n,
+                          std::size_t m, std::size_t n,
                           const float*  alpha,
                           const Float8_E4M3*  A_elements,
                           const float*  A_scales,

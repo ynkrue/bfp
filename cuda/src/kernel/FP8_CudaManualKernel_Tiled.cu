@@ -19,7 +19,7 @@ namespace bfp::cu::kernel::tiled
      *  Process multiple elements for each thread.
      */
     template<int BlockSize>
-    __global__ void dotKernel0(int n,
+    __global__ void dotKernel0(std::size_t n,
                                const f8* __restrict__ x_elements,
                                const float* __restrict__ x_scales,
                                const float* __restrict__ x_biases,
@@ -30,16 +30,16 @@ namespace bfp::cu::kernel::tiled
     {
         extern __shared__ float cta_sum[];
 
-        int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
+        std::size_t tid = threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (unsigned int j = 0; j < ELEMENTS_PER_THREAD; ++j) {
-            int idx = i + j * blockDim.x;
+        for (std::size_t j = 0; j < ELEMENTS_PER_THREAD; ++j) {
+            std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
-                int tb_id = idx / BlockSize;
+                std::size_t tb_id = idx / BlockSize;
                     float x = static_cast<float>(x_elements[idx]);
                     float y = static_cast<float>(y_elements[idx]);
                     cta_sum[tid] += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -50,7 +50,7 @@ namespace bfp::cu::kernel::tiled
 
         // Do reduction in shared memory
         // The stride double each iteration (1,2,4,8,...)
-        for (unsigned int s=blockDim.x/2; s > 0; s >>= 1) {
+        for (std::size_t s=blockDim.x/2; s > 0; s >>= 1) {
             if (tid < s) {
                 cta_sum[tid] += cta_sum[tid + s];
             }
@@ -63,7 +63,7 @@ namespace bfp::cu::kernel::tiled
 
     // warp reduction
     template<int BlockSize>
-    __global__ void dotKernel1(int n,
+    __global__ void dotKernel1(std::size_t n,
                                const f8* __restrict__ x_elements,
                                const float* __restrict__ x_scales,
                                const float* __restrict__ x_biases,
@@ -74,16 +74,16 @@ namespace bfp::cu::kernel::tiled
     {
         extern __shared__ float cta_sum[];
 
-        int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
+        std::size_t tid = threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (unsigned int j = 0; j < ELEMENTS_PER_THREAD; ++j) {
-            int idx = i + j * blockDim.x;
+        for (std::size_t j = 0; j < ELEMENTS_PER_THREAD; ++j) {
+            std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
-                int tb_id = idx / BlockSize;
+                std::size_t tb_id = idx / BlockSize;
                 float x = static_cast<float>(x_elements[idx]);
                 float y = static_cast<float>(y_elements[idx]);
                 cta_sum[tid] += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -94,7 +94,7 @@ namespace bfp::cu::kernel::tiled
 
         // Do reduction in shared memory
         // The stride double each iteration (1,2,4,8,...)
-        for (unsigned int s=blockDim.x/2; s > 32; s >>= 1) {
+        for (std::size_t s=blockDim.x/2; s > 32; s >>= 1) {
             if (tid < s) {
                 cta_sum[tid] += cta_sum[tid + s];
             }
@@ -109,7 +109,7 @@ namespace bfp::cu::kernel::tiled
 
     // warp reduction in register
     template<int BlockSize>
-    __global__ void dotKernel2(int n,
+    __global__ void dotKernel2(std::size_t n,
                                const f8* __restrict__ x_elements,
                                const float* __restrict__ x_scales,
                                const float* __restrict__ x_biases,
@@ -120,16 +120,16 @@ namespace bfp::cu::kernel::tiled
     {
         extern __shared__ float cta_sum[];
 
-        int tid = threadIdx.x;
-        int i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
+        std::size_t tid = threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
 
         float val = 0.0f;
 
         #pragma unroll
-        for (unsigned int j = 0; j < ELEMENTS_PER_THREAD; ++j) {
-            int idx = i + j * blockDim.x;
+        for (std::size_t j = 0; j < ELEMENTS_PER_THREAD; ++j) {
+            std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
-                int tb_id = idx / BlockSize;
+                std::size_t tb_id = idx / BlockSize;
                 float x = static_cast<float>(x_elements[idx]);
                 float y = static_cast<float>(y_elements[idx]);
                 val += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
@@ -150,7 +150,7 @@ namespace bfp::cu::kernel::tiled
     }
 
     template<int BlockSize>
-    void launchDotKernelTiled(int n,
+    void launchDotKernelTiled(std::size_t n,
                          const Float8_E4M3* x_elements,
                          const float* x_scales,
                          const float* x_biases,
@@ -163,8 +163,8 @@ namespace bfp::cu::kernel::tiled
         if (n == 0) return;
         
         // define gpu layout
-        const int num_ctas = (n + THREADS_PER_BLOCK * ELEMENTS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ELEMENTS_PER_THREAD); // number of cuda thread blocks
-        const int shared_bytes = THREADS_PER_BLOCK * sizeof(float);
+        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * ELEMENTS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ELEMENTS_PER_THREAD); // number of cuda thread blocks
+        const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         // per cuda thread block recuction
         // float* result;
@@ -179,7 +179,7 @@ namespace bfp::cu::kernel::tiled
     }
 
     // template DOT
-    template void launchDotKernelTiled<2>(int,
+    template void launchDotKernelTiled<2>(std::size_t,
                                            const Float8_E4M3*,
                                            const float*,
                                            const float*,
@@ -188,7 +188,7 @@ namespace bfp::cu::kernel::tiled
                                            const float*,
                                            float*,
                                            cudaStream_t);
-    template void launchDotKernelTiled<4>(int,
+    template void launchDotKernelTiled<4>(std::size_t,
                                            const Float8_E4M3*,
                                            const float*,
                                            const float*,
@@ -197,7 +197,7 @@ namespace bfp::cu::kernel::tiled
                                            const float*,
                                            float*,
                                            cudaStream_t);
-    template void launchDotKernelTiled<8>(int,
+    template void launchDotKernelTiled<8>(std::size_t,
                                            const Float8_E4M3*,
                                            const float*,
                                            const float*,
@@ -206,7 +206,7 @@ namespace bfp::cu::kernel::tiled
                                            const float*,
                                            float*,
                                            cudaStream_t);
-    template void launchDotKernelTiled<16>(int,
+    template void launchDotKernelTiled<16>(std::size_t,
                                             const Float8_E4M3*,
                                             const float*,
                                             const float*,
@@ -215,7 +215,7 @@ namespace bfp::cu::kernel::tiled
                                             const float*,
                                             float*,
                                             cudaStream_t);
-    template void launchDotKernelTiled<32>(int,
+    template void launchDotKernelTiled<32>(std::size_t,
                                             const Float8_E4M3*,
                                             const float*,
                                             const float*,
@@ -224,7 +224,7 @@ namespace bfp::cu::kernel::tiled
                                             const float*,
                                             float*,
                                             cudaStream_t);
-    template void launchDotKernelTiled<64>(int,
+    template void launchDotKernelTiled<64>(std::size_t,
                                             const Float8_E4M3*,
                                             const float*,
                                             const float*,
@@ -233,7 +233,7 @@ namespace bfp::cu::kernel::tiled
                                             const float*,
                                             float*,
                                             cudaStream_t);
-    template void launchDotKernelTiled<128>(int,
+    template void launchDotKernelTiled<128>(std::size_t,
                                              const Float8_E4M3*,
                                              const float*,
                                              const float*,
@@ -242,7 +242,7 @@ namespace bfp::cu::kernel::tiled
                                              const float*,
                                              float*,
                                              cudaStream_t);
-    template void launchDotKernelTiled<256>(int,
+    template void launchDotKernelTiled<256>(std::size_t,
                                              const Float8_E4M3*,
                                              const float*,
                                              const float*,

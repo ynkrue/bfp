@@ -15,7 +15,7 @@ namespace bfp::cu::kernel::opt
      * TODO: fix for 2 and 4 blocksizes
     */
     template<int BlockSize>
-    __global__ void dotKernel0(int n,
+    __global__ void dotKernel0(std::size_t n,
                                const f8* __restrict__ x_elements,
                                const float4* __restrict__ x_scales_vec,
                                const float4* __restrict__ x_biases_vec,
@@ -26,18 +26,18 @@ namespace bfp::cu::kernel::opt
     {
         extern __shared__ float cta_sum[];
 
-        const int tid = threadIdx.x;
-        const int lane = tid & (WARP_SIZE - 1);     // lane for threads local to eac warp
-        const int local_warp_id = tid / WARP_SIZE;  // warp id inside current cta
-        const int warps_per_cta = blockDim.x / WARP_SIZE;
-        const int global_warp_id = blockIdx.x * warps_per_cta + local_warp_id;
+        const std::size_t tid = threadIdx.x;
+        const std::size_t lane = tid & (WARP_SIZE - 1);     // lane for threads local to eac warp
+        const std::size_t local_warp_id = tid / WARP_SIZE;  // warp id inside current cta
+        const std::size_t warps_per_cta = blockDim.x / WARP_SIZE;
+        const std::size_t global_warp_id = blockIdx.x * warps_per_cta + local_warp_id;
         
-        const int tb_base_id = global_warp_id * 4;       // each warp handles 4 tensor blocks
-        const int lanes_per_tb = WARP_SIZE / 4;          // 8 lanes per tensor block
-        const int lane_in_tb   = lane % lanes_per_tb;
-        const int tb_group     = lane / lanes_per_tb;    // which of the 4 blocks in the warp
-        const int tb_id        = tb_base_id + tb_group;
-        const int elem_base    = tb_id * BlockSize;
+        const std::size_t tb_base_id = global_warp_id * 4;       // each warp handles 4 tensor blocks
+        const std::size_t lanes_per_tb = WARP_SIZE / 4;          // 8 lanes per tensor block
+        const std::size_t lane_in_tb   = lane % lanes_per_tb;
+        const std::size_t tb_group     = lane / lanes_per_tb;    // which of the 4 blocks in the warp
+        const std::size_t tb_id        = tb_base_id + tb_group;
+        const std::size_t elem_base    = tb_id * BlockSize;
 
         // vectorized loads of metadata
         float4 x_scale4 = make_float4(0.f, 0.f, 0.f, 0.f);
@@ -80,8 +80,8 @@ namespace bfp::cu::kernel::opt
 
         // strided loop over tensorblocks with 4 groups
         float val = 0.0f;
-        for (int elem = lane_in_tb; elem < BlockSize; elem += lanes_per_tb) {
-            int idx = elem_base + elem;
+        for (std::size_t elem = lane_in_tb; elem < BlockSize; elem += lanes_per_tb) {
+            std::size_t idx = elem_base + elem;
             if (idx >= n) break;    // tail gurad
             float x = static_cast<float>(x_elements[idx]);
             float y = static_cast<float>(y_elements[idx]);
@@ -101,7 +101,7 @@ namespace bfp::cu::kernel::opt
     }
 
     template<int BlockSize>
-    void launchDotKernelOpt(int n,
+    void launchDotKernelOpt(std::size_t n,
                          const Float8_E4M3* x_elements,
                          const float* x_scales,
                          const float* x_biases,
@@ -114,8 +114,8 @@ namespace bfp::cu::kernel::opt
         if (n == 0) return;
         
         // define gpu layout
-        const int num_ctas = (n + THREADS_PER_BLOCK * 4 - 1) / (THREADS_PER_BLOCK * 4); // number of cuda thread blocks
-        const int shared_bytes = (THREADS_PER_BLOCK/WARP_SIZE) * sizeof(float);
+        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * 4 - 1) / (THREADS_PER_BLOCK * 4); // number of cuda thread blocks
+        const std::size_t shared_bytes = (THREADS_PER_BLOCK/WARP_SIZE) * sizeof(float);
 
         // per cuda thread block recuction
         // float* result;
@@ -136,7 +136,7 @@ namespace bfp::cu::kernel::opt
 
     // Instatiate some sizes to be used from gcc
     // template DOT
-    template void launchDotKernelOpt<2>(int,
+    template void launchDotKernelOpt<2>(std::size_t,
                                            const Float8_E4M3*,
                                            const float*,
                                            const float*,
@@ -145,7 +145,7 @@ namespace bfp::cu::kernel::opt
                                            const float*,
                                            float*,
                                            cudaStream_t);
-    template void launchDotKernelOpt<4>(int,
+    template void launchDotKernelOpt<4>(std::size_t,
                                            const Float8_E4M3*,
                                            const float*,
                                            const float*,
@@ -154,7 +154,7 @@ namespace bfp::cu::kernel::opt
                                            const float*,
                                            float*,
                                            cudaStream_t);
-    template void launchDotKernelOpt<8>(int,
+    template void launchDotKernelOpt<8>(std::size_t,
                                            const Float8_E4M3*,
                                            const float*,
                                            const float*,
@@ -163,7 +163,7 @@ namespace bfp::cu::kernel::opt
                                            const float*,
                                            float*,
                                            cudaStream_t);
-    template void launchDotKernelOpt<16>(int,
+    template void launchDotKernelOpt<16>(std::size_t,
                                             const Float8_E4M3*,
                                             const float*,
                                             const float*,
@@ -172,7 +172,7 @@ namespace bfp::cu::kernel::opt
                                             const float*,
                                             float*,
                                             cudaStream_t);
-    template void launchDotKernelOpt<32>(int,
+    template void launchDotKernelOpt<32>(std::size_t,
                                             const Float8_E4M3*,
                                             const float*,
                                             const float*,
@@ -181,7 +181,7 @@ namespace bfp::cu::kernel::opt
                                             const float*,
                                             float*,
                                             cudaStream_t);
-    template void launchDotKernelOpt<64>(int,
+    template void launchDotKernelOpt<64>(std::size_t,
                                             const Float8_E4M3*,
                                             const float*,
                                             const float*,
@@ -190,7 +190,7 @@ namespace bfp::cu::kernel::opt
                                             const float*,
                                             float*,
                                             cudaStream_t);
-    template void launchDotKernelOpt<128>(int,
+    template void launchDotKernelOpt<128>(std::size_t,
                                              const Float8_E4M3*,
                                              const float*,
                                              const float*,
@@ -199,7 +199,7 @@ namespace bfp::cu::kernel::opt
                                              const float*,
                                              float*,
                                              cudaStream_t);
-    template void launchDotKernelOpt<256>(int,
+    template void launchDotKernelOpt<256>(std::size_t,
                                              const Float8_E4M3*,
                                              const float*,
                                              const float*,
