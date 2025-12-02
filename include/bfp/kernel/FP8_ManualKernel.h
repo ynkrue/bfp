@@ -2,7 +2,7 @@
 
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/scalar/PackedE4M3.h"
-#include "bfp/kernel/KernelBase.h"
+#include "bfp/kernel/FP8_Kernel.h"
 
 #include <cblas.h>
 #include <omp.h>
@@ -19,167 +19,17 @@ namespace bfp::kernel
 {
 
     template<int BlockSize>
-    class ManualKernelFloat8 : public KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
+    class ManualKernelFloat8 : public KernelFloat8<BlockSize>
     {
     public:
-        // ----------------------
-        // Level 1: Vector ops
-        // ----------------------
-        virtual void scale(std::size_t n,
-                           const float* __restrict__ alpha,
-                           Float8_E4M3* __restrict__ x_elements_param,
-                           float* __restrict__ x_scales_param,
-                           float* __restrict__ x_biases_param,
-                           int incx) override
-        {
-            // Tell compiler that parameters are alligned
-            Float8_E4M3* __restrict__ x_elements =
-                std::assume_aligned<32>(x_elements_param);
-            float* __restrict__ x_scales =
-                std::assume_aligned<32>(x_scales_param);
-            float* __restrict__ x_biases =
-                std::assume_aligned<32>(x_biases_param);
-
-            const std::size_t end = n / BlockSize;
-#pragma omp unroll partial(16)
-            for (std::size_t i = 0; i < end; ++i)
-            {
-                x_scales[i] *= *alpha;
-            }
-        }
-
-        virtual void axpy(std::size_t n,
-                          const float* __restrict__ alpha,
-                          const Float8_E4M3* __restrict__ x_elements_param,
-                          const float* __restrict__ x_scales_param,
-                          const float* __restrict__ x_biases_param, int incx,
-                          Float8_E4M3* __restrict__ y_elements_param,
-                          float* __restrict__ y_scales_param,
-                          float* __restrict__ y_biases_param, int incy) override
-        {
-            // Tell compiler that parameters are alligned
-            const Float8_E4M3* __restrict__ x_elements =
-                std::assume_aligned<32>(x_elements_param);
-            const float* __restrict__ x_scales =
-                std::assume_aligned<32>(x_scales_param);
-            const float* __restrict__ x_biases =
-                std::assume_aligned<32>(x_biases_param);
-            Float8_E4M3* __restrict__ y_elements =
-                std::assume_aligned<32>(y_elements_param);
-            float* __restrict__ y_scales =
-                std::assume_aligned<32>(y_scales_param);
-            float* __restrict__ y_biases =
-                std::assume_aligned<32>(y_biases_param);
-
-            // TODO: Not implmeneted yet
-        }
-
-        virtual void copy(std::size_t n,
-                          const Float8_E4M3* __restrict__ x_elements_param,
-                          const float* __restrict__ x_scales_param,
-                          const float* __restrict__ x_biases_param, int incx,
-                          Float8_E4M3* __restrict__ y_elements_param,
-                          float* __restrict__ y_scales_param,
-                          float* __restrict__ y_biases_param, int incy) override
-        {
-            // Tell compiler that parameters are alligned
-            const Float8_E4M3* __restrict__ x_elements =
-                std::assume_aligned<32>(x_elements_param);
-            const float* __restrict__ x_scales =
-                std::assume_aligned<32>(x_scales_param);
-            const float* __restrict__ x_biases =
-                std::assume_aligned<32>(x_biases_param);
-            Float8_E4M3* __restrict__ y_elements =
-                std::assume_aligned<32>(y_elements_param);
-            float* __restrict__ y_scales =
-                std::assume_aligned<32>(y_scales_param);
-            float* __restrict__ y_biases =
-                std::assume_aligned<32>(y_biases_param);
-            std::copy_n(x_elements, n, y_elements);
-            std::copy_n(x_scales, n / BlockSize, y_scales);
-            std::copy_n(x_biases, n / BlockSize, y_biases);
-        }
-
-        virtual void swap(std::size_t n,
-                          Float8_E4M3* __restrict__ x_elements_param,
-                          float* __restrict__ x_scales_param,
-                          float* __restrict__ x_biases_param, int incx,
-                          Float8_E4M3* __restrict__ y_elements_param,
-                          float* __restrict__ y_scales_param,
-                          float* __restrict__ y_biases_param, int incy) override
-        {
-            // Tell compiler that parameters are alligned
-            Float8_E4M3* __restrict__ x_elements =
-                std::assume_aligned<32>(x_elements_param);
-            float* __restrict__ x_scales =
-                std::assume_aligned<32>(x_scales_param);
-            float* __restrict__ x_biases =
-                std::assume_aligned<32>(x_biases_param);
-            Float8_E4M3* __restrict__ y_elements =
-                std::assume_aligned<32>(y_elements_param);
-            float* __restrict__ y_scales =
-                std::assume_aligned<32>(y_scales_param);
-            float* __restrict__ y_biases =
-                std::assume_aligned<32>(y_biases_param);
-
-            // TODO: Not implmeneted yet
-        }
-
-        virtual void scale2D(std::size_t m, std::size_t n,
-                             const float* __restrict__ alpha,
-                             Float8_E4M3* __restrict__ x_elements,
-                             float* __restrict__ x_scales,
-                             float* __restrict__ x_biases,
-                             int incx) override
-        {
-            // TODO
-        }
-
-        virtual void axpy2D(std::size_t m, std::size_t n,
-                            const float* __restrict__ alpha,
-                            const Float8_E4M3* __restrict__ x_elements,
-                            const float* __restrict__ x_scales,
-                            const float* __restrict__ x_biases, int incx,
-                            Float8_E4M3* __restrict__ y_elements,
-                            float* __restrict__ y_scales,
-                            float* __restrict__ y_biases, int incy) override
-        {
-            // TODO
-        }
-
-        virtual void copy2D(std::size_t m, std::size_t n,
-                            const Float8_E4M3* __restrict__ x_elements,
-                            const float* __restrict__ x_scales,
-                            const float* __restrict__ x_biases, int incx,
-                            Float8_E4M3* __restrict__ y_elements,
-                            float* __restrict__ y_scales,
-                            float* __restrict__ y_biases, int incy) override
-        {
-            std::size_t size = m * n;
-            std::copy_n(x_elements, size, y_elements);
-            std::copy_n(x_scales, size / BlockSize / BlockSize, y_scales);
-            std::copy_n(x_biases, size / BlockSize / BlockSize, y_biases);
-        }
-
-        virtual void swap2D(std::size_t m, std::size_t n,
-                            Float8_E4M3* __restrict__ x_elements,
-                            float* __restrict__ x_scales,
-                            float* __restrict__ x_biases, int incx,
-                            Float8_E4M3* __restrict__ y_elements,
-                            float* __restrict__ y_scales,
-                            float* __restrict__ y_biases, int incy) override
-        {
-            // TODO
-        }
-
-        virtual void dot(std::size_t n,
+        void dot(std::size_t n,
                          const Float8_E4M3* __restrict__ x_elements_param,
                          const float* __restrict__ x_scales_param,
                          const float* __restrict__ x_biases_param, int incx,
                          const Float8_E4M3* __restrict__ y_elements_param,
                          const float* __restrict__ y_scales_param,
                          const float* __restrict__ y_biases_param, int incy,
-                         float* __restrict__ result) override
+                         float* __restrict__ result) override final
         {
             // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ x_elements =
@@ -228,7 +78,7 @@ namespace bfp::kernel
         // ----------------------
         // GEMV
         // ----------------------
-        virtual void gemv(KernelMatOp trans,
+        void gemv(KernelMatOp trans,
                           std::size_t m, std::size_t n,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ A_elements_param,
@@ -240,7 +90,7 @@ namespace bfp::kernel
                           const float* __restrict__ beta,
                           Float8_E4M3* __restrict__ y_elements_param,
                           float* __restrict__ y_scales_param,
-                          float* __restrict__ y_biases_param, int incy) override
+                          float* __restrict__ y_biases_param, int incy) override final
         {
             // Tell compiler that parameters are alligned
             const Float8_E4M3* __restrict__ A_elements =
@@ -369,7 +219,7 @@ namespace bfp::kernel
         // ----------------------
         // GEMM not supported
         // ----------------------
-        virtual void gemm(KernelMatOp transa, KernelMatOp transb,
+        void gemm(KernelMatOp transa, KernelMatOp transb,
                           std::size_t m, std::size_t n, std::size_t k,
                           const float* __restrict__ alpha,
                           const Float8_E4M3* __restrict__ A_elements_param,
@@ -381,7 +231,7 @@ namespace bfp::kernel
                           const float* __restrict__ beta,
                           Float8_E4M3* __restrict__ C_elements_param,
                           float* __restrict__ C_scales_param,
-                          float* __restrict__ C_biases_param, int ldc) override
+                          float* __restrict__ C_biases_param, int ldc) override final
         {
             assert(false && "GEMM not supported in manual kernel");
         }

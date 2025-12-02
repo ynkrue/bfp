@@ -30,6 +30,7 @@ else()
 endif()
 
 file(GLOB_RECURSE SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/**.cpp")
+list(FILTER SRC EXCLUDE REGEX "bench_dot\\.cpp$")
 file(GLOB_RECURSE HEAD CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/**.h")
 list(FILTER HEAD EXCLUDE REGEX ".*pch.h$")
 
@@ -54,6 +55,15 @@ if (BFP_USE_CUDA)
 endif()
 
 add_subdirectory(test)
+
+option(BFP_DOT_DEBUG "Enable dot debug benchmark" OFF)
+if(BFP_DOT_DEBUG)
+    add_executable(bench_dot "${PROJECT_SOURCE_DIR}/src/bench_dot.cpp")
+    target_link_libraries(bench_dot PRIVATE bfp)
+    if (BFP_USE_CUDA)
+        target_include_directories(bench_dot PRIVATE "${PROJECT_SOURCE_DIR}/cuda/include")
+    endif()
+endif()
 
 # --- Doxygen ---
 find_package(Doxygen QUIET)
