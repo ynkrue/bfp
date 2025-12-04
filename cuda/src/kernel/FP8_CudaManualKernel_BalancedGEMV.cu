@@ -184,7 +184,7 @@ namespace bfp::cu::kernel::manual
             // allocate vector to hold result y (length = m, number of rows)
             cudaMalloc(&result, m * sizeof(float));
             // initialize to zero so atomicAdds accumulate from 0
-            cudaMemset(result, 0, m * sizeof(float));
+            cudaMemsetAsync(result, 0, m * sizeof(float), stream);
 
             //Multiple threads per block
             if(ElementsPerThread <= BlockSize) {
