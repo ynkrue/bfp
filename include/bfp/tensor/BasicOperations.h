@@ -2,51 +2,76 @@
 #include "bfp/tensor/BasicMatrix.h"
 #include "bfp/tensor/BasicVector.h"
 #include "bfp/kernel/CBlasKernel.h"
+#include "bfp/Memory.h"
+#include "bfp/kernel/CBlasKernel.h"
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/CuBlasKernel.h"
+#endif
+
 
 namespace bfp
 {
 
-  using bfp::Vector;
-  using bfp::Matrix;
+    using bfp::Matrix;
+    using bfp::Vector;
+
+    inline std::unique_ptr<kernel::KernelBase<float>> makeBasicKernel(MemoryType memType)
+    {
+        if (memType == bfp::MemoryType::HOST)
+        {
+            return std::make_unique<kernel::CBlasKernel<float>>();
+        }
+#if BFP_CUDA_ENABLED
+        else if (memType == bfp::MemoryType::DEVICE)
+        {
+            return std::make_unique<kernel::CuBlasKernel<float>>();
+        }
+#endif
+        else
+        {
+            assert(false && "basic vetor does not support other memory types than HOST and DEVICE");
+        }
+    }
+
     // ==================== VECTOR OPERATORS ====================
 
     inline Vector<float> operator+(const Vector<float>& a, const Vector<float>& b) noexcept
     {
         assert(a.size() == b.size());
-	kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(a.memType());
         Vector<float> c(a.size());
-        kernel.copy((int)a.size(), a.data(), 1, c.data(), 1);
+        kernel->copy((int)a.size(), a.data(), 1, c.data(), 1);
         const float alpha = 1.0f;
-        kernel.axpy((int)b.size(), &alpha, b.data(), 1, c.data(), 1);
+        kernel->axpy((int)b.size(), &alpha, b.data(), 1, c.data(), 1);
         return std::move(c);
     }
 
     inline Vector<float> operator-(const Vector<float>& a, const Vector<float>& b) noexcept
     {
         assert(a.size() == b.size());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(a.memType());
         Vector<float> c(a.size());
-        kernel.copy((int)a.size(), a.data(), 1, c.data(), 1);
+        kernel->copy((int)a.size(), a.data(), 1, c.data(), 1);
         const float alpha = -1.0f;
-        kernel.axpy((int)b.size(), &alpha, b.data(), 1, c.data(), 1);
+        kernel->axpy((int)b.size(), &alpha, b.data(), 1, c.data(), 1);
         return std::move(c);
     }
 
     inline Vector<float>& operator+=(Vector<float>& a, const Vector<float>& b) noexcept
     {
         assert(a.size() == b.size());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(a.memType());
         const float alpha = 1.0f;
-        kernel.axpy((int)b.size(), &alpha, b.data(), 1, a.data(), 1);
+        kernel->axpy((int)b.size(), &alpha, b.data(), 1, a.data(), 1);
         return a;
     }
 
     inline Vector<float>& operator-=(Vector<float>& a, const Vector<float>& b) noexcept
     {
         assert(a.size() == b.size());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(a.memType());
         const float alpha = -1.0f;
-        kernel.axpy((int)b.size(), &alpha, b.data(), 1, a.data(), 1);
+        kernel->axpy((int)b.size(), &alpha, b.data(), 1, a.data(), 1);
         return a;
     }
 
@@ -55,40 +80,40 @@ namespace bfp
     inline Matrix<float> operator+(const Matrix<float>& A, const Matrix<float>& B) noexcept
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(A.memType());
         Matrix<float> C(A.rows(), A.cols());
-        kernel.copy((int)A.size(), A.data(), 1, C.data(), 1);
+        kernel->copy((int)A.size(), A.data(), 1, C.data(), 1);
         const float alpha = 1.0f;
-        kernel.axpy((int)B.size(), &alpha, B.data(), 1, C.data(), 1);
+        kernel->axpy((int)B.size(), &alpha, B.data(), 1, C.data(), 1);
         return std::move(C);
     }
 
     inline Matrix<float> operator-(const Matrix<float>& A, const Matrix<float>& B) noexcept
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(A.memType());
         Matrix<float> C(A.rows(), A.cols());
-        kernel.copy((int)A.size(), A.data(), 1, C.data(), 1);
+        kernel->copy((int)A.size(), A.data(), 1, C.data(), 1);
         const float alpha = -1.0f;
-        kernel.axpy((int)B.size(), &alpha, B.data(), 1, C.data(), 1);
+        kernel->axpy((int)B.size(), &alpha, B.data(), 1, C.data(), 1);
         return std::move(C);
     }
 
     inline Matrix<float>& operator+=(Matrix<float>& A, const Matrix<float>& B) noexcept
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(A.memType());
         const float alpha = 1.0f;
-        kernel.axpy((int)B.size(), &alpha, B.data(), 1, A.data(), 1);
+        kernel->axpy((int)B.size(), &alpha, B.data(), 1, A.data(), 1);
         return A;
     }
 
     inline Matrix<float>& operator-=(Matrix<float>& A, const Matrix<float>& B) noexcept
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(A.memType());
         const float alpha = -1.0f;
-        kernel.axpy((int)B.size(), &alpha, B.data(), 1, A.data(), 1);
+        kernel->axpy((int)B.size(), &alpha, B.data(), 1, A.data(), 1);
         return A;
     }
 
@@ -97,17 +122,17 @@ namespace bfp
     inline Matrix<float> operator*(const Matrix<float>& A, const Matrix<float>& B) noexcept
     {
         assert(A.cols() == B.rows());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(A.memType());
         Matrix<float> C(A.rows(), B.cols());
         const float alpha = 1.0f;
         const float beta = 0.0f;
-        kernel.gemm(kernel::KernelMatOp::N, kernel::KernelMatOp::N,
-                    (int)A.rows(), (int)B.cols(), (int)A.cols(),
-                    &alpha,
-                    A.data(), (int)A.rows(),
-                    B.data(), (int)B.rows(),
-                    &beta,
-                    C.data(), (int)C.rows());
+        kernel->gemm(kernel::KernelMatOp::N, kernel::KernelMatOp::N,
+                     (int)A.rows(), (int)B.cols(), (int)A.cols(),
+                     &alpha,
+                     A.data(), (int)A.rows(),
+                     B.data(), (int)B.rows(),
+                     &beta,
+                     C.data(), (int)C.rows());
         return std::move(C);
     }
 
@@ -122,11 +147,11 @@ namespace bfp
     inline Vector<float> operator*(const Matrix<float>& A, const Vector<float>& x) noexcept
     {
         assert(A.cols() == x.size());
-        kernel::CBlasKernel<float> kernel;
+        auto kernel = makeBasicKernel(A.memType());
         Vector<float> y(A.rows());
         const float alpha = 1.0f;
         const float beta = 0.0f;
-        kernel.gemv(kernel::KernelMatOp::N,
+        kernel->gemv(kernel::KernelMatOp::N,
                     (int)A.rows(), (int)A.cols(),
                     &alpha,
                     A.data(), (int)A.rows(),
