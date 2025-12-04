@@ -13,6 +13,7 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
 #endif
 
 
@@ -39,6 +40,7 @@ namespace bfp
         CUDA_MANUAL,
         CUDA_TILED,
         CUDA_OPT,
+        CUDA_BALANCED
 #endif
     };
 
@@ -85,6 +87,8 @@ namespace bfp
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
         case (CUDA_OPT):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
+        case (CUDA_BALANCED):
+            return std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
 #endif
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
