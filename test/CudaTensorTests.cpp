@@ -281,9 +281,9 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Optimized)
 }
 
 
-TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
+TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 {
-    std::mt19937 rng(1337);
+    std::mt19937 rng(1337+1);
     std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
 
     std::vector<float> valuesA(N * N);
@@ -303,7 +303,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     fillBlockMatrix(hostA, valuesA);
     fillBlockVector(hostx, valuesx);
 
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
     const BlockVec16 expected = hostA * hostx;
     std::cout << "Expected result(0) is " << expected(0) << std::endl;
 
@@ -316,15 +316,16 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
     const BlockVec16 result = deviceA * devicex;
     bfp::setKernelMode(bfp::KernelMode::BLAS);
+    std::cout << "quantized result(0) is " << result(0) << std::endl;
     std::cout << "test done?" << std::endl;
 
     checkVectorEq(result, expected);
 }
 
 
-TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
+TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
 {
-    std::mt19937 rng(1337);
+    std::mt19937 rng(1337+1);
     std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
 
     std::vector<float> valuesA(N * N);
@@ -344,7 +345,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
     fillBlockMatrix(hostA, valuesA);
     fillBlockVector(hostx, valuesx);
 
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
     const BlockVec expected = hostA * hostx;
     std::cout << "Expected result(0) is " << expected(0) << std::endl;
 
@@ -357,9 +358,13 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
     bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
     const BlockVec result = deviceA * devicex;
     bfp::setKernelMode(bfp::KernelMode::BLAS);
+    std::cout << "quantized result(0) is " << result(0) << std::endl;
+    std::cout << "test done?" << std::endl;
 
     checkVectorEq(result, expected);
 }
+
+
 
 
 TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
@@ -398,6 +403,7 @@ TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
 
     checkVectorEq(result, expected);
 }
+
 
 
 TEST(VectorCuda, DotMatchesHostCublasKernel)
