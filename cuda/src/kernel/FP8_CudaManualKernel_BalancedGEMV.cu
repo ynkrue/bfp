@@ -187,7 +187,7 @@ namespace bfp::cu::kernel::manual
 
             float* result;
             // allocate vector to hold result y (length = m, number of rows)
-            cudaMalloc(&result, m * sizeof(float));
+            cudaMallocAsync(&result, m * sizeof(float), stream);
             // initialize to zero so atomicAdds accumulate from 0
             cudaMemsetAsync(result, 0, m * sizeof(float), stream);
 
@@ -218,7 +218,7 @@ namespace bfp::cu::kernel::manual
 
 
 
-            cudaFree(result);
+            cudaFreeAsync(result, stream);
             // TODO: also use alpha and beta
             // TODO: requantisation of result
 
