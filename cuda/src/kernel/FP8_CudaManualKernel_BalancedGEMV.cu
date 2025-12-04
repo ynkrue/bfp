@@ -41,17 +41,13 @@ namespace bfp::cu::kernel::manual
 
         for(int tblock = 0; tblock < tBlocks_per_thread; ++tblock) {
 
-            // blockIdx.x maps to column of blocks (bc), blockIdx.y maps to row of blocks (br)
-            const std::size_t br = blockIdx.y;
-            const std::size_t bc = blockIdx.x * tBlocks_per_thread + tblock;
-            
             /* Tensor Blocks in Row Major */
-            const std::size_t A_tblock_index = br * blocks_dim_n + bc;
+            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread * gridDim.y + tblock * gridDim.y + blockIdx.y;
 
             /* Tensor Blocks in Col Major */
-            // const std::size_t A_tblock_index = bc * blocks_dim_m + br;
+            // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
 
-            const std::size_t col_tblock = bc; // The column of tensor block in A, also the index of the tensorblock in x
+            const std::size_t col_tblock = blockIdx.x * tBlocks_per_thread + tblock; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
 
             const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
 
