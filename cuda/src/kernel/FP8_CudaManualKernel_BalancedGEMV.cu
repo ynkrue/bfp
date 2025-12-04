@@ -186,6 +186,17 @@ namespace bfp::cu::kernel::manual
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(grid_dim_x, grid_dim_y);
 
+
+            cudaMallocAsync(&y_biases, m / BlockSize * sizeof(float), stream);
+            cudaMallocAsync(&y_scales, m / BlockSize * sizeof(float), stream);
+            cudaMallocAsync(&y_elements, m * sizeof(Float8_E4M3), stream);
+
+            cudaMemsetAsync(y_biases, 1, m / BlockSize * sizeof(float), stream);
+            cudaMemsetAsync(y_scales, 0, m / BlockSize * sizeof(float), stream);
+            cudaMemsetAsync(y_elements, 0, m * sizeof(Float8_E4M3), stream);
+
+            
+
             float* result;
             // allocate vector to hold result y (length = m, number of rows)
             cudaMallocAsync(&result, m * sizeof(float), stream);
@@ -212,7 +223,7 @@ namespace bfp::cu::kernel::manual
             BFP_CUDA_CHECK(cudaGetLastError());
 
             //debug
-            h_result = (float*)malloc(m * sizeof(float));
+            float* h_result = (float*)malloc(m * sizeof(float));
             cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
             std::cout << "fp32 gemv result[0] is " << h_result[0] << std::endl;
 
