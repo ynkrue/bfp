@@ -273,6 +273,9 @@ namespace bfp::cu::kernel::manual
         }
     }
 
+    // ====================================================== TEMPLATE ======================================================
+
+
     // Instatiate some sizes to be used from gcc
     // template DOT
     template void launchDotKernelManual<2>(std::size_t,

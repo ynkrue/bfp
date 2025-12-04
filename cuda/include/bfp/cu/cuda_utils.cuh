@@ -84,25 +84,31 @@ namespace bfp::cu::kernel::detail
 
     __host__ __device__ inline const f8* toDevicePtr(const bfp::Float8_E4M3* ptr)
     {
-        static_assert(sizeof(f8) == sizeof(bfp::Float8_E4M3));
         return reinterpret_cast<const f8*>(ptr);
     }
 
     __host__ __device__ inline f8* toDevicePtr(bfp::Float8_E4M3* ptr)
     {
-        static_assert(sizeof(f8) == sizeof(bfp::Float8_E4M3));
         return reinterpret_cast<f8*>(ptr);
+    }
+
+    __host__ __device__ inline const __nv_fp8x4_e4m3* toPackedDevicePtr(const bfp::Float8_E4M3* ptr)
+    {
+        return reinterpret_cast<const __nv_fp8x4_e4m3*>(ptr);
+    }
+
+    __host__ __device__ inline __nv_fp8x4_e4m3* toPackedDevicePtr(bfp::Float8_E4M3* ptr)
+    {
+        return reinterpret_cast<__nv_fp8x4_e4m3*>(ptr);
     }
 
     __host__ __device__ inline const float4* toPackedDevicePtr(const float* ptr)
     {
-        static_assert(sizeof(float4) == sizeof(float) * 4);
         return reinterpret_cast<const float4*>(ptr);
     }
 
     __host__ __device__ inline float4* toPackedDevicePtr(float* ptr)
     {
-        static_assert(sizeof(float4) == sizeof(float) * 4);
         return reinterpret_cast<float4*>(ptr);
     }
 }
