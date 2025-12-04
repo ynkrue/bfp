@@ -11,58 +11,6 @@ namespace bfp::cu::kernel::manual
 
     // ========================================================= GEMV =========================================================
 
-
-    // template<int BlockSize>
-    // __global__ void GEMVKernelManualWorking(std::size_t m, std::size_t n,
-    //                                         const float* alpha,
-    //                                         const f8* A_elements,
-    //                                         const float* A_scales,
-    //                                         const float* A_biases, int lda,
-    //                                         const f8* x_elements,
-    //                                         const float* x_scales,
-    //                                         const float* x_biases,
-    //                                         const float* beta,
-    //                                         float* result)
-    // {
-    //     const std::size_t blocks_dim_m = m / BlockSize;
-    //     const std::size_t blocks_dim_n = n / BlockSize;
-
-    //     // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
-
-    //     /* Tensor Blocks in Row Major */
-    //     const std::size_t A_tblock_index = blockIdx.x * gridDim.y + blockIdx.y;
-
-    //     /* Tensor Blocks in Col Major */
-    //     // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
-
-    //     const std::size_t col_tblock = blockIdx.x; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
-
-	// const std::size_t x_start = blockIdx.y * blockDim.y;
-	// const std::size_t global_row = blockIdx.y * blockDim.y + threadIdx.y;
-
-    //     const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
-
-    //     /* read tensor block scale and bias for A and x */
-    //     const float scaleA = A_scales[A_tblock_index];
-    //     const float biasA = A_biases[A_tblock_index];
-
-    //     const float scalex = static_cast<float>(x_scales[col_tblock]);
-    //     const float biasx = static_cast<float>(x_biases[col_tblock]);
-
-    //     float sum = 0.f;
-    //     // Assume collum major inside tensor blocks.
-    //     for (std::size_t col = 0; col < BlockSize; ++col)
-    //     {
-    //         const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-    //         const float xVal = static_cast<float>(x_elements[x_start + col]) * scalex + biasx; 
-    //         sum += aVal * xVal;
-    //     }
-    //     // Add atimicly over different blocks
-    //     atomicAdd(&result[global_row], sum); 
-    // }
-
-
-
     /**
      * @brief Manual naive matrix-vector multiplication y = Ax.
      *
@@ -280,6 +228,8 @@ namespace bfp::cu::kernel::manual
             cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
             std::cout << "fp32 gemv result[0] is " << h_result[0] << std::endl;
 
+
+
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
                                                                 y_scales,
                                                                 y_biases,
@@ -289,7 +239,8 @@ namespace bfp::cu::kernel::manual
             // Synchronize to ensure all kernels complete before freeing the result buffer
             // BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
 
-            cudaFreeAsync(result, stream);
+            //cudaFreeAsync(result, stream);
+            cudaFree(result);
 
             BFP_CUDA_CHECK(cudaGetLastError());
             // TODO: also use alpha and beta
