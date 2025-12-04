@@ -57,18 +57,19 @@ namespace bfp::cu::kernel::manual
             const float biasx = static_cast<float>(x_biases[col_tblock]);
 
             float sum = 0.f;
+
+            const std::size_t vec_base = col_tblock * BlockSize;
+
             // Assume column major inside tensor blocks.
             for (std::size_t col = 0; col < BlockSize; ++col)
             {
                 const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
                 // x vector block starts at col_tblock * BlockSize
-                const std::size_t x_base = col_tblock * BlockSize;
-                const float xVal = static_cast<float>(x_elements[x_base + threadIdx.x]) * scalex + biasx;
+                const float xVal = static_cast<float>(x_elements[vec_base + threadIdx.y]) * scalex + biasx;
                 sum += aVal * xVal;
             }
             // Add atimicly  into the correct output positions for this row-block
-            const std::size_t result_base = blockIdx.y * BlockSize;
-            atomicAdd(&result[result_base + threadIdx.x], sum);
+            atomicAdd(&result[vec_base + threadIdx.y], sum);
 
         }
     }
@@ -117,18 +118,18 @@ namespace bfp::cu::kernel::manual
         const float scalex = static_cast<float>(x_scales[col_tblock]);
         const float biasx = static_cast<float>(x_biases[col_tblock]);
 
+        const std::size_t vec_base = col_tblock * BlockSize;
+
         float sum = 0.f;
         // Assume column major inside tensor blocks.
         for (std::size_t col = 0; col < ElementsPerThread; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_cuBlock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-            const std::size_t x_base = col_tblock * BlockSize;
-            const float xVal = static_cast<float>(x_elements[x_base + threadIdx.x]) * scalex + biasx;
+            const float xVal = static_cast<float>(x_elements[vec_base + threadIdx.y]) * scalex + biasx;
             sum += aVal * xVal;
         }
         // Add atomically into the correct output positions for this row-block
-        const std::size_t result_base = blockIdx.y * BlockSize;
-        atomicAdd(&result[result_base + threadIdx.x], sum);
+        atomicAdd(&result[vec_base + threadIdx.y], sum);
     }
 
     template<int BlockSize, int ElementsPerThread = 32>
