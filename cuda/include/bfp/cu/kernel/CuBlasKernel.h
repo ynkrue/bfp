@@ -9,10 +9,10 @@
 
 namespace bfp::cu::kernel
 {
-    using bfp::kernel::KernelMatOp;
     using bfp::kernel::KernelBase;
+    using bfp::kernel::KernelMatOp;
 
-    inline cublasOperation_t toCuBlasTranspose(KernelMatOp op) 
+    inline cublasOperation_t toCuBlasTranspose(KernelMatOp op)
     {
         switch (op)
         {
@@ -38,8 +38,13 @@ namespace bfp::cu::kernel
     {
     public:
         CuBlasKernel() = default;
-        virtual ~CuBlasKernel() {}
-
+        ~CuBlasKernel()
+        {
+            if (handle_)
+            {
+                cublasDestroy(handle_);
+            }
+        }
         void setContext(cublasHandle_t handle, cudaStream_t stream = nullptr)
         {
             handle_ = handle;
@@ -51,13 +56,13 @@ namespace bfp::cu::kernel
         }
 
         virtual void scale(std::size_t n,
-                            const float* alpha,
-                            float* x, int incx) override
+                           const float* alpha,
+                           float* x, int incx) override
         {
             assert(handle_ && "cuBLAS handle must be set before calling scale()");
             BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, x, incx));
         }
-        
+
         virtual void axpy(std::size_t n,
                           const float* alpha,
                           const float* x, int incx,
