@@ -188,14 +188,14 @@ namespace bfp::cu::kernel::manual
 
             //Multiple threads per block
             if(ElementsPerThread <= BlockSize) {
-                GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
+                GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim, 0, stream>>>(
                 m, n,
                 alpha,
                 detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
                 detail::toDevicePtr(x_elements), x_scales, x_biases,
                 beta, result);
             } else {
-                GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
+                GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim, 0, stream>>>(
                 m, n,
                 alpha,
                 detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
