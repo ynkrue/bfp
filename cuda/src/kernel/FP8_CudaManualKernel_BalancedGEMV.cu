@@ -3,7 +3,6 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
-#include <iostream>
 
 namespace bfp::cu::kernel::manual
 {
@@ -18,7 +17,7 @@ namespace bfp::cu::kernel::manual
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
      *  which work off the complete Block.
      */
-    template<int BlockSize, int ElementsPerThread = 32>  //TODO wichtig, this template stuff is sketchy!
+    template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>  //TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,
@@ -201,7 +200,6 @@ namespace bfp::cu::kernel::manual
 
             //Multiple threads per block
             if(ElementsPerThread <= BlockSize) {
-                std::cout << "Launching GEMV kernel case 1" << std::endl;
                 assert(BlockSize % ElementsPerThread == 0 && "BlockSize must be multiple of ElementsPerThread");
                 GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                 m, n,
@@ -210,7 +208,6 @@ namespace bfp::cu::kernel::manual
                 detail::toDevicePtr(x_elements), x_scales, x_biases,
                 beta, result);
             } else {
-                std::cout << "Launching GEMV kernel case 2" << std::endl;
                 assert(ElementsPerThread % BlockSize == 0 && "ElementsPerThread must be a multiple of BlockSize");
                 GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                 m, n,
@@ -219,14 +216,12 @@ namespace bfp::cu::kernel::manual
                 detail::toDevicePtr(x_elements), x_scales, x_biases,
                 beta, result);
             }
-            std::cout << "GEMV kernel done" << std::endl;
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
             //debug
             float* h_result = (float*)malloc(m * sizeof(float));
             cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
-            std::cout << "fp32 gemv result[0] is " << h_result[0] << std::endl;
 
 
 
@@ -247,7 +242,7 @@ namespace bfp::cu::kernel::manual
             // TODO: requantisation of result
 
         } else {
-            std::cerr << "BlockSize too small for GEMV kernel!" << std::endl;
+            assert(false && "BlockSize too small for GEMV kernel!");
         }
     }
 
