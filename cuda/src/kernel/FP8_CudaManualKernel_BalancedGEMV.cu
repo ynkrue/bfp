@@ -3,6 +3,7 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
+#include <iostream>
 
 namespace bfp::cu::kernel::manual
 {

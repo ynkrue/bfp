@@ -31,16 +31,30 @@ namespace
         const std::size_t blocks = vec.blockCount();
         auto* scales = vec.scales();
         auto* biases = vec.biases();
-        for (std::size_t i = 0; i < blocks; ++i)
-        {
-            scales[i] = 1.0f;
-            biases[i] = 0.0f;
-        }
-
         auto* elements = vec.elements();
-        for (std::size_t i = 0; i < values.size(); ++i)
+
+        // Quantize each block using max-abs scaling
+        for (std::size_t block_idx = 0; block_idx < blocks; ++block_idx)
         {
-            elements[i] = values[i];
+            const std::size_t block_start = block_idx * BLOCK_SIZE;
+            const std::size_t block_end = std::min(block_start + BLOCK_SIZE, values.size());
+            
+            // Compute max absolute value in this block
+            float max_abs = 0.0f;
+            for (std::size_t i = block_start; i < block_end; ++i)
+            {
+                max_abs = std::max(max_abs, std::fabs(values[i]));
+            }
+            
+            scales[block_idx] = (max_abs == 0.0f) ? 1.0f : max_abs;
+            biases[block_idx] = 0.0f;
+            
+            // Quantize values in this block
+            const float inv_scale = 1.0f / scales[block_idx];
+            for (std::size_t i = block_start; i < block_end; ++i)
+            {
+                elements[i] = static_cast<bfp::Float8_E4M3>(std::nearbyint(values[i] * inv_scale));
+            }
         }
     }
 
@@ -51,16 +65,30 @@ namespace
         const std::size_t blocks = mat.blockCount();
         auto* scales = mat.scales();
         auto* biases = mat.biases();
-        for (std::size_t i = 0; i < blocks; ++i)
-        {
-            scales[i] = 1.0f;
-            biases[i] = 0.0f;
-        }
-
         auto* elements = mat.elements();
-        for (std::size_t i = 0; i < values.size(); ++i)
+
+        // Quantize each block using max-abs scaling
+        for (std::size_t block_idx = 0; block_idx < blocks; ++block_idx)
         {
-            elements[i] = values[i];
+            const std::size_t block_start = block_idx * BLOCK_SIZE * BLOCK_SIZE;
+            const std::size_t block_end = std::min(block_start + BLOCK_SIZE * BLOCK_SIZE, values.size());
+            
+            // Compute max absolute value in this block
+            float max_abs = 0.0f;
+            for (std::size_t i = block_start; i < block_end; ++i)
+            {
+                max_abs = std::max(max_abs, std::fabs(values[i]));
+            }
+            
+            scales[block_idx] = (max_abs == 0.0f) ? 1.0f : max_abs;
+            biases[block_idx] = 0.0f;
+            
+            // Quantize values in this block
+            const float inv_scale = 1.0f / scales[block_idx];
+            for (std::size_t i = block_start; i < block_end; ++i)
+            {
+                elements[i] = static_cast<bfp::Float8_E4M3>(std::nearbyint(values[i] * inv_scale));
+            }
         }
     }
 
