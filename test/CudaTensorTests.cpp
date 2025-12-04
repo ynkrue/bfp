@@ -274,6 +274,7 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Optimized)
     bfp::setKernelMode(bfp::KernelMode::CUDA_OPT);
     const float result = deviceA.dot(deviceB);
     bfp::setKernelMode(bfp::KernelMode::BLAS);
+    std::cout << "test done?" << std::endl;
 
     const float tol = 2e-3f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
@@ -315,6 +316,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
     const BlockVec16 result = deviceA * devicex;
     bfp::setKernelMode(bfp::KernelMode::BLAS);
+    std::cout << "test done?" << std::endl;
 
     checkVectorEq(result, expected);
 }
