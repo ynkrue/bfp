@@ -41,13 +41,17 @@ namespace bfp::cu::kernel::manual
 
         for(int tblock = 0; tblock < tBlocks_per_thread; ++tblock) {
 
+            // blockIdx.x maps to column of blocks (bc), blockIdx.y maps to row of blocks (br)
+            const std::size_t br = blockIdx.y;
+            const std::size_t bc = blockIdx.x * tBlocks_per_thread + tblock;
+            
             /* Tensor Blocks in Row Major */
-            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread * gridDim.y + tblock * gridDim.y + blockIdx.y;
+            const std::size_t A_tblock_index = br * blocks_dim_n + bc;
 
             /* Tensor Blocks in Col Major */
-            // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
+            // const std::size_t A_tblock_index = bc * blocks_dim_m + br;
 
-            const std::size_t col_tblock = blockIdx.x * tBlocks_per_thread + tblock; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
+            const std::size_t col_tblock = bc; // The column of tensor block in A, also the index of the tensorblock in x
 
             const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
 
@@ -103,16 +107,21 @@ namespace bfp::cu::kernel::manual
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
 
-        /* Tensor Blocks in Row Major ??? */
-        const std::size_t A_tblock_index = (blockIdx.x / cuBlocks_per_tBlock) * gridDim.y + blockIdx.y;    // int division
+        // blockIdx.x maps to column of blocks (bc), blockIdx.y maps to row of blocks (br)
+        const std::size_t br = blockIdx.y;
+        const std::size_t bc = blockIdx.x / cuBlocks_per_tBlock;
+        const std::size_t num_block_cols = n / BlockSize;
+        
+        /* Tensor Blocks in Row Major */
+        const std::size_t A_tblock_index = br * num_block_cols + bc;
 
         /* Tensor Blocks in Col Major */
-        // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
+        // const std::size_t A_tblock_index = bc * gridDim.y + br;
 
-        const std::size_t col_tblock = blockIdx.x / cuBlocks_per_tBlock; // The colum of tensor block in A the colum which is being worked at is is, also the index of the tensorblock in x
+        const std::size_t col_tblock = bc; // The column of tensor block in A, also the index of the tensorblock in x
 
-        // Assuming column major storage of A
-        const std::size_t A_cuBlock_base = blockIdx.x * ElementsPerThread * BlockSize * gridDim.y + blockIdx.y * BlockSize; // index of element[0][0] of What this cuda block will process
+        // Assuming column major storage of A. Each block is stored contiguously, then next block.
+        const std::size_t A_cuBlock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of What this cuda block will process
 
         /* read tensor block scale and bias for A and x */
         const float scaleA = A_scales[A_tblock_index];
