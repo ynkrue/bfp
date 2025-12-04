@@ -69,7 +69,8 @@ namespace bfp::cu::kernel::manual
                 sum += aVal * xVal;
             }
             // Add atimicly  into the correct output positions for this row-block
-            atomicAdd(&result[vec_base + threadIdx.y], sum);
+            const std::size_t res_base = blockIdx.y * BlockSize;
+            atomicAdd(&result[res_base + threadIdx.y], sum);
 
         }
     }
@@ -128,8 +129,9 @@ namespace bfp::cu::kernel::manual
             const float xVal = static_cast<float>(x_elements[vec_base + threadIdx.y]) * scalex + biasx;
             sum += aVal * xVal;
         }
+        const std::size_t res_base = blockIdx.y * BlockSize;
         // Add atomically into the correct output positions for this row-block
-        atomicAdd(&result[vec_base + threadIdx.y], sum);
+        atomicAdd(&result[res_base + threadIdx.y], sum);
     }
 
     template<int BlockSize, int ElementsPerThread = 32>
