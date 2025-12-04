@@ -279,14 +279,14 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     std::mt19937 rng(1337);
     std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
 
-    std::vector<float> valuesA(VECTOR_N * VECTOR_N);
-    std::vector<float> valuesx(VECTOR_N);
+    std::vector<float> valuesA(N * N);
+    std::vector<float> valuesx(N);
 
-    for (int i = 0; i < VECTOR_N * VECTOR_N; ++i)
+    for (int i = 0; i < N * N; ++i)
     {
         valuesA[i] = dist(rng);
     }
-    for (int i = 0; i < VECTOR_N; ++i)
+    for (int i = 0; i < N; ++i)
     {
         valuesx[i] = dist(rng);
     }
