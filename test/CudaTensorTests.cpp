@@ -292,6 +292,46 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
         valuesx[i] = dist(rng);
     }
 
+    BlockMat16 hostA(N, N, bfp::MemoryType::HOST);
+    BlockVec hostx(N, bfp::MemoryType::HOST);
+    fillBlockMatrix(hostA, valuesA);
+    fillBlockVector(hostx, valuesx);
+
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    const BlockVec expected = hostA * hostx;
+    std::cout << "Expected result(0) is " << expected(0) << std::endl;
+
+    BlockMat16 deviceA(N, N, bfp::MemoryType::DEVICE);
+    BlockVec devicex(N, bfp::MemoryType::DEVICE);
+    copyHostToDevice(hostA, deviceA);
+    copyHostToDevice(hostx, devicex);
+    //__syncthreads();
+
+    bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
+    const BlockVec result = deviceA * devicex;
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+
+    checkVectorEq(result, expected);
+}
+
+
+TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
+{
+    std::mt19937 rng(1337);
+    std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
+
+    std::vector<float> valuesA(N * N);
+    std::vector<float> valuesx(N);
+
+    for (int i = 0; i < N * N; ++i)
+    {
+        valuesA[i] = dist(rng);
+    }
+    for (int i = 0; i < N; ++i)
+    {
+        valuesx[i] = dist(rng);
+    }
+
     BlockMat hostA(N, N, bfp::MemoryType::HOST);
     BlockVec hostx(N, bfp::MemoryType::HOST);
     fillBlockMatrix(hostA, valuesA);
