@@ -365,8 +365,6 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
 }
 
 
-
-
 TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
 {
     std::mt19937 rng(1337);

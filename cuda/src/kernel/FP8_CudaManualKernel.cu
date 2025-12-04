@@ -260,7 +260,7 @@ namespace bfp::cu::kernel::manual
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(blocks_dim_n, blocks_dim_m);
 
-            float* result;
+            float* result = nullptr;
             cudaMalloc(&result, n * sizeof(float)); // allocate vector to hold result y
 
 	    cudaMemset(result, 0, n * sizeof(float));

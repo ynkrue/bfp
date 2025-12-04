@@ -123,7 +123,7 @@ namespace bfp::cu::kernel::manual
                 sum += aVal * xVal;
             }
             // Add atimicly  into the correct output positions for this row-block
-            const std::size_t res_base = blockIdx.y * gridDim.y;
+            const std::size_t res_base = blockIdx.y * blockDim.y;
             atomicAdd(&result[res_base + threadIdx.y], sum);
 
         }
@@ -183,7 +183,7 @@ namespace bfp::cu::kernel::manual
             const float xVal = static_cast<float>(x_elements[vec_base + col]) * scalex + biasx;
             sum += aVal * xVal;
         }
-        const std::size_t res_base = blockIdx.y * gridDim.y;
+        const std::size_t res_base = blockIdx.y * blockDim.y;
         // Add atomically into the correct output positions for this row-block
         atomicAdd(&result[res_base + threadIdx.y], sum);
     }
@@ -243,17 +243,19 @@ namespace bfp::cu::kernel::manual
 
             
 
-            float* result = nullptr;
-            // allocate vector to hold result y (length = m, number of rows) on the given stream
-            cudaMallocAsync(&result, m * sizeof(float), stream);
+            float* result;
+            // allocate vector to hold result y (length = m, number of rows)
+            // cudaMallocAsync(&result, m * sizeof(float), stream);
+            cudaMalloc(&result, m * sizeof(float));
             // initialize to zero so atomicAdds accumulate from 0
-            cudaMemsetAsync(result, 0, m * sizeof(float), stream);
+            // cudaMemsetAsync(result, 0, m * sizeof(float), stream);
+            cudaMemset(result, 0, m * sizeof(float));
 
             //Multiple threads per block
             if(ElementsPerThread <= BlockSize) {
                 std::cout << "Launching GEMV kernel case 1" << std::endl;
                 assert(BlockSize % ElementsPerThread == 0 && "BlockSize must be multiple of ElementsPerThread");
-                GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim, 0, stream>>> (
+                GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                 m, n,
                 alpha,
                 detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
@@ -262,7 +264,7 @@ namespace bfp::cu::kernel::manual
             } else {
                 std::cout << "Launching GEMV kernel case 2" << std::endl;
                 assert(ElementsPerThread % BlockSize == 0 && "ElementsPerThread must be a multiple of BlockSize");
-                GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim, 0, stream>>> (
+                GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                 m, n,
                 alpha,
                 detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
@@ -273,10 +275,9 @@ namespace bfp::cu::kernel::manual
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
-            // debug: copy result asynchronously and synchronize on the provided stream
+            //debug
             float* h_result = (float*)malloc(m * sizeof(float));
-            cudaMemcpyAsync(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost, stream);
-            BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
+            cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
             std::cout << "fp32 gemv result[0] is " << h_result[0] << std::endl;
 
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
@@ -285,7 +286,9 @@ namespace bfp::cu::kernel::manual
                                                                 detail::toDevicePtr(y_elements),
                                                                 stream);
 
-            // free the temporary result buffer on the provided stream and check for errors
+            // Synchronize to ensure all kernels complete before freeing the result buffer
+            // BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
+
             cudaFreeAsync(result, stream);
 
             BFP_CUDA_CHECK(cudaGetLastError());
