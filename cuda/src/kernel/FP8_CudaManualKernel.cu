@@ -259,6 +259,10 @@ namespace bfp::cu::kernel::manual
             float* result;
             cudaMalloc(&result, n * sizeof(float)); // allocate vector to hold result y
 
+	    cudaMemset(result, 0, n * sizeof(float));
+
+            // TODO: initalise result to y, if alpha is not 0
+
             GEMVKernelManual<BlockSize><<<gridDim, blockDim>>>(
                 m, n,
                 alpha,
@@ -268,6 +272,13 @@ namespace bfp::cu::kernel::manual
 
             // TODO: also use alpha and beta
             // TODO: requantisation of result
+	    bfp::cu::quantization::launchEncodeKernel<BlockSize>(n,
+                            result,
+                            x_scales,
+                            x_biases,
+                            x_elements,
+                            stream);
+	    cudaFree(result);
 
             BFP_CUDA_CHECK(cudaGetLastError());
         }
