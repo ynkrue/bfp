@@ -238,7 +238,8 @@ namespace bfp::cu::kernel::manual
                                 const float* beta,
                                 Float8_E4M3* y_elements,
                                 float* y_scales,
-                                float* y_biases, int incy)
+                                float* y_biases, int incy,
+                                cudaStream_t stream)
     {
 
       // Just ignore too small blocksizes
@@ -370,7 +371,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManual<4>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -386,7 +388,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManual<8>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -402,7 +405,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManual<16>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -418,7 +422,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManual<32>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -434,7 +439,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManual<64>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -450,7 +456,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManual<128>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -466,7 +473,8 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int);
+                                              int,
+                                              cudaStream_t);
     template void launchGEMVKernelManual<256>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -482,5 +490,6 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int);
+                                              int,
+                                              cudaStream_t);
 }

@@ -38,7 +38,8 @@ namespace bfp::cu::kernel
                                     const float* beta,
                                     Float8_E4M3* y_elements,
                                     float* y_scales,
-                                    float* y_biases, int incy);
+                                    float* y_biases, int incy,
+                                    cudaStream_t stream);
     }
 
     template<int BlockSize>
@@ -134,7 +135,8 @@ namespace bfp::cu::kernel
                                                       beta,
                                                       y_elements,
                                                       y_scales,
-                                                      y_biases, incy);
+                                                      y_biases, incy,
+                                                      this->stream());
         }
     };
 
