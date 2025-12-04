@@ -205,7 +205,7 @@ namespace bfp::cu::kernel::manual
         const std::size_t col_tblock = blockIdx.x; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
 
 	const std::size_t x_start = blockIdx.y * blockDim.y;
-	const std::size_t global_row = blockIdx.x * blockDim.x + threadIdx.x;
+	const std::size_t global_row = blockIdx.y * blockDim.y + threadIdx.y;
 
         const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
 
