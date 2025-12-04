@@ -372,40 +372,49 @@ void RegisterTensorSizes(benchmark::internal::Benchmark* bench)
 //     ->RangeMultiplier(2)
 //     ->Range(1uz << 17, 1uz << 30);
 
-
-// BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 32, bfp::KernelMode::CUDA_MANUAL)
-//     ->Name("Tensor/CUDA/Matrix_Vector/FP8/32/Manual")
-//     ->RangeMultiplier(2)
-//     ->Range(1024, 32768);
-
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 16, bfp::KernelMode::CUDA_BALANCED)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/16/Balanced")
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 16, bfp::KernelMode::CUDA_MANUAL)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/16/Manual")
     ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+    ->Range(1024, 32768);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 32, bfp::KernelMode::CUDA_BALANCED)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/32/Balanced")
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 32, bfp::KernelMode::CUDA_MANUAL)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/32/Manual")
     ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+    ->Range(1024, 32768);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 64, bfp::KernelMode::CUDA_BALANCED)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/64/Balanced")
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 64, bfp::KernelMode::CUDA_MANUAL)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/64/Manual")
     ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+    ->Range(1024, 32768);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUDA_BALANCED)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/128/Balanced")
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUDA_MANUAL)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/128/Manual")
     ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+    ->Range(1024, 32768);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 256, bfp::KernelMode::CUDA_BALANCED)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/256/Balanced")
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 256, bfp::KernelMode::CUDA_MANUAL)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/256/Manual")
     ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+    ->Range(1024, 32768);
 
+
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 32, bfp::KernelMode::CUBLAS)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/32/DecodeEncode")
+    ->RangeMultiplier(2)
+    ->Range(1024, 16384);
+
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 64, bfp::KernelMode::CUBLAS)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/64/DecodeEncode")
+    ->RangeMultiplier(2)
+    ->Range(1024, 16384);
 
 BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUBLAS)
     ->Name("Tensor/CUDA/Matrix_Vector/FP8/128/DecodeEncode")
+    ->RangeMultiplier(2)
+    ->Range(1024, 16384);
+
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 256, bfp::KernelMode::CUBLAS)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/256/DecodeEncode")
     ->RangeMultiplier(2)
     ->Range(1024, 16384);
 
