@@ -83,6 +83,7 @@ namespace
                                   host.biases(),
                                   blockBytes,
                                   cudaMemcpyHostToDevice));
+        BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
 
     void fillVector(FloatVec& vec, const std::vector<float>& values)
