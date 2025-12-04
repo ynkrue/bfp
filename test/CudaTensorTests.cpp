@@ -22,6 +22,7 @@ namespace
 
     using BlockVec = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
     using BlockMat = bfp::BlockMatrix<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
+    using BlockMat16 = bfp::BlockMatrix<16, bfp::Float8_E4M3, float, float>;
     using FloatVec = bfp::Vector<float>;
 
     void fillBlockVector(BlockVec& vec, const std::vector<float>& values)
