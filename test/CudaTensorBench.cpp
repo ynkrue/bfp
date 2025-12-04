@@ -372,6 +372,11 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUDA_MANUAL)
     ->RangeMultiplier(2)
     ->Range(1024, 32768);
 
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUBLAS)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/128/DecodeEncode")
+    ->RangeMultiplier(2)
+    ->Range(1024, 16384);
+
 BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
     ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
     ->ArgNames({"N"})
