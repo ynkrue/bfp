@@ -216,7 +216,8 @@ namespace bfp::cu::kernel::manual
                                                                 reinterpret_cast<__nv_fp8_e4m3*>(y_elements),
                                                                 stream);
 
-
+            // Synchronize to ensure all kernels complete before freeing the result buffer
+            BFP_CUDA_CHECK(cudaStreamSynchronize(stream));
 
             cudaFreeAsync(result, stream);
             // TODO: also use alpha and beta

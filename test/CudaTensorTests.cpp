@@ -303,6 +303,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     BlockVec devicex(N, bfp::MemoryType::DEVICE);
     copyHostToDevice(hostA, deviceA);
     copyHostToDevice(hostx, devicex);
+    //__syncthreads();
 
     bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
     const BlockVec result = deviceA * devicex;
