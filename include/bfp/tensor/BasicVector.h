@@ -264,7 +264,6 @@ namespace bfp
                        other.storage.ptr(), 1,
                        &result);
 
-            BFP_CUBLAS_CHECK(cublasDestroy(handle));
         }
         else
 #endif
