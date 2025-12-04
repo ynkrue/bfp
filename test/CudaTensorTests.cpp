@@ -132,7 +132,7 @@ namespace
         {
             const float a_val = a(i);
             const float b_val = b(i);
-            ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val)));
+            ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val))) << " error at index " << i;
         }
     }
 }
