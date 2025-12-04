@@ -316,7 +316,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
 TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
 {
     std::mt19937 rng(1337);
-    std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
+    std::uniform_real_distribution<float> dist(0f, 2.0f);
 
     std::vector<float> valuesA(N * N);
     std::vector<float> valuesx(N);

@@ -204,6 +204,9 @@ namespace bfp::cu::kernel::manual
 
         const std::size_t col_tblock = blockIdx.x; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
 
+	const std::size_t x_start = blockIdx.y * blockDim.y;
+	const std::size_t global_row = blockIdx.x * blockDim.x + threadIdx.x;
+
         const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
 
         /* read tensor block scale and bias for A and x */
@@ -218,11 +221,11 @@ namespace bfp::cu::kernel::manual
         for (std::size_t col = 0; col < BlockSize; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-            const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;    //TODO ich glaube da hets en fehler
+            const float xVal = static_cast<float>(x_elements[x_start + col]) * scalex + biasx; 
             sum += aVal * xVal;
         }
         // Add atimicly over different blocks
-        atomicAdd(&result[threadIdx.y], sum);   //todo ich glaube da hets en fehler
+        atomicAdd(&result[global_row], sum); 
     }
 
     template<int BlockSize>
@@ -273,20 +276,15 @@ namespace bfp::cu::kernel::manual
 
             // TODO: also use alpha and beta
             // TODO: requantisation of result
-	    bfp::cu::quantization::launchEncodeKernel<BlockSize>(n,
-                            result,
-                            x_scales,
-                            x_biases,
-                            x_elements,
-                            stream);
-	    cudaFree(result);
 
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
                                                                 y_scales,
                                                                 y_biases,
-                                                                reinterpret_cast<__nv_fp8_e4m3*>(y_elements),
+                                                                detail::toDevicePtr(y_elements),
                                                                 stream);
 
+	    cudaFree(result);
+	    
             BFP_CUDA_CHECK(cudaGetLastError());
         }
     }

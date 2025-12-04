@@ -4,10 +4,7 @@
 
 #include "benchmark/benchmark.h"
 
-#include "bfp/tensor/BlockVector.h"
-#include "bfp/tensor/BlockMatrix.h"
-#include "bfp/tensor/BasicVector.h"
-#include "bfp/tensor/BlockOperations.h"
+#include "bfp/Tensor.h"
 #include "bfp/Memory.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/utils.h"
@@ -312,7 +309,7 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
         benchmark::DoNotOptimize(deviceY);
     }
 
-    state.SetItemsProcessed(state.iterations() * N);
+    state.SetItemsProcessed(state.iterations() * N * N *2);
     bfp::setKernelMode(bfp::KernelMode::BLAS);
 }
 
@@ -370,16 +367,16 @@ BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
     ->RangeMultiplier(2)
     ->Range(1uz << 17, 1uz << 30);
 
-// BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUDA_MANUAL)
-//     ->Name("Tensor/CUDA/Matrix_Vector/FP8/128/Manual")
-//     ->RangeMultiplier(2)
-//     ->Range(1024, 32768);
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 128, bfp::KernelMode::CUDA_MANUAL)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP8/128/Manual")
+    ->RangeMultiplier(2)
+    ->Range(1024, 32768);
 
-// BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
-//     ->Name("Tensor/CUDA/Matrix_Vector/FP32/Blas")
-//     ->ArgNames({"N"})
-//     ->RangeMultiplier(2)
-//     ->Range(1024, 32768);
+BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
+    ->ArgNames({"N"})
+    ->RangeMultiplier(2)
+    ->Range(1024, 32768);
 
 #else
 static void BM_CudaBench_NotAvailable(benchmark::State& state)

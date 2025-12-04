@@ -20,14 +20,14 @@ namespace bfp::cu::quantization
     template<int BlockSize>
     void launchEncodeKernel(std::size_t n,
                             const float* in,
-                            const float* scales,
-                            const float* biases,
+                            float* scales,
+                            float* biases,
                             f8* elements,
                             cudaStream_t stream);
 
 #define DECLARE_FP8_QUANT(BLOCK_SIZE)                                                                 \
     extern template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*, cudaStream_t); \
-    extern template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, const float*, const float*, f8*, cudaStream_t);
+    extern template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*, cudaStream_t);
 
     DECLARE_FP8_QUANT(2)
     DECLARE_FP8_QUANT(4)

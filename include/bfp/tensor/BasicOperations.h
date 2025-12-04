@@ -8,7 +8,6 @@
 #include "bfp/cu/kernel/CuBlasKernel.h"
 #endif
 
-
 namespace bfp
 {
 
@@ -24,7 +23,14 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         else if (memType == bfp::MemoryType::DEVICE)
         {
-            return std::make_unique<kernel::CuBlasKernel<float>>();
+
+	  // TODO: Move create handle to higher level
+            cublasHandle_t handle{};
+            BFP_CUBLAS_CHECK(cublasCreate(&handle));
+	    auto kernel = std::make_unique<cu::kernel::CuBlasKernel<float>>();
+            kernel->setContext(handle);
+
+            return kernel;
         }
 #endif
         else
@@ -148,16 +154,16 @@ namespace bfp
     {
         assert(A.cols() == x.size());
         auto kernel = makeBasicKernel(A.memType());
-        Vector<float> y(A.rows());
+        Vector<float> y(A.rows(), A.memType());
         const float alpha = 1.0f;
         const float beta = 0.0f;
         kernel->gemv(kernel::KernelMatOp::N,
-                    (int)A.rows(), (int)A.cols(),
-                    &alpha,
-                    A.data(), (int)A.rows(),
-                    x.data(), 1,
-                    &beta,
-                    y.data(), 1);
+                     (int)A.rows(), (int)A.cols(),
+                     &alpha,
+                     A.data(), (int)A.rows(),
+                     x.data(), 1,
+                     &beta,
+                     y.data(), 1);
         return std::move(y);
     }
 
