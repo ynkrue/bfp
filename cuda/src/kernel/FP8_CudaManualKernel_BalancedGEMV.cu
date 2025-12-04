@@ -212,6 +212,8 @@ namespace bfp::cu::kernel::manual
                                                                 stream);
 
 
+
+            cudaFree(result);
             // TODO: also use alpha and beta
             // TODO: requantisation of result
 
