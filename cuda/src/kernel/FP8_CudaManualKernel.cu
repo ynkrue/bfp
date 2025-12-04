@@ -269,6 +269,12 @@ namespace bfp::cu::kernel::manual
             // TODO: also use alpha and beta
             // TODO: requantisation of result
 
+            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
+                                                                y_scales,
+                                                                y_biases,
+                                                                reinterpret_cast<__nv_fp8_e4m3*>(y_elements),
+                                                                stream);
+
             BFP_CUDA_CHECK(cudaGetLastError());
         }
     }
