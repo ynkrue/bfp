@@ -21,6 +21,7 @@ namespace
     constexpr int VECTOR_N = 4096;
 
     using BlockVec = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
+    using BlockVec16 = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
     using BlockMat = bfp::BlockMatrix<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
     using BlockMat16 = bfp::BlockMatrix<16, bfp::Float8_E4M3, float, float>;
     using FloatVec = bfp::Vector<float>;
@@ -294,7 +295,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     }
 
     BlockMat16 hostA(N, N, bfp::MemoryType::HOST);
-    BlockVec hostx(N, bfp::MemoryType::HOST);
+    BlockVec16 hostx(N, bfp::MemoryType::HOST);
     fillBlockMatrix(hostA, valuesA);
     fillBlockVector(hostx, valuesx);
 
@@ -303,7 +304,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     std::cout << "Expected result(0) is " << expected(0) << std::endl;
 
     BlockMat16 deviceA(N, N, bfp::MemoryType::DEVICE);
-    BlockVec devicex(N, bfp::MemoryType::DEVICE);
+    BlockVec16 devicex(N, bfp::MemoryType::DEVICE);
     copyHostToDevice(hostA, deviceA);
     copyHostToDevice(hostx, devicex);
     //__syncthreads();
