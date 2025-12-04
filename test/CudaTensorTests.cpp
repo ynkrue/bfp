@@ -21,12 +21,13 @@ namespace
     constexpr int VECTOR_N = 4096;
 
     using BlockVec = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
-    using BlockVec16 = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
+    using BlockVec16 = bfp::BlockVector<16, bfp::Float8_E4M3, float, float>;
     using BlockMat = bfp::BlockMatrix<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
     using BlockMat16 = bfp::BlockMatrix<16, bfp::Float8_E4M3, float, float>;
     using FloatVec = bfp::Vector<float>;
 
-    void fillBlockVector(BlockVec& vec, const std::vector<float>& values)
+    template <typename BlockVector_T>
+    void fillBlockVector(BlockVector_T& vec, const std::vector<float>& values)
     {
         ASSERT_EQ(vec.size(), values.size());
 
@@ -46,7 +47,8 @@ namespace
         }
     }
 
-    void fillBlockMatrix(BlockMat& mat, const std::vector<float>& values)
+    template<typename BlockMatrix_T>
+    void fillBlockMatrix(BlockMatrix_T& mat, const std::vector<float>& values)
     {
         ASSERT_EQ(mat.size(), values.size());
 
@@ -126,7 +128,8 @@ namespace
     }
 
 
-    void checkVectorEq(const BlockVec& a, const BlockVec& b)
+    template<typename BlockVector_T>
+    void checkVectorEq(const BlockVector_T& a, const BlockVector_T& b)
     {
         ASSERT_EQ(a.size(), b.size());
         const float tol = 1e-3f;
@@ -300,7 +303,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     fillBlockVector(hostx, valuesx);
 
     bfp::setKernelMode(bfp::KernelMode::MANUAL);
-    const BlockVec expected = hostA * hostx;
+    const BlockVec16 expected = hostA * hostx;
     std::cout << "Expected result(0) is " << expected(0) << std::endl;
 
     BlockMat16 deviceA(N, N, bfp::MemoryType::DEVICE);
@@ -310,7 +313,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
     //__syncthreads();
 
     bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
-    const BlockVec result = deviceA * devicex;
+    const BlockVec16 result = deviceA * devicex;
     bfp::setKernelMode(bfp::KernelMode::BLAS);
 
     checkVectorEq(result, expected);
