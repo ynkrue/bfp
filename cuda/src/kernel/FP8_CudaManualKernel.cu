@@ -218,11 +218,11 @@ namespace bfp::cu::kernel::manual
         for (std::size_t col = 0; col < BlockSize; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-            const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;
+            const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;    //TODO ich glaube da hets en fehler
             sum += aVal * xVal;
         }
         // Add atimicly over different blocks
-        atomicAdd(&result[threadIdx.y], sum);
+        atomicAdd(&result[threadIdx.y], sum);   //todo ich glaube da hets en fehler
     }
 
     template<int BlockSize>
@@ -238,7 +238,8 @@ namespace bfp::cu::kernel::manual
                                 const float* beta,
                                 Float8_E4M3* y_elements,
                                 float* y_scales,
-                                float* y_biases, int incy)
+                                float* y_biases, int incy,
+                                cudaStream_t stream)
     {
 
       // Just ignore too small blocksizes
@@ -279,6 +280,12 @@ namespace bfp::cu::kernel::manual
                             x_elements,
                             stream);
 	    cudaFree(result);
+
+            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
+                                                                y_scales,
+                                                                y_biases,
+                                                                reinterpret_cast<__nv_fp8_e4m3*>(y_elements),
+                                                                stream);
 
             BFP_CUDA_CHECK(cudaGetLastError());
         }
@@ -375,7 +382,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManual<4>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -391,7 +399,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManual<8>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -407,7 +416,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManual<16>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -423,7 +433,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManual<32>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -439,7 +450,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManual<64>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -455,7 +467,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManual<128>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -471,7 +484,8 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int);
+                                              int,
+                                              cudaStream_t);
     template void launchGEMVKernelManual<256>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -487,5 +501,6 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int);
+                                              int,
+                                              cudaStream_t);
 }

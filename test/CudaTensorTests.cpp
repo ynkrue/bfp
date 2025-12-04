@@ -21,6 +21,7 @@ namespace
     constexpr int VECTOR_N = 4096;
 
     using BlockVec = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
+    using BlockMat = bfp::BlockMatrix<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
     using FloatVec = bfp::Vector<float>;
 
     void fillBlockVector(BlockVec& vec, const std::vector<float>& values)
@@ -43,7 +44,28 @@ namespace
         }
     }
 
-    void copyHostToDevice(const BlockVec& host, BlockVec& device)
+    void fillBlockMatrix(BlockMat& mat, const std::vector<float>& values)
+    {
+        ASSERT_EQ(mat.size(), values.size());
+
+        const std::size_t blocks = mat.blockCount();
+        auto* scales = mat.scales();
+        auto* biases = mat.biases();
+        for (std::size_t i = 0; i < blocks; ++i)
+        {
+            scales[i] = 1.0f;
+            biases[i] = 0.0f;
+        }
+
+        auto* elements = mat.elements();
+        for (std::size_t i = 0; i < values.size(); ++i)
+        {
+            elements[i] = values[i];
+        }
+    }
+
+    template<typename BlockTensor>
+    void copyHostToDevice(const BlockTensor& host, BlockTensor& device)
     {
         ASSERT_EQ(host.size(), device.size());
         const std::size_t elemBytes = host.size() * sizeof(bfp::Float8_E4M3);
@@ -80,6 +102,38 @@ namespace
         ASSERT_EQ(host.size(), device.size());
         const std::size_t bytes = host.size() * sizeof(float);
         BFP_CUDA_CHECK(cudaMemcpy(device.data(), host.data(), bytes, cudaMemcpyHostToDevice));
+    }
+
+
+    void checkMatrixEq(const BlockMat& A, const BlockMat& B)
+    {
+        ASSERT_EQ(A.rows(), B.rows());
+        ASSERT_EQ(A.cols(), B.cols());
+        const float tol = 1e-3f;
+
+        for (std::size_t i = 0; i < A.rows(); ++i)
+        {
+            for(std::size_t j = 0; j < A.cols(); ++j)
+            {
+                const float a_val = A(i, j);
+                const float b_val = B(i, j);
+                ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val)));
+            }
+        }
+    }
+
+
+    void checkVectorEq(const BlockVec& a, const BlockVec& b)
+    {
+        ASSERT_EQ(a.size(), b.size());
+        const float tol = 1e-3f;
+
+        for (std::size_t i = 0; i < a.size(); ++i)
+        {
+            const float a_val = a(i);
+            const float b_val = b(i);
+            ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val))) << " error at index " << i;
+        }
     }
 }
 
@@ -219,6 +273,84 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Optimized)
     EXPECT_NEAR(result, expected, tol);
 }
 
+
+TEST(MatrixCuda, GemvMatchesHost_BalancedKernel)
+{
+    std::mt19937 rng(1337);
+    std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
+
+    std::vector<float> valuesA(N * N);
+    std::vector<float> valuesx(N);
+
+    for (int i = 0; i < N * N; ++i)
+    {
+        valuesA[i] = dist(rng);
+    }
+    for (int i = 0; i < N; ++i)
+    {
+        valuesx[i] = dist(rng);
+    }
+
+    BlockMat hostA(N, N, bfp::MemoryType::HOST);
+    BlockVec hostx(N, bfp::MemoryType::HOST);
+    fillBlockMatrix(hostA, valuesA);
+    fillBlockVector(hostx, valuesx);
+
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    const BlockVec expected = hostA * hostx;
+
+    BlockMat deviceA(N, N, bfp::MemoryType::DEVICE);
+    BlockVec devicex(N, bfp::MemoryType::DEVICE);
+    copyHostToDevice(hostA, deviceA);
+    copyHostToDevice(hostx, devicex);
+    //__syncthreads();
+
+    bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
+    const BlockVec result = deviceA * devicex;
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+
+    checkVectorEq(result, expected);
+}
+
+
+TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
+{
+    std::mt19937 rng(1337);
+    std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
+
+    std::vector<float> valuesA(N * N);
+    std::vector<float> valuesx(N);
+
+    for (int i = 0; i < N * N; ++i)
+    {
+        valuesA[i] = dist(rng);
+    }
+    for (int i = 0; i < N; ++i)
+    {
+        valuesx[i] = dist(rng);
+    }
+
+    BlockMat hostA(N, N, bfp::MemoryType::HOST);
+    BlockVec hostx(N, bfp::MemoryType::HOST);
+    fillBlockMatrix(hostA, valuesA);
+    fillBlockVector(hostx, valuesx);
+
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    const BlockVec expected = hostA * hostx;
+
+    BlockMat deviceA(N, N, bfp::MemoryType::DEVICE);
+    BlockVec devicex(N, bfp::MemoryType::DEVICE);
+    copyHostToDevice(hostA, deviceA);
+    copyHostToDevice(hostx, devicex);
+
+    bfp::setKernelMode(bfp::KernelMode::CUDA_MANUAL);
+    const BlockVec result = deviceA * devicex;
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+
+    checkVectorEq(result, expected);
+}
+
+
 TEST(VectorCuda, DotMatchesHostCublasKernel)
 {
     std::mt19937 rng(1337);
@@ -249,6 +381,7 @@ TEST(VectorCuda, DotMatchesHostCublasKernel)
     const float tol = 1e-6f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
 }
+
 
 #else
 
