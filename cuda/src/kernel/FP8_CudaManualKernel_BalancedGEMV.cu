@@ -211,6 +211,8 @@ namespace bfp::cu::kernel::manual
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
+            std::cout << "fp32 gemv result(0) is " << result[0] << std::endl;
+
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
                                                                 y_scales,
                                                                 y_biases,
