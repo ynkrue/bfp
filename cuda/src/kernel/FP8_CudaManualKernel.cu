@@ -218,11 +218,11 @@ namespace bfp::cu::kernel::manual
         for (std::size_t col = 0; col < BlockSize; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-            const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;
+            const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;    //TODO ich glaube da hets en fehler
             sum += aVal * xVal;
         }
         // Add atimicly over different blocks
-        atomicAdd(&result[threadIdx.y], sum);
+        atomicAdd(&result[threadIdx.y], sum);   //todo ich glaube da hets en fehler
     }
 
     template<int BlockSize>

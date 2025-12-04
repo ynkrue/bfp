@@ -57,15 +57,18 @@ namespace bfp::cu::kernel::manual
             const float biasx = static_cast<float>(x_biases[col_tblock]);
 
             float sum = 0.f;
-            // Assume collum major inside tensor blocks.
+            // Assume column major inside tensor blocks.
             for (std::size_t col = 0; col < BlockSize; ++col)
             {
                 const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-                const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;
+                // x vector block starts at col_tblock * BlockSize
+                const std::size_t x_base = col_tblock * BlockSize;
+                const float xVal = static_cast<float>(x_elements[x_base + threadIdx.y]) * scalex + biasx;
                 sum += aVal * xVal;
             }
-            // Add atimicly over different blocks
-            atomicAdd(&result[threadIdx.y], sum);
+            // Add atimicly  into the correct output positions for this row-block
+            const std::size_t result_base = blockIdx.y * BlockSize;
+            atomicAdd(&result[result_base + threadIdx.y], sum);
 
         }
     }
@@ -115,15 +118,17 @@ namespace bfp::cu::kernel::manual
         const float biasx = static_cast<float>(x_biases[col_tblock]);
 
         float sum = 0.f;
-        // Assume colum major inside tensor blocks.
+        // Assume column major inside tensor blocks.
         for (std::size_t col = 0; col < ElementsPerThread; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_cuBlock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-            const float xVal = static_cast<float>(x_elements[threadIdx.y]) * scalex + biasx;
+            const std::size_t x_base = col_tblock * BlockSize;
+            const float xVal = static_cast<float>(x_elements[x_base + threadIdx.y]) * scalex + biasx;
             sum += aVal * xVal;
         }
-        // Add atimicly over different blocks
-        atomicAdd(&result[threadIdx.y], sum);
+        // Add atomically into the correct output positions for this row-block
+        const std::size_t result_base = blockIdx.y * BlockSize;
+        atomicAdd(&result[result_base + threadIdx.y], sum);
     }
 
     template<int BlockSize, int ElementsPerThread = 32>
@@ -167,7 +172,10 @@ namespace bfp::cu::kernel::manual
             dim3 gridDim(grid_dim_x, grid_dim_y);
 
             float* result;
-            cudaMalloc(&result, n * sizeof(float)); // allocate vector to hold result y
+            // allocate vector to hold result y (length = m, number of rows)
+            cudaMalloc(&result, m * sizeof(float));
+            // initialize to zero so atomicAdds accumulate from 0
+            cudaMemset(result, 0, m * sizeof(float));
 
             //Multiple threads per block
             if(ElementsPerThread <= BlockSize) {
