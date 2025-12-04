@@ -27,10 +27,11 @@ namespace bfp::cu::kernel
                                     const float* beta,
                                     Float8_E4M3* y_elements,
                                     float* y_scales,
-                                    float* y_biases, int incy);
+                                    float* y_biases, int incy,
+                                    cudaStream_t stream);
     }
 
-    template<int BlockSize>
+    template<int BlockSize, int ElementsPerThread = 32>
     class CudaManualKernelFloat8_Balanced : public CudaKernelFloat8<BlockSize>
     {
     public:
@@ -56,7 +57,7 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            manual::launchGEMVKernelManualBalanced<BlockSize>(trans,
+            manual::launchGEMVKernelManualBalanced<BlockSize, ElementsPerThread>(trans,
                                                       m, n,
                                                       alpha,
                                                       A_elements,
@@ -68,7 +69,8 @@ namespace bfp::cu::kernel
                                                       beta,
                                                       y_elements,
                                                       y_scales,
-                                                      y_biases, incy);
+                                                      y_biases, incy,
+                                                      this->stream());
         }
     };
 

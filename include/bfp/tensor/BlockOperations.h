@@ -87,8 +87,14 @@ namespace bfp
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
         case (CUDA_OPT):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
-        case (CUDA_BALANCED):
-            return std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
+        case (CUDA_BALANCED): 
+        {
+            auto kernel = std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
+            cudaStream_t stream{};
+            kernel->setContext(stream);
+            return kernel;
+        }
+        
 #endif
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();

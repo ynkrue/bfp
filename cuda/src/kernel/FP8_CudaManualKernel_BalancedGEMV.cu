@@ -1,5 +1,7 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
 #include "bfp/cu/cuda_utils.cuh"
+#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
 namespace bfp::cu::kernel::manual
@@ -16,7 +18,7 @@ namespace bfp::cu::kernel::manual
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
      *  which work off the complete Block.
      */
-    template<int BlockSize, int ElementsPerThread>
+    template<int BlockSize, int ElementsPerThread = 32>  //TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,
@@ -134,7 +136,7 @@ namespace bfp::cu::kernel::manual
         atomicAdd(&result[res_base + threadIdx.y], sum);
     }
 
-    template<int BlockSize, int ElementsPerThread = 32>
+    template<int BlockSize, int ElementsPerThread>
     void launchGEMVKernelManualBalanced(bfp::kernel::KernelMatOp trans,
                                 std::size_t m, std::size_t n,
                                 const float* alpha,
@@ -147,12 +149,16 @@ namespace bfp::cu::kernel::manual
                                 const float* beta,
                                 Float8_E4M3* y_elements,
                                 float* y_scales,
-                                float* y_biases, int incy)
+                                float* y_biases, int incy,
+                                cudaStream_t stream)
     {
 
       // Just ignore too small blocksizes
         if constexpr (BlockSize >= 32)
         {
+
+            //TODO: use y
+
             const std::size_t grid_dim_y = m / BlockSize;
             const std::size_t grid_dim_x = n / ElementsPerThread;
 
@@ -197,10 +203,18 @@ namespace bfp::cu::kernel::manual
                 beta, result);
             }
 
+            BFP_CUDA_CHECK(cudaGetLastError());
+
+            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
+                                                                y_scales,
+                                                                y_biases,
+                                                                reinterpret_cast<__nv_fp8_e4m3*>(y_elements),
+                                                                stream);
+
+
             // TODO: also use alpha and beta
             // TODO: requantisation of result
 
-            BFP_CUDA_CHECK(cudaGetLastError());
         }
     }
 
@@ -220,7 +234,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManualBalanced<4>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -236,7 +251,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManualBalanced<8>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -252,7 +268,8 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int);
+                                            int,
+                                            cudaStream_t);
     template void launchGEMVKernelManualBalanced<16>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -268,7 +285,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManualBalanced<32>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -284,7 +302,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManualBalanced<64>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -300,7 +319,8 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int);
+                                             int,
+                                             cudaStream_t);
     template void launchGEMVKernelManualBalanced<128>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -316,7 +336,8 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int);
+                                              int,
+                                              cudaStream_t);
     template void launchGEMVKernelManualBalanced<256>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -332,5 +353,6 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int);
+                                              int,
+                                              cudaStream_t);
 }
