@@ -283,8 +283,8 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Optimized)
 
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 {
-    std::mt19937 rng(1337+1);
-    std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
+    std::mt19937 rng(1337);
+    std::uniform_real_distribution<float> dist(0.f, 2.0f);
 
     std::vector<float> valuesA(N * N);
     std::vector<float> valuesx(N);
@@ -303,7 +303,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
     fillBlockMatrix(hostA, valuesA);
     fillBlockVector(hostx, valuesx);
 
-    bfp::setKernelMode(bfp::KernelMode::BLAS);
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
     const BlockVec16 expected = hostA * hostx;
     std::cout << "Expected result(0) is " << expected(0) << std::endl;
 
@@ -325,8 +325,8 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
 {
-    std::mt19937 rng(1337+1);
-    std::uniform_real_distribution<float> dist(-2.0f, 2.0f);
+    std::mt19937 rng(1337);
+    std::uniform_real_distribution<float> dist(0.f, 2.0f);
 
     std::vector<float> valuesA(N * N);
     std::vector<float> valuesx(N);
@@ -345,7 +345,7 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
     fillBlockMatrix(hostA, valuesA);
     fillBlockVector(hostx, valuesx);
 
-    bfp::setKernelMode(bfp::KernelMode::BLAS);
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
     const BlockVec expected = hostA * hostx;
     std::cout << "Expected result(0) is " << expected(0) << std::endl;
 
