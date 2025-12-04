@@ -2,6 +2,7 @@
 
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
+#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 #include "bfp/cu/cuda_utils.cuh"
 
