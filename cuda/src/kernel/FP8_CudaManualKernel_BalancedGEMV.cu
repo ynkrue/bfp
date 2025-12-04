@@ -65,7 +65,7 @@ namespace bfp::cu::kernel::manual
             {
                 const float aVal = static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
                 // x vector block starts at col_tblock * BlockSize
-                const float xVal = static_cast<float>(x_elements[vec_base + threadIdx.y]) * scalex + biasx;
+                const float xVal = static_cast<float>(x_elements[vec_base + col]) * scalex + biasx;
                 sum += aVal * xVal;
             }
             // Add atimicly  into the correct output positions for this row-block
@@ -126,7 +126,7 @@ namespace bfp::cu::kernel::manual
         for (std::size_t col = 0; col < ElementsPerThread; ++col)
         {
             const float aVal = static_cast<float>(A_elements[A_cuBlock_base + col * BlockSize + threadIdx.y]) * scaleA + biasA;
-            const float xVal = static_cast<float>(x_elements[vec_base + threadIdx.y]) * scalex + biasx;
+            const float xVal = static_cast<float>(x_elements[vec_base + col]) * scalex + biasx;
             sum += aVal * xVal;
         }
         const std::size_t res_base = blockIdx.y * BlockSize;
