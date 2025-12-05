@@ -402,7 +402,42 @@ TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
     checkVectorEq(result, expected);
 }
 
+TEST(MatrixCuda, GemvMatchesHost_ReductionKernel)
+{
+    std::mt19937 rng(1337);
+    std::uniform_real_distribution<float> dist(0.f, 2.0f);
 
+    std::vector<float> valuesA(N * N);
+    std::vector<float> valuesx(N);
+
+    for (int i = 0; i < N * N; ++i)
+    {
+        valuesA[i] = dist(rng);
+    }
+    for (int i = 0; i < N; ++i)
+    {
+        valuesx[i] = dist(rng);
+    }
+
+    BlockMat hostA(N, N, bfp::MemoryType::HOST);
+    BlockVec hostx(N, bfp::MemoryType::HOST);
+    fillBlockMatrix(hostA, valuesA);
+    fillBlockVector(hostx, valuesx);
+
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    const BlockVec expected = hostA * hostx;
+
+    BlockMat deviceA(N, N, bfp::MemoryType::DEVICE);
+    BlockVec devicex(N, bfp::MemoryType::DEVICE);
+    copyHostToDevice(hostA, deviceA);
+    copyHostToDevice(hostx, devicex);
+
+    bfp::setKernelMode(bfp::KernelMode::CUDA_REDUCTION);
+    const BlockVec result = deviceA * devicex;
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+
+    checkVectorEq(result, expected);
+}
 
 TEST(VectorCuda, DotMatchesHostCublasKernel)
 {

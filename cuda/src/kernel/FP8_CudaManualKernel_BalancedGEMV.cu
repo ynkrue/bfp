@@ -17,6 +17,9 @@ namespace bfp::cu::kernel::manual
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
      *  which work off the complete Block.
      */
+    
+     //ATENTION: This is barely ever used, case 1 is more common
+     
     template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>  //TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
