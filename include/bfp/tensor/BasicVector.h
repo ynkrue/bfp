@@ -58,6 +58,8 @@ namespace bfp
         constexpr const T* data() const noexcept;
         constexpr std::size_t size() const noexcept;
 
+        MemoryType memType() const noexcept;
+
         constexpr void setSize(std::size_t newLength) noexcept;
 
         // ===== Operators =====
@@ -214,6 +216,9 @@ namespace bfp
     constexpr std::size_t Vector<T>::size() const noexcept { return length; }
 
     template<typename T>
+    MemoryType Vector<T>::memType() const noexcept { return storage.memType(); };
+
+    template<typename T>
     constexpr void Vector<T>::setSize(std::size_t newLength) noexcept
     {
         length = newLength;
@@ -259,7 +264,6 @@ namespace bfp
                        other.storage.ptr(), 1,
                        &result);
 
-            BFP_CUBLAS_CHECK(cublasDestroy(handle));
         }
         else
 #endif

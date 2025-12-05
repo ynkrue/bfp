@@ -113,6 +113,10 @@ namespace bfp
           storageBias(bfp::Memory<Bias_T>::wrap(biases, (len + BlockSize - 1) / BlockSize, false, memType))
     {
         assert(elements && scales && biases);
+        // Check 32-byte alignment
+        assert(reinterpret_cast<std::uintptr_t>(elements) % 32 == 0 && "elements not 32-byte aligned");
+        assert(reinterpret_cast<std::uintptr_t>(scales) % 32 == 0 && "scales not 32-byte aligned");
+        assert(reinterpret_cast<std::uintptr_t>(biases) % 32 == 0 && "biases not 32-byte aligned");
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>

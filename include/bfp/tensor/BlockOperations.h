@@ -14,6 +14,7 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
 #endif
 
 
@@ -41,6 +42,7 @@ namespace bfp
         CUDA_TILED,
         CUDA_VECTORISE,
         CUDA_OPT,
+        CUDA_BALANCED
 #endif
     };
 
@@ -82,13 +84,26 @@ namespace bfp
             return kernel;
         }
         case (CUDA_MANUAL):
-            return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
+        {
+            auto kenel = std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
+            cudaStream_t stream{};
+            kenel->setContext(stream);
+            return kenel;
+        }
         case (CUDA_TILED):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
         case (CUDA_VECTORISE):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
         case (CUDA_OPT):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
+        case (CUDA_BALANCED): 
+        {
+            auto kernel = std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
+            cudaStream_t stream{};
+            kernel->setContext(stream);
+            return kernel;
+        }
+        
 #endif
         default:
             return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
