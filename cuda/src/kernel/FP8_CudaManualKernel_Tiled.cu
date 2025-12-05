@@ -166,15 +166,10 @@ namespace bfp::cu::kernel::tiled
         const std::size_t num_ctas = (n + THREADS_PER_BLOCK * ELEMENTS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ELEMENTS_PER_THREAD); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
-        // per cuda thread block recuction
-        // float* result;
-        // BFP_CUDA_CHECK(cudaMalloc(&result, num_ctas * sizeof(float)));
-
         dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
             detail::toDevicePtr(y_elements), y_scales, y_biases,
             result);
-        // reduce<<<>>>();
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 

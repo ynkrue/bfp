@@ -12,6 +12,7 @@
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
 #endif
 
@@ -38,6 +39,7 @@ namespace bfp
         CUBLAS,
         CUDA_MANUAL,
         CUDA_TILED,
+        CUDA_VECTORISE,
         CUDA_OPT,
 #endif
     };
@@ -83,6 +85,8 @@ namespace bfp
             return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
         case (CUDA_TILED):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
+        case (CUDA_VECTORISE):
+            return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
         case (CUDA_OPT):
             return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
 #endif

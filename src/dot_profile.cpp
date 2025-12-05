@@ -108,11 +108,8 @@ int main()
             runTiledDot<BlockSize>(N, deviceA, deviceB, d_res);
         }
 
-        for (int i = 0; i < ProfileIterations; ++i)
-        {
-            runTiledDot<BlockSize>(N, deviceA, deviceB, d_res);
-            std::cout << "Profile iteration " << (i + 1) << "/" << ProfileIterations << " done.\n";
-        }
+        runTiledDot<BlockSize>(N, deviceA, deviceB, d_res);
+        std::cout << "Profile iteration done.\n";
 
         BFP_CUDA_CHECK(cudaFree(d_res));
 
