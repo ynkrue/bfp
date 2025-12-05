@@ -19,7 +19,7 @@ namespace bfp::cu::kernel::opt
                                const float* __restrict__ y_biases,
                                float* __restrict__ result)
     {
-       result* = 1;
+        if (threadIdx.x == 0) atomicAdd(result, x_biases[0]);
     }
 
     template<int BlockSize>
@@ -36,10 +36,13 @@ namespace bfp::cu::kernel::opt
         if (n == 0)
             return;
 
+        const std::size_t num_ctas = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK; // number of cuda thread blocks
+        const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
+
         const __nv_fp8x4_e4m3* packed_x = detail::toPackedDevicePtr(x_elements);
         const __nv_fp8x4_e4m3* packed_y = detail::toPackedDevicePtr(y_elements);
 
-        dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(n,
+        dotKernel0<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(n,
             packed_x, x_scales, x_biases,
             packed_y, y_scales, y_biases,
             result);
