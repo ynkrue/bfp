@@ -62,6 +62,8 @@ namespace bfp
         constexpr std::size_t rows() const noexcept;
         constexpr std::size_t cols() const noexcept;
 
+        MemoryType memType() const noexcept;
+      
         constexpr void setSize(std::size_t newRows, std::size_t newCols) noexcept; // allocate new storage
 
         constexpr T& operator()(std::size_t row, std::size_t col) noexcept;
@@ -311,6 +313,9 @@ namespace bfp
     template<typename T>
     constexpr std::size_t Matrix<T>::cols() const noexcept { return m_cols; }
 
+    template<typename T>
+    MemoryType Matrix<T>::memType() const noexcept { return storage.memType(); };
+  
     template<typename T>
     constexpr void Matrix<T>::setSize(std::size_t newRows, std::size_t newCols) noexcept
     {

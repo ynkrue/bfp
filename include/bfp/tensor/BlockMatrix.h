@@ -145,6 +145,11 @@ namespace bfp
         assert(elements != nullptr && scales != nullptr && biases != nullptr);
         assert(rows % BlockSize == 0);
         assert(cols % BlockSize == 0);
+
+        // Check 32-byte alignment
+        assert(reinterpret_cast<std::uintptr_t>(elements) % 32 == 0 && "elements not 32-byte aligned");
+        assert(reinterpret_cast<std::uintptr_t>(scales) % 32 == 0 && "scales not 32-byte aligned");
+        assert(reinterpret_cast<std::uintptr_t>(biases) % 32 == 0 && "biases not 32-byte aligned");
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T, typename BlockLayout, typename ElemLayout>
