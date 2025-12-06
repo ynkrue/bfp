@@ -37,29 +37,16 @@ namespace bfp::cu::kernel
     class CuBlasKernel<float> : public kernel::KernelBase<float>
     {
     public:
-        CuBlasKernel() = default;
+        CuBlasKernel(cublasHandle_t handle) : handle_(handle) {}
         ~CuBlasKernel()
         {
-            if (handle_)
-            {
-                cublasDestroy(handle_);
-            }
-        }
-        void setContext(cublasHandle_t handle, cudaStream_t stream = nullptr)
-        {
-            handle_ = handle;
-            stream_ = stream;
-            if (handle_ != nullptr)
-            {
-                BFP_CUBLAS_CHECK(cublasSetStream(handle_, stream_));
-            }
+            cublasDestroy(handle_);
         }
 
         virtual void scale(std::size_t n,
                            const float* alpha,
                            float* x, int incx) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling scale()");
             BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, x, incx));
         }
 
@@ -68,7 +55,6 @@ namespace bfp::cu::kernel
                           const float* x, int incx,
                           float* y, int incy) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling axpy()");
             BFP_CUBLAS_CHECK(cublasSaxpy(handle_, n, alpha, x, incx, y, incy));
         }
 
@@ -76,7 +62,6 @@ namespace bfp::cu::kernel
                           const float* x, int incx,
                           float* y, int incy) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling copy()");
             BFP_CUBLAS_CHECK(cublasScopy(handle_, n, x, incx, y, incy));
         }
 
@@ -84,7 +69,6 @@ namespace bfp::cu::kernel
                           float* x, int incx,
                           float* y, int incy) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling swap()");
             BFP_CUBLAS_CHECK(cublasSswap(handle_, n, x, incx, y, incy));
         }
 
@@ -93,7 +77,6 @@ namespace bfp::cu::kernel
                          const float* y, int incy,
                          float* result) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling dot()");
             BFP_CUBLAS_CHECK(cublasSdot(handle_, n, x, incx, y, incy, result));
         }
 
@@ -105,7 +88,6 @@ namespace bfp::cu::kernel
                           const float* beta,
                           float* C, int ldc) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling gemm()");
             BFP_CUBLAS_CHECK(
                 cublasSgemm(handle_,
                             toCuBlasTranspose(transa),
@@ -126,7 +108,6 @@ namespace bfp::cu::kernel
                           const float* beta,
                           float* y, int incy) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling gemv()");
             BFP_CUBLAS_CHECK(
                 cublasSgemv(handle_,
                             toCuBlasTranspose(trans),
@@ -140,6 +121,5 @@ namespace bfp::cu::kernel
 
     private:
         cublasHandle_t handle_{nullptr};
-        cudaStream_t stream_{nullptr};
     };
 }

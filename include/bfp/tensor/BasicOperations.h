@@ -27,8 +27,7 @@ namespace bfp
 	  // TODO: Move create handle to higher level
             cublasHandle_t handle{};
             BFP_CUBLAS_CHECK(cublasCreate(&handle));
-	    auto kernel = std::make_unique<cu::kernel::CuBlasKernel<float>>();
-            kernel->setContext(handle);
+	    auto kernel = std::make_unique<cu::kernel::CuBlasKernel<float>>(handle);
 
             return kernel;
         }

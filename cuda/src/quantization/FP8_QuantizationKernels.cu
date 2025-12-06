@@ -359,13 +359,12 @@ namespace bfp::cu::quantization
                             const f8* elements,
                             const float* scales,
                             const float* biases,
-                            float* out,
-                            cudaStream_t stream)
+                            float* out)
     {
         if (n == 0)
             return;
         const std::size_t blocks = std::min((n + cu::THREADS_PER_BLOCK - 1) / cu::THREADS_PER_BLOCK, MAX_BLOCKS);
-        decodeKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK, 0, stream>>>(
+        decodeKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK>>>(
             n, elements, scales, biases, out);
         BFP_CUDA_CHECK(cudaGetLastError());
     }
@@ -375,24 +374,18 @@ namespace bfp::cu::quantization
                             const float* in,
                             float* scales,
                             float* biases,
-                            f8* elements,
-                            cudaStream_t stream)
+                            f8* elements)
     {
         if (n == 0)
             return;
         const std::size_t blocks = std::min((n + cu::THREADS_PER_BLOCK - 1) / cu::THREADS_PER_BLOCK, MAX_BLOCKS);
-//        encodeKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK, 0, stream>>>(  n, in, scales, biases, elements);
-
-//Use MaxAbsBias as default
-const std::size_t nBlocks = (n + BlockSize - 1) / BlockSize; // ceil division
-quantizeMaxAbsBiasKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK, 0, stream>>>(
-    nBlocks, in, scales, biases, elements);
-
-
-   }   
+        const std::size_t nBlocks = (n + BlockSize - 1) / BlockSize; // ceil division
+        quantizeMaxAbsBiasKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK>>>(
+            nBlocks, in, scales, biases, elements);
+    }   
 #define INSTANTIATE_FP8_QUANT(BLOCK_SIZE)                                                                 \
-    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*, cudaStream_t); \
-    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*, cudaStream_t);
+    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*); \
+    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*);
 
     INSTANTIATE_FP8_QUANT(2)
     INSTANTIATE_FP8_QUANT(4)

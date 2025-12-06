@@ -54,60 +54,68 @@ namespace bfp
         g_kernelMode = value;
     }
 
-    template<int BlockSize>
-    inline std::unique_ptr<kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>>
-    makeBlockKernel()
+    namespace detail
     {
-
-        switch (g_kernelMode)
+        template<int BlockSize>
+        inline std::unique_ptr<kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>>
+        createBlockKernel(KernelMode mode)
         {
-        case (BLAS):
-            return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
-        case (MANUAL):
-            return std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
-        case (ACCUMULATE):
-            return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
-        case (VECTORISE):
-            return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
-        // case (ALTERNATIVE):
-	  // TODO: Not currently implmented
-	  //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
+            switch (mode)
+            {
+            case (BLAS):
+                return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+            case (MANUAL):
+                return std::make_unique<kernel::ManualKernelFloat8<BlockSize>>();
+            case (ACCUMULATE):
+                return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
+            case (VECTORISE):
+                return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
+            // case (ALTERNATIVE):
+            // TODO: Not currently implmented
+            //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
 #if BFP_CUDA_ENABLED
-        case (CUBLAS):
-        {
-            auto kernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
-            cublasHandle_t handle{};
-            BFP_CUBLAS_CHECK(cublasCreate(&handle));
-            cudaStream_t stream{};
-            BFP_CUDA_CHECK(cudaStreamCreate(&stream));
-            kernel->setContext(handle, stream);
-            return kernel;
-        }
-        case (CUDA_MANUAL):
-        {
-            auto kenel = std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
-            cudaStream_t stream{};
-            kenel->setContext(stream);
-            return kenel;
-        }
-        case (CUDA_TILED):
-            return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
-        case (CUDA_VECTORISE):
-            return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
-        case (CUDA_OPT):
-            return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
-        case (CUDA_BALANCED): 
-        {
-            auto kernel = std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
-            cudaStream_t stream{};
-            kernel->setContext(stream);
-            return kernel;
-        }
-        
+            case (CUBLAS):
+            {
+                auto kernel = std::make_unique<cu::kernel::CuBlasKernelFloat8<BlockSize>>();
+                cublasHandle_t handle{};
+                BFP_CUBLAS_CHECK(cublasCreate(&handle));
+                kernel->setHandle(handle);
+                return kernel;
+            }
+            case (CUDA_MANUAL):
+                return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
+            case (CUDA_TILED):
+                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
+            case (CUDA_VECTORISE):
+                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
+            case (CUDA_OPT):
+                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
+            case (CUDA_BALANCED):
+                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
 #endif
-        default:
-            return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+            default:
+                return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
+            }
         }
+    }
+
+    template<int BlockSize>
+    inline kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>&
+    makeBlockKernel(KernelMode mode = g_kernelMode)
+    {
+        using KernelT = kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>;
+        thread_local std::unique_ptr<KernelT> kernel;
+        thread_local KernelMode cachedMode = KernelMode::BLAS;
+        thread_local bool initialized = false;
+
+        if (!initialized || cachedMode != mode)
+        {
+            kernel = detail::createBlockKernel<BlockSize>(mode);
+            cachedMode = mode;
+            initialized = true;
+        }
+        assert(kernel);
+        return *kernel;
     }
 
     // ==================== VECTOR OPERATORS ====================
@@ -117,10 +125,10 @@ namespace bfp
     inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>&
     operator*=(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, float alpha) noexcept
     {
-        auto kernel = makeBlockKernel<BlockSize>();
-        kernel->scale((int)x.size(),
-                      &alpha,
-                      x.elements(), x.scales(), x.biases(), 1);
+        auto& kernel = makeBlockKernel<BlockSize>();
+        kernel.scale((int)x.size(),
+                     &alpha,
+                     x.elements(), x.scales(), x.biases(), 1);
         return x;
     }
 
@@ -132,16 +140,16 @@ namespace bfp
     {
         assert(a.size() == b.size());
         BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
-        kernel->copy((int)a.size(),
-                     a.elements(), a.scales(), a.biases(), 1,
-                     c.elements(), c.scales(), c.biases(), 1);
-        kernel->axpy((int)b.size(),
-                     &alpha,
-                     b.elements(), b.scales(), b.biases(), 1,
-                     c.elements(), c.scales(), c.biases(), 1);
+        kernel.copy((int)a.size(),
+                    a.elements(), a.scales(), a.biases(), 1,
+                    c.elements(), c.scales(), c.biases(), 1);
+        kernel.axpy((int)b.size(),
+                    &alpha,
+                    b.elements(), b.scales(), b.biases(), 1,
+                    c.elements(), c.scales(), c.biases(), 1);
         return std::move(c);
     }
 
@@ -153,16 +161,16 @@ namespace bfp
     {
         assert(a.size() == b.size());
         BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = -1.0f;
-        kernel->copy((int)a.size(),
-                     a.elements(), a.scales(), a.biases(), 1,
-                     c.elements(), c.scales(), c.biases(), 1);
-        kernel->axpy((int)b.size(),
-                     &alpha,
-                     b.elements(), b.scales(), b.biases(), 1,
-                     c.elements(), c.scales(), c.biases(), 1);
+        kernel.copy((int)a.size(),
+                    a.elements(), a.scales(), a.biases(), 1,
+                    c.elements(), c.scales(), c.biases(), 1);
+        kernel.axpy((int)b.size(),
+                    &alpha,
+                    b.elements(), b.scales(), b.biases(), 1,
+                    c.elements(), c.scales(), c.biases(), 1);
         return std::move(c);
     }
 
@@ -173,12 +181,12 @@ namespace bfp
                const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
     {
         assert(a.size() == b.size());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
         const ScaleT alpha = 1.0f;
-        kernel->axpy((int)b.size(),
-                     &alpha,
-                     b.elements(), b.scales(), b.biases(), 1,
-                     a.elements(), a.scales(), a.biases(), 1);
+        kernel.axpy((int)b.size(),
+                    &alpha,
+                    b.elements(), b.scales(), b.biases(), 1,
+                    a.elements(), a.scales(), a.biases(), 1);
         return a;
     }
 
@@ -189,12 +197,12 @@ namespace bfp
                const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
     {
         assert(a.size() == b.size());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
         const ScaleT alpha = -1.0f;
-        kernel->axpy((int)b.size(),
-                     &alpha,
-                     b.elements(), b.scales(), b.biases(), 1,
-                     a.elements(), a.scales(), a.biases(), 1);
+        kernel.axpy((int)b.size(),
+                    &alpha,
+                    b.elements(), b.scales(), b.biases(), 1,
+                    a.elements(), a.scales(), a.biases(), 1);
         return a;
     }
 
@@ -204,14 +212,14 @@ namespace bfp
     operator*(float alpha, const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
     {
         BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(x.size());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
-        kernel->copy((int)x.size(),
-                     x.elements(), x.scales(), x.biases(), 1,
+        kernel.copy((int)x.size(),
+                    x.elements(), x.scales(), x.biases(), 1,
+                    c.elements(), c.scales(), c.biases(), 1);
+        kernel.scale((int)x.size(),
+                     &alpha,
                      c.elements(), c.scales(), c.biases(), 1);
-        kernel->scale((int)x.size(),
-                      &alpha,
-                      c.elements(), c.scales(), c.biases(), 1);
         return std::move(c);
     }
 
@@ -223,15 +231,15 @@ namespace bfp
         assert(length == other.size());
 
         float result;
-        auto kernel = makeBlockKernel<BlockSize>();
-        kernel->dot(length,
-                    storageElement.ptr(),
-                    storageScale.ptr(),
-                    storageBias.ptr(), 1,
-                    other.storageElement.ptr(),
-                    other.storageScale.ptr(),
-                    other.storageBias.ptr(), 1,
-                    &result);
+        auto& kernel = makeBlockKernel<BlockSize>();
+        kernel.dot(length,
+                   storageElement.ptr(),
+                   storageScale.ptr(),
+                   storageBias.ptr(), 1,
+                   other.storageElement.ptr(),
+                   other.storageScale.ptr(),
+                   other.storageBias.ptr(), 1,
+                   &result);
 
         return result;
     }
@@ -245,18 +253,18 @@ namespace bfp
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
         BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
 
         //
-        kernel->copy2D((int)A.rows(), (int)A.cols(),
-                       A.elements(), A.scales(), A.biases(), 1,
-                       C.elements(), C.scales(), C.biases(), 1);
-        kernel->axpy2D((int)A.rows(), (int)A.cols(),
-                       &alpha,
-                       B.elements(), B.scales(), B.biases(), 1,
-                       C.elements(), C.scales(), C.biases(), 1);
+        kernel.copy2D((int)A.rows(), (int)A.cols(),
+                      A.elements(), A.scales(), A.biases(), 1,
+                      C.elements(), C.scales(), C.biases(), 1);
+        kernel.axpy2D((int)A.rows(), (int)A.cols(),
+                      &alpha,
+                      B.elements(), B.scales(), B.biases(), 1,
+                      C.elements(), C.scales(), C.biases(), 1);
         return std::move(C);
     }
 
@@ -267,16 +275,16 @@ namespace bfp
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
         BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = -1.0f;
-        kernel->copy2D((int)A.rows(), (int)A.cols(),
-                       A.elements(), A.scales(), A.biases(), 1,
-                       C.elements(), C.scales(), C.biases(), 1);
-        kernel->axpy2D((int)A.rows(), (int)A.cols(),
-                       &alpha,
-                       B.elements(), B.scales(), B.biases(), 1,
-                       C.elements(), C.scales(), C.biases(), 1);
+        kernel.copy2D((int)A.rows(), (int)A.cols(),
+                      A.elements(), A.scales(), A.biases(), 1,
+                      C.elements(), C.scales(), C.biases(), 1);
+        kernel.axpy2D((int)A.rows(), (int)A.cols(),
+                      &alpha,
+                      B.elements(), B.scales(), B.biases(), 1,
+                      C.elements(), C.scales(), C.biases(), 1);
         return std::move(C);
     }
 
@@ -289,18 +297,18 @@ namespace bfp
     {
         assert(A.cols() == B.rows());
         BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), B.cols());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
         const ScaleT beta = 0.0f;
 
-        kernel->gemm(kernel::KernelMatOp::N, kernel::KernelMatOp::N,
-                     (int)A.rows(), (int)B.cols(), (int)A.cols(),
-                     &alpha,
-                     A.elements(), A.scales(), A.biases(), (int)A.rows(),
-                     B.elements(), B.scales(), B.biases(), (int)B.rows(),
-                     &beta,
-                     C.elements(), C.scales(), C.biases(), (int)C.rows());
+        kernel.gemm(kernel::KernelMatOp::N, kernel::KernelMatOp::N,
+                    (int)A.rows(), (int)B.cols(), (int)A.cols(),
+                    &alpha,
+                    A.elements(), A.scales(), A.biases(), (int)A.rows(),
+                    B.elements(), B.scales(), B.biases(), (int)B.rows(),
+                    &beta,
+                    C.elements(), C.scales(), C.biases(), (int)C.rows());
 
         return std::move(C);
     }
@@ -314,18 +322,18 @@ namespace bfp
     {
         assert(A.cols() == x.size());
         BlockVector<BlockSize, ElementT, ScaleT, BiasT> y(A.rows());
-        auto kernel = makeBlockKernel<BlockSize>();
+        auto& kernel = makeBlockKernel<BlockSize>();
 
         const ScaleT alpha = 1.0f;
         const ScaleT beta = 0.0f;
 
-        kernel->gemv(kernel::KernelMatOp::N,
-                     (int)A.rows(), (int)A.cols(),
-                     &alpha,
-                     A.elements(), A.scales(), A.biases(), (int)A.rows(),
-                     x.elements(), x.scales(), x.biases(), 1,
-                     &beta,
-                     y.elements(), y.scales(), y.biases(), 1);
+        kernel.gemv(kernel::KernelMatOp::N,
+                    (int)A.rows(), (int)A.cols(),
+                    &alpha,
+                    A.elements(), A.scales(), A.biases(), (int)A.rows(),
+                    x.elements(), x.scales(), x.biases(), 1,
+                    &beta,
+                    y.elements(), y.scales(), y.biases(), 1);
 
         return std::move(y);
     }

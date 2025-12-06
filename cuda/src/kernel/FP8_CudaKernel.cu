@@ -253,8 +253,7 @@ namespace bfp::cu::kernel::l1
     void launchScaleKernel(std::size_t n,
                            float* x_scales,
                            float* x_biases,
-                           const float* alpha,
-                           cudaStream_t stream)
+                           const float* alpha)
     {
         if (n == 0)
             return;
@@ -264,7 +263,7 @@ namespace bfp::cu::kernel::l1
         const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
-        scaleKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes, stream>>>(
+        scaleKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
             x_scales,
@@ -281,8 +280,7 @@ namespace bfp::cu::kernel::l1
                           Float8_E4M3* y_elements,
                           float* y_scales,
                           float* y_biases,
-                          const float* alpha,
-                          cudaStream_t stream)
+                          const float* alpha)
     {
         if (n == 0)
             return;
@@ -293,7 +291,7 @@ namespace bfp::cu::kernel::l1
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
 
-        axpyKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes, stream>>>(
+        axpyKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
             toDevicePtr(x_elements),
@@ -313,8 +311,7 @@ namespace bfp::cu::kernel::l1
                           const float* x_biases,
                           Float8_E4M3* y_elements,
                           float* y_scales,
-                          float* y_biases,
-                          cudaStream_t stream)
+                          float* y_biases)
     {
         if (n == 0)
             return;
@@ -324,7 +321,7 @@ namespace bfp::cu::kernel::l1
         const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
-        copyKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes, stream>>>(
+        copyKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
             toDevicePtr(x_elements),
@@ -343,8 +340,7 @@ namespace bfp::cu::kernel::l1
                           float* x_biases,
                           Float8_E4M3* y_elements,
                           float* y_scales,
-                          float* y_biases,
-                          cudaStream_t stream)
+                          float* y_biases)
     {
         if (n == 0)
             return;
@@ -354,7 +350,7 @@ namespace bfp::cu::kernel::l1
         const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
-        swapKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes, stream>>>(
+        swapKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
             toDevicePtr(x_elements),
@@ -374,8 +370,7 @@ namespace bfp::cu::kernel::l1
                          const Float8_E4M3* y_elements,
                          const float* y_scales,
                          const float* y_biases,
-                         float* result,
-                         cudaStream_t stream)
+                         float* result)
     {
         if (n == 0)
             return;
@@ -385,7 +380,7 @@ namespace bfp::cu::kernel::l1
         const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
-        dotKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes, stream>>>(
+        dotKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
             toDevicePtr(x_elements),
@@ -398,12 +393,12 @@ namespace bfp::cu::kernel::l1
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-#define INSTANTIATE_L1(BLOCK_SIZE)                                                                                                                             \
-    template void launchScaleKernel<BLOCK_SIZE>(std::size_t, float*, float*, const float*, cudaStream_t);                                                              \
-    template void launchAxpyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*, cudaStream_t); \
-    template void launchCopyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, cudaStream_t);               \
-    template void launchSwapKernel<BLOCK_SIZE>(std::size_t, Float8_E4M3*, float*, float*, Float8_E4M3*, float*, float*, cudaStream_t);                                 \
-    template void launchDotKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, float*, cudaStream_t);
+#define INSTANTIATE_L1(BLOCK_SIZE)                                                                                                             \
+    template void launchScaleKernel<BLOCK_SIZE>(std::size_t, float*, float*, const float*);                                                    \
+    template void launchAxpyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*); \
+    template void launchCopyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*);     \
+    template void launchSwapKernel<BLOCK_SIZE>(std::size_t, Float8_E4M3*, float*, float*, Float8_E4M3*, float*, float*);                       \
+    template void launchDotKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, float*);
 
     INSTANTIATE_L1(2)
     INSTANTIATE_L1(4)

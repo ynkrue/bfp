@@ -1,3 +1,4 @@
+#include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -11,7 +12,10 @@
 #include "bfp/utils.h"
 
 #if BFP_CUDA_ENABLED
+
 #include <cuda_runtime.h>
+
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
 
 namespace
 {
@@ -54,23 +58,25 @@ namespace
     }
 
     template<int BlockSize>
-    void runTiledDot(std::size_t n,
-                     const BlockVec<BlockSize>& deviceA,
-                     const BlockVec<BlockSize>& deviceB,
-                     float* d_res)
+    void runOptDot(std::size_t n,
+                   const BlockVec<BlockSize>& deviceA,
+                   const BlockVec<BlockSize>& deviceB,
+                   float* workspace,
+                   std::size_t workspace_count)
     {
-        BFP_CUDA_CHECK(cudaMemset(d_res, 0, sizeof(float)));
+        assert(workspace);
+        const std::size_t required = bfp::cu::kernel::opt::requiredWorkspaceSize<BlockSize>(n);
+        (void)workspace_count;
+        assert(workspace_count >= required);
 
-        // bfp::cu::kernel::tiled::launchDotKernelTiled<BlockSize>(n,
         bfp::cu::kernel::opt::launchDotKernelOpt<BlockSize>(n,
-                                                                deviceA.elements(),
-                                                                deviceA.scales(),
-                                                                deviceA.biases(),
-                                                                deviceB.elements(),
-                                                                deviceB.scales(),
-                                                                deviceB.biases(),
-                                                                d_res,
-                                                                nullptr);
+                                                            deviceA.elements(),
+                                                            deviceA.scales(),
+                                                            deviceA.biases(),
+                                                            deviceB.elements(),
+                                                            deviceB.scales(),
+                                                            deviceB.biases(),
+                                                            workspace);
 
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
@@ -85,7 +91,7 @@ int main()
         constexpr int WarmupIterations = 5;
         constexpr int ProfileIterations = 3;
 
-        std::cout << "FP8 tiled dot profile (block size " << BlockSize << ")\n";
+        std::cout << "FP8 optimized dot profile (block size " << BlockSize << ")\n";
         std::cout << "Vector length: " << N << "\n";
         std::cout << "Warmup iterations: " << WarmupIterations
                   << ", profiled iterations: " << ProfileIterations << "\n";
@@ -100,18 +106,23 @@ int main()
         copyHostToDevice(hostA, deviceA);
         copyHostToDevice(hostB, deviceB);
 
-        float* d_res = nullptr;
-        BFP_CUDA_CHECK(cudaMalloc(&d_res, sizeof(float)));
+        const std::size_t workspace_count =
+            bfp::cu::kernel::opt::requiredWorkspaceSize<BlockSize>(N);
+        float* workspace = nullptr;
+        BFP_CUDA_CHECK(cudaMalloc(&workspace, workspace_count * sizeof(float)));
 
         for (int i = 0; i < WarmupIterations; ++i)
         {
-            runTiledDot<BlockSize>(N, deviceA, deviceB, d_res);
+            runOptDot<BlockSize>(N, deviceA, deviceB, workspace, workspace_count);
         }
 
-        runTiledDot<BlockSize>(N, deviceA, deviceB, d_res);
-        std::cout << "Profile iteration done.\n";
+        for (int i = 0; i < ProfileIterations; ++i)
+        {
+            runOptDot<BlockSize>(N, deviceA, deviceB, workspace, workspace_count);
+            std::cout << "Profile iteration " << (i + 1) << " complete.\n";
+        }
 
-        BFP_CUDA_CHECK(cudaFree(d_res));
+        BFP_CUDA_CHECK(cudaFree(workspace));
 
         return EXIT_SUCCESS;
     }

@@ -231,8 +231,7 @@ namespace bfp::cu::kernel::vec
                             const Float8_E4M3* y_elements,
                             const float* y_scales,
                             const float* y_biases,
-                            float* result,
-                            cudaStream_t stream)
+                            float* result)
     {
         if (n == 0)
             return;
@@ -251,7 +250,7 @@ namespace bfp::cu::kernel::vec
         const __nv_fp8x4_e4m3* packed_y = detail::toPackedDevicePtr(y_elements);
 
         // vec::dotKernel0<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_kernel0, stream>>>(n,
-        vec::dotKernel1<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_kernel1, stream>>>(n,
+        vec::dotKernel1<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_kernel1>>>(n,
             packed_x, x_scales, x_biases,
             packed_y, y_scales, y_biases, result);
 
@@ -265,8 +264,7 @@ namespace bfp::cu::kernel::vec
                                         const Float8_E4M3*,
                                         const float*,
                                         const float*,
-                                        float*,
-                                        cudaStream_t);
+                                        float*);
     template void launchDotKernelVec<4>(std::size_t,
                                         const Float8_E4M3*,
                                         const float*,
@@ -274,8 +272,7 @@ namespace bfp::cu::kernel::vec
                                         const Float8_E4M3*,
                                         const float*,
                                         const float*,
-                                        float*,
-                                        cudaStream_t);
+                                        float*);
     template void launchDotKernelVec<8>(std::size_t,
                                         const Float8_E4M3*,
                                         const float*,
@@ -283,8 +280,7 @@ namespace bfp::cu::kernel::vec
                                         const Float8_E4M3*,
                                         const float*,
                                         const float*,
-                                        float*,
-                                        cudaStream_t);
+                                        float*);
     template void launchDotKernelVec<16>(std::size_t,
                                          const Float8_E4M3*,
                                          const float*,
@@ -292,8 +288,7 @@ namespace bfp::cu::kernel::vec
                                          const Float8_E4M3*,
                                          const float*,
                                          const float*,
-                                         float*,
-                                         cudaStream_t);
+                                         float*);
     template void launchDotKernelVec<32>(std::size_t,
                                          const Float8_E4M3*,
                                          const float*,
@@ -301,8 +296,7 @@ namespace bfp::cu::kernel::vec
                                          const Float8_E4M3*,
                                          const float*,
                                          const float*,
-                                         float*,
-                                         cudaStream_t);
+                                         float*);
     template void launchDotKernelVec<64>(std::size_t,
                                          const Float8_E4M3*,
                                          const float*,
@@ -310,8 +304,7 @@ namespace bfp::cu::kernel::vec
                                          const Float8_E4M3*,
                                          const float*,
                                          const float*,
-                                         float*,
-                                         cudaStream_t);
+                                         float*);
     template void launchDotKernelVec<128>(std::size_t,
                                           const Float8_E4M3*,
                                           const float*,
@@ -319,8 +312,7 @@ namespace bfp::cu::kernel::vec
                                           const Float8_E4M3*,
                                           const float*,
                                           const float*,
-                                          float*,
-                                          cudaStream_t);
+                                          float*);
     template void launchDotKernelVec<256>(std::size_t,
                                           const Float8_E4M3*,
                                           const float*,
@@ -328,6 +320,5 @@ namespace bfp::cu::kernel::vec
                                           const Float8_E4M3*,
                                           const float*,
                                           const float*,
-                                          float*,
-                                          cudaStream_t);
+                                          float*);
 }

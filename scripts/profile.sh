@@ -15,5 +15,5 @@ sudo env "LD_LIBRARY_PATH=$LDLP" "$NCU_BIN" \
     --set full \
     -o ncu_bench_dot \
     -f \
-    ./build/dot_profile
+    ./build/test/bfp-bench --benchmark_filter=Tensor/CUDA/FP8/BlockVector_Dot_Manual_Optimized*
 
