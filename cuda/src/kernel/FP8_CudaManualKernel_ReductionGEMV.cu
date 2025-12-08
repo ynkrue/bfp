@@ -8,6 +8,13 @@ namespace bfp::cu::kernel::manual
 
     // ========================================================= GEMV =========================================================
 
+    __device__ void warpReduce(volatile float* sdata, int tid)
+    {
+        float v = sdata[tid] + sdata[tid + 32];
+        v = __reduce_and_sync(0xFFFFFFFF, v);
+        sdata[tid] = v;
+    }
+
 
     __global__ void RowReductionKernel(std::size_t m, std::size_t n,
                                        const float* A,
@@ -29,7 +36,7 @@ namespace bfp::cu::kernel::manual
 
         __syncthreads();
 
-        for(unsigned int s = n/2; s > 0; s >>= 1)
+        for(unsigned int s = n/2; s > 32; s >>= 1)
         {
             if(tid < s)
             {
@@ -37,6 +44,8 @@ namespace bfp::cu::kernel::manual
             }
             __syncthreads();
         }
+
+        if(tid < 32) warpReduce(sdata, tid);
 
         if(tid == 0)
         {
@@ -135,10 +144,10 @@ namespace bfp::cu::kernel::manual
 
             float* partial_results = nullptr;
             cudaMalloc(&partial_results, m * blocks_dim_n * sizeof(float));     // allocate vector to hold result y
-            cudaMemset(partial_results, 0, m * blocks_dim_n * sizeof(float));
+            //cudaMemset(partial_results, 0, m * blocks_dim_n * sizeof(float));
 
             // TODO: initalise result to y, if alpha is not 0
-
+            BFP_CUDA_CHECK(cudaGetLastError());
 
             GEMVKernelManual<BlockSize><<<gridDim, blockDim>>>(
                 m, n,
@@ -149,21 +158,28 @@ namespace bfp::cu::kernel::manual
 
             //We need blocks_dim_n/2 threads to reduce each row
 
+            BFP_CUDA_CHECK(cudaGetLastError());
+
             dim3 blockDim2(blocks_dim_n / 2, 1);
             dim3 gridDim2(1, m);
 
             const unsigned int shared_bytes = n/2 * sizeof(float);  //TODO muss sizeof(float) sein?
 
+            BFP_CUDA_CHECK(cudaGetLastError());
+
             float* result = nullptr;
             cudaMalloc(&result, n * sizeof(float)); // allocate vector to hold result y
 	        cudaMemset(result, 0, n * sizeof(float));
 
-            RowReductionKernel<<<gridDim2, blockDim2, shared_bytes>>>(
+            BFP_CUDA_CHECK(cudaGetLastError());
+
+            RowReductionKernel<<<gridDim2, blockDim2, shared_bytes, stream>>>(
                 m, blocks_dim_n,
                 partial_results,
                 result
             );
         
+            BFP_CUDA_CHECK(cudaGetLastError());
 
             // TODO: also use alpha and beta
             // TODO: requantisation of result

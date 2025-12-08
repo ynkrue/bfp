@@ -40,7 +40,8 @@ namespace bfp::cu::kernel::manual
         const std::size_t blocks_dim_n = n / BlockSize;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
-
+        
+        float sum = 0.f;
         for(int tblock = 0; tblock < tBlocks_per_thread; ++tblock) {
 
             /* Tensor Blocks in Row Major */
@@ -60,8 +61,6 @@ namespace bfp::cu::kernel::manual
             const float scalex = static_cast<float>(x_scales[col_tblock]);
             const float biasx = static_cast<float>(x_biases[col_tblock]);
 
-            float sum = 0.f;
-
             const std::size_t vec_base = col_tblock * BlockSize;
 
             // Assume column major inside tensor blocks.
@@ -74,9 +73,8 @@ namespace bfp::cu::kernel::manual
             }
             // Add atimicly  into the correct output positions for this row-block
             const std::size_t res_base = blockIdx.y * blockDim.y;
-            atomicAdd(&result[res_base + threadIdx.y], sum);
-
         }
+        atomicAdd(&result[res_base + threadIdx.y], sum);
     }
 
 
