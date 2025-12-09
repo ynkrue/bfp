@@ -4,8 +4,6 @@
 
 namespace bfp::cu::kernel::manual
 {
-    using bfp::cu::THREADS_PER_BLOCK;
-
     // ========================================================= GEMV =========================================================
 
     __device__ void warpReduce(volatile float* sdata, int tid)
@@ -73,9 +71,6 @@ namespace bfp::cu::kernel::manual
                                      const float* beta,
                                      float* partial_results)
     {
-        const std::size_t blocks_dim_m = m / BlockSize;
-        const std::size_t blocks_dim_n = n / BlockSize;
-
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
 
         /* Tensor Blocks in Row Major */
@@ -112,19 +107,18 @@ namespace bfp::cu::kernel::manual
 
     template<int BlockSize>
     void launchGEMVKernelManual_Reduction(bfp::kernel::KernelMatOp trans,
-                                std::size_t m, std::size_t n,
-                                const float* alpha,
-                                const Float8_E4M3* A_elements,
-                                const float* A_scales,
-                                const float* A_biases, int lda,
-                                const Float8_E4M3* x_elements,
-                                const float* x_scales,
-                                const float* x_biases, int incx,
-                                const float* beta,
-                                Float8_E4M3* y_elements,
-                                float* y_scales,
-                                float* y_biases, int incy,
-                                cudaStream_t stream)
+                                          std::size_t m, std::size_t n,
+                                          const float* alpha,
+                                          const Float8_E4M3* A_elements,
+                                          const float* A_scales,
+                                          const float* A_biases, int lda,
+                                          const Float8_E4M3* x_elements,
+                                          const float* x_scales,
+                                          const float* x_biases, int incx,
+                                          const float* beta,
+                                          Float8_E4M3* y_elements,
+                                          float* y_scales,
+                                          float* y_biases, int incy)
     {
 
       // Just ignore too small blocksizes
@@ -143,10 +137,10 @@ namespace bfp::cu::kernel::manual
             dim3 gridDim(blocks_dim_n, blocks_dim_m);
 
             float* partial_results = nullptr;
-            cudaMalloc(&partial_results, m * blocks_dim_n * sizeof(float));     // allocate vector to hold result y
+            BFP_CUDA_CHECK(cudaMalloc(&partial_results, m * blocks_dim_n * sizeof(float)));     // allocate vector to hold result y
             //cudaMemset(partial_results, 0, m * blocks_dim_n * sizeof(float));
 
-            // TODO: initalise result to y, if alpha is not 0
+            // TODO: initialise result to y, if alpha is not 0
             BFP_CUDA_CHECK(cudaGetLastError());
 
             GEMVKernelManual<BlockSize><<<gridDim, blockDim>>>(
@@ -168,12 +162,12 @@ namespace bfp::cu::kernel::manual
             BFP_CUDA_CHECK(cudaGetLastError());
 
             float* result = nullptr;
-            cudaMalloc(&result, n * sizeof(float)); // allocate vector to hold result y
-	        cudaMemset(result, 0, n * sizeof(float));
+            BFP_CUDA_CHECK(cudaMalloc(&result, m * sizeof(float))); // allocate vector to hold result y
+	        BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
-            RowReductionKernel<<<gridDim2, blockDim2, shared_bytes, stream>>>(
+            RowReductionKernel<<<gridDim2, blockDim2, shared_bytes>>>(
                 m, blocks_dim_n,
                 partial_results,
                 result
@@ -187,10 +181,10 @@ namespace bfp::cu::kernel::manual
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
                                                                 y_scales,
                                                                 y_biases,
-                                                                detail::toDevicePtr(y_elements),
-                                                                stream);
+                                                                detail::toDevicePtr(y_elements));
 
-	        cudaFree(result);
+	        BFP_CUDA_CHECK(cudaFree(result));
+            BFP_CUDA_CHECK(cudaFree(partial_results));
 	    
             BFP_CUDA_CHECK(cudaGetLastError());
         } else {
@@ -215,8 +209,7 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int,
-                                            cudaStream_t);
+                                            int);
     template void launchGEMVKernelManual_Reduction<4>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -232,8 +225,7 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int,
-                                            cudaStream_t);
+                                            int);
     template void launchGEMVKernelManual_Reduction<8>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
@@ -249,8 +241,7 @@ namespace bfp::cu::kernel::manual
                                             Float8_E4M3*,
                                             float*,
                                             float*,
-                                            int,
-                                            cudaStream_t);
+                                            int);
     template void launchGEMVKernelManual_Reduction<16>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -266,8 +257,7 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int,
-                                             cudaStream_t);
+                                             int);
     template void launchGEMVKernelManual_Reduction<32>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -283,8 +273,7 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int,
-                                             cudaStream_t);
+                                             int);
     template void launchGEMVKernelManual_Reduction<64>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
@@ -300,8 +289,7 @@ namespace bfp::cu::kernel::manual
                                              Float8_E4M3*,
                                              float*,
                                              float*,
-                                             int,
-                                             cudaStream_t);
+                                             int);
     template void launchGEMVKernelManual_Reduction<128>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -317,8 +305,7 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int,
-                                              cudaStream_t);
+                                              int);
     template void launchGEMVKernelManual_Reduction<256>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
@@ -334,6 +321,5 @@ namespace bfp::cu::kernel::manual
                                               Float8_E4M3*,
                                               float*,
                                               float*,
-                                              int,
-                                              cudaStream_t);
+                                              int);
 }

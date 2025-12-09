@@ -22,8 +22,7 @@ namespace bfp::cu::kernel
                                    const Float8_E4M3* y_elements,
                                    const float* y_scales,
                                    const float* y_biases,
-                                   float* result,
-                                   cudaStream_t stream);
+                                   float* result);
 
         template<int BlockSize>
         void launchGEMVKernelManual(bfp::kernel::KernelMatOp trans,
@@ -38,8 +37,7 @@ namespace bfp::cu::kernel
                                     const float* beta,
                                     Float8_E4M3* y_elements,
                                     float* y_scales,
-                                    float* y_biases, int incy,
-                                    cudaStream_t stream);
+                                    float* y_biases, int incy);
     }
 
     template<int BlockSize>
@@ -63,7 +61,7 @@ namespace bfp::cu::kernel
             float* deviceResult = nullptr;
             BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
             BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
-                                           this->stream_));
+                                           0));
 
             manual::launchDotKernelManual<BlockSize>(n,
                                                      x_elements,
@@ -72,15 +70,14 @@ namespace bfp::cu::kernel
                                                      y_elements,
                                                      y_scales,
                                                      y_biases,
-                                                     deviceResult,
-                                                     this->stream_);
+                                                     deviceResult);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
                                            deviceResult,
                                            sizeof(float),
                                            cudaMemcpyDeviceToHost,
-                                           this->stream_));
-            BFP_CUDA_CHECK(cudaStreamSynchronize(this->stream_));
+                                           0));
+            BFP_CUDA_CHECK(cudaStreamSynchronize(0));
             BFP_CUDA_CHECK(cudaFree(deviceResult));
         }
 
@@ -135,8 +132,7 @@ namespace bfp::cu::kernel
                                                       beta,
                                                       y_elements,
                                                       y_scales,
-                                                      y_biases, incy,
-                                                      this->stream());
+                                                      y_biases, incy);
         }
     };
 

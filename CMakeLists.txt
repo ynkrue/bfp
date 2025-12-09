@@ -31,6 +31,7 @@ endif()
 
 file(GLOB_RECURSE SRC CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/**.cpp")
 list(FILTER SRC EXCLUDE REGEX "bench_dot\\.cpp$")
+list(FILTER SRC EXCLUDE REGEX "dot_profile\\.cpp$")
 file(GLOB_RECURSE HEAD CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/**.h")
 list(FILTER HEAD EXCLUDE REGEX ".*pch.h$")
 
@@ -56,12 +57,17 @@ endif()
 
 add_subdirectory(test)
 
-option(BFP_DOT_DEBUG "Enable dot debug benchmark" OFF)
-if(BFP_DOT_DEBUG)
+option(BFP_DOT_DEBUG "Enable FP8 dot benchmark target with CUDA profiling info" OFF)
+if (BFP_DOT_DEBUG)
     add_executable(bench_dot "${PROJECT_SOURCE_DIR}/src/bench_dot.cpp")
     target_link_libraries(bench_dot PRIVATE bfp)
+    add_executable(dot_profile "${PROJECT_SOURCE_DIR}/src/dot_profile.cpp")
+    target_link_libraries(dot_profile PRIVATE bfp)
     if (BFP_USE_CUDA)
-        target_include_directories(bench_dot PRIVATE "${PROJECT_SOURCE_DIR}/cuda/include")
+        foreach(target bench_dot dot_profile)
+            target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/cuda/include")
+        endforeach()
+        target_compile_options(bfp PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--generate-line-info>)
     endif()
 endif()
 

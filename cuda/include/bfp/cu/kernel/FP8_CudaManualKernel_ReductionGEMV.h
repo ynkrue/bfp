@@ -17,19 +17,18 @@ namespace bfp::cu::kernel
     
         template<int BlockSize>
         void launchGEMVKernelManual_Reduction(bfp::kernel::KernelMatOp trans,
-                                                std::size_t m, std::size_t n,
-                                                const float* alpha,
-                                                const Float8_E4M3* A_elements,
-                                                const float* A_scales,
-                                                const float* A_biases, int lda,
-                                                const Float8_E4M3* x_elements,
-                                                const float* x_scales,
-                                                const float* x_biases, int incx,
-                                                const float* beta,
-                                                Float8_E4M3* y_elements,
-                                                float* y_scales,
-                                                float* y_biases, int incy,
-                                                cudaStream_t stream);
+                                              std::size_t m, std::size_t n,
+                                              const float* alpha,
+                                              const Float8_E4M3* A_elements,
+                                              const float* A_scales,
+                                              const float* A_biases, int lda,
+                                              const Float8_E4M3* x_elements,
+                                              const float* x_scales,
+                                              const float* x_biases, int incx,
+                                              const float* beta,
+                                              Float8_E4M3* y_elements,
+                                              float* y_scales,
+                                              float* y_biases, int incy);
     }
 
     template<int BlockSize>
@@ -70,8 +69,7 @@ namespace bfp::cu::kernel
                                                       beta,
                                                       y_elements,
                                                       y_scales,
-                                                      y_biases, incy,
-                                                      this->stream());
+                                                      y_biases, incy);
         }
     };
 

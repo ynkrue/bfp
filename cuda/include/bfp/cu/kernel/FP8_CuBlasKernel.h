@@ -57,16 +57,15 @@ namespace bfp::cu::kernel
     class CuBlasKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, bfp::Float8_E4M3, float, float>
     {
     public:
-        virtual ~CuBlasKernelFloat8() {}
-
-        void setContext(cublasHandle_t handle, cudaStream_t stream) {
+        virtual ~CuBlasKernelFloat8() = default;
+        
+        void setHandle(cublasHandle_t handle)
+        {
             handle_ = handle;
-            stream_ = stream;
         }
         
     private:
         cublasHandle_t handle_{nullptr};
-        cudaStream_t stream_{};
     
     public:
         // ----------------------
@@ -90,16 +89,14 @@ namespace bfp::cu::kernel
                 detail::toDevicePtr(x_elements),
                 x_scales,
                 x_biases,
-                tmp,
-                stream_);
+                tmp);
             BFP_CUBLAS_CHECK(cublasSscal(handle_, n, alpha, tmp, incx));
             launchEncodeKernel<BlockSize>(
                 n,
                 tmp,
                 x_scales,
                 x_biases,
-                detail::toDevicePtr(x_elements),
-                stream_);
+                detail::toDevicePtr(x_elements));
 
             cudaFree(tmp);
         }
@@ -125,15 +122,13 @@ namespace bfp::cu::kernel
                 detail::toDevicePtr(x_elements),
                 x_scales,
                 x_biases,
-                tmp_x,
-                stream_);
+                tmp_x);
             launchDecodeKernel<BlockSize>(
                 n,
                 detail::toDevicePtr(y_elements),
                 y_scales,
                 y_biases,
-                tmp_y,
-                stream_);
+                tmp_y);
 
             BFP_CUBLAS_CHECK(cublasSaxpy(handle_, n, alpha, tmp_x, incx, tmp_y, incy));
 
@@ -142,8 +137,7 @@ namespace bfp::cu::kernel
                 tmp_y,
                 y_scales,
                 y_biases,
-                detail::toDevicePtr(y_elements),
-                stream_);
+                detail::toDevicePtr(y_elements));
 
             cudaFree(tmp_x);
             cudaFree(tmp_y);
@@ -189,15 +183,13 @@ namespace bfp::cu::kernel
                 detail::toDevicePtr(x_elements),
                 x_scales,
                 x_biases,
-                tmp_x,
-                stream_);
+                tmp_x);
             launchDecodeKernel<BlockSize>(
                 n,
                 detail::toDevicePtr(y_elements),
                 y_scales,
                 y_biases,
-                tmp_y,
-                stream_);
+                tmp_y);
 
             BFP_CUBLAS_CHECK(cublasSswap(handle_, n, tmp_x, incx, tmp_y, incy));
 
@@ -206,15 +198,14 @@ namespace bfp::cu::kernel
                 tmp_x,
                 x_scales,
                 x_biases,
-                detail::toDevicePtr(x_elements),
-                stream_);
+                detail::toDevicePtr(x_elements));
+
             launchEncodeKernel<BlockSize>(
                 n,
                 tmp_y,
                 y_scales,
                 y_biases,
-                detail::toDevicePtr(y_elements),
-                stream_);
+                detail::toDevicePtr(y_elements));
 
             cudaFree(tmp_x);
             cudaFree(tmp_y);
@@ -229,8 +220,6 @@ namespace bfp::cu::kernel
                          const float*  y_biases, int incy,
                          float*  result) override
         {
-            assert(handle_ && "cuBLAS handle must be set before calling dot()");
-            
             float* tmp_x;
             BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
             float* tmp_y;
@@ -241,15 +230,13 @@ namespace bfp::cu::kernel
                 detail::toDevicePtr(x_elements),
                 x_scales,
                 x_biases,
-                tmp_x,
-                stream_);
+                tmp_x);
             launchDecodeKernel<BlockSize>(
                 n,
                 detail::toDevicePtr(y_elements),
                 y_scales,
                 y_biases,
-                tmp_y,
-                stream_);
+                tmp_y);
 
             BFP_CUBLAS_CHECK(cublasSdot(handle_, n, tmp_x, incx, tmp_y, incy, result));
 
@@ -292,22 +279,19 @@ namespace bfp::cu::kernel
                 detail::toDevicePtr(A_elements),
                 A_scales,
                 A_biases,
-                tmp_A,
-                stream_);
+                tmp_A);
             launchDecodeKernel<BlockSize>(
                 sizeB,
                 detail::toDevicePtr(B_elements),
                 B_scales,
                 B_biases,
-                tmp_B,
-                stream_);
+                tmp_B);
             launchDecodeKernel<BlockSize>(
                 sizeC,
                 detail::toDevicePtr(C_elements),
                 C_scales,
                 C_biases,
-                tmp_C,
-                stream_);
+                tmp_C);
 
             const cublasOperation_t opA = toCublasTranspose(transa);
             const cublasOperation_t opB = toCublasTranspose(transb);
@@ -327,8 +311,7 @@ namespace bfp::cu::kernel
                 tmp_C,
                 C_scales,
                 C_biases,
-                detail::toDevicePtr(C_elements),
-                stream_);
+                detail::toDevicePtr(C_elements));
 
             cudaFree(tmp_A);
             cudaFree(tmp_B);
@@ -368,22 +351,19 @@ namespace bfp::cu::kernel
                 detail::toDevicePtr(A_elements),
                 A_scales,
                 A_biases,
-                tmp_A,
-                stream_);
+                tmp_A);
             launchDecodeKernel<BlockSize>(
                 n,
                 detail::toDevicePtr(x_elements),
                 x_scales,
                 x_biases,
-                tmp_x,
-                stream_);
+                tmp_x);
             launchDecodeKernel<BlockSize>(
                 m,
                 detail::toDevicePtr(y_elements),
                 y_scales,
                 y_biases,
-                tmp_y,
-                stream_);
+                tmp_y);
 
             const cublasOperation_t op = toCublasTranspose(trans);
 
@@ -401,8 +381,7 @@ namespace bfp::cu::kernel
                 tmp_y,
                 y_scales,
                 y_biases,
-                detail::toDevicePtr(y_elements),
-                stream_);
+                detail::toDevicePtr(y_elements));
 
             cudaFree(tmp_A);
             cudaFree(tmp_x);

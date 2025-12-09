@@ -14,6 +14,18 @@ namespace bfp::cu::kernel
     namespace opt
     {
         template<int BlockSize>
+        std::size_t requiredWorkspaceSize(std::size_t n)
+        {
+            if (n == 0)
+            {
+                return 1;
+            }
+            constexpr std::size_t elements_per_cta = bfp::cu::THREADS_PER_BLOCK * 4;
+            const std::size_t blocks = (n + elements_per_cta - 1) / elements_per_cta;
+            return blocks == 0 ? 1 : blocks;
+        }
+
+        template<int BlockSize>
         void launchDotKernelOpt(std::size_t n,
                                 const Float8_E4M3* x_elements,
                                 const float* x_scales,
@@ -21,15 +33,18 @@ namespace bfp::cu::kernel
                                 const Float8_E4M3* y_elements,
                                 const float* y_scales,
                                 const float* y_biases,
-                                float* result,
-                                cudaStream_t stream);
+                                float* partial_vec);
     }
 
     template<int BlockSize>
     class CudaManualKernelFloat8_Optimized : public CudaKernelFloat8<BlockSize>
     {
     public:
-        ~CudaManualKernelFloat8_Optimized() override = default;
+        CudaManualKernelFloat8_Optimized() = default;
+        ~CudaManualKernelFloat8_Optimized() override
+        {
+            releaseWorkspace();
+        }
 
     public:
         void dot(std::size_t n,
@@ -43,10 +58,14 @@ namespace bfp::cu::kernel
         {
             (void)incx;
             (void)incy;
-            float* deviceResult = nullptr;
-            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
-                                           this->stream_));
+            if (n == 0)
+            {
+                *result = 0.0f;
+                return;
+            }
+
+            const std::size_t required = opt::requiredWorkspaceSize<BlockSize>(n);
+            ensureWorkspace(required);
 
             opt::launchDotKernelOpt<BlockSize>(n,
                                                x_elements,
@@ -55,16 +74,14 @@ namespace bfp::cu::kernel
                                                y_elements,
                                                y_scales,
                                                y_biases,
-                                               deviceResult,
-                                               this->stream_);
+                                               workspace_);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
-                                           deviceResult,
+                                           workspace_,
                                            sizeof(float),
                                            cudaMemcpyDeviceToHost,
-                                           this->stream_));
-            BFP_CUDA_CHECK(cudaStreamSynchronize(this->stream_));
-            BFP_CUDA_CHECK(cudaFree(deviceResult));
+                                           0));
+            BFP_CUDA_CHECK(cudaStreamSynchronize(0));
         }
 
         // ----------------------
@@ -106,6 +123,33 @@ namespace bfp::cu::kernel
         {
             // TODO: Not implmeneted yet
         }
+
+    private:
+        void ensureWorkspace(std::size_t required)
+        {
+            if (required <= workspace_size_)
+            {
+                return;
+            }
+            releaseWorkspace();
+            BFP_CUDA_CHECK(cudaMalloc(&workspace_, required * sizeof(float)));
+            workspace_size_ = required;
+        }
+
+        void releaseWorkspace()
+        {
+            if (!workspace_)
+            {
+                return;
+            }
+            BFP_CUDA_CHECK(cudaFree(workspace_));
+            workspace_ = nullptr;
+            workspace_size_ = 0;
+        }
+
+    private:
+        float* workspace_{nullptr};
+        std::size_t workspace_size_{0};
     };
 
 } // namespace bfp::cu::kernel

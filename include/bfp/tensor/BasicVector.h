@@ -254,10 +254,9 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         if (storage.memType() == MemoryType::DEVICE)
         {
-            cu::kernel::CuBlasKernel<T> kernel;
             cublasHandle_t handle{};
             BFP_CUBLAS_CHECK(cublasCreate(&handle));
-            kernel.setContext(handle);
+            cu::kernel::CuBlasKernel<T> kernel(handle);
 
             kernel.dot(length,
                        storage.ptr(), 1,

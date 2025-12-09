@@ -3,6 +3,7 @@
 #include "bfp/cu/Config.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/kernel/KernelBase.h"
+#include "bfp/kernel/KernelBase.h"
 #include "bfp/utils.h"
 #include "bfp/cu/cuda_utils.cuh"
 
@@ -20,8 +21,7 @@ namespace bfp::cu::kernel
         void launchScaleKernel(std::size_t n,
                                float* x_scales,
                                float* x_biases,
-                               const float* alpha,
-                               cudaStream_t stream);
+                               const float* alpha);
 
         template<int BlockSize>
         void launchAxpyKernel(std::size_t n,
@@ -31,8 +31,7 @@ namespace bfp::cu::kernel
                               Float8_E4M3* y_elements,
                               float* y_scales,
                               float* y_biases,
-                              const float* alpha,
-                              cudaStream_t stream);
+                              const float* alpha);
 
         template<int BlockSize>
         void launchCopyKernel(std::size_t n,
@@ -41,8 +40,7 @@ namespace bfp::cu::kernel
                               const float* x_biases,
                               Float8_E4M3* y_elements,
                               float* y_scales,
-                              float* y_biases,
-                              cudaStream_t stream);
+                              float* y_biases);
 
         template<int BlockSize>
         void launchSwapKernel(std::size_t n,
@@ -51,19 +49,7 @@ namespace bfp::cu::kernel
                               float* x_biases,
                               Float8_E4M3* y_elements,
                               float* y_scales,
-                              float* y_biases,
-                              cudaStream_t stream);
-
-        template<int BlockSize>
-        void launchDotKernel(std::size_t n,
-                             const Float8_E4M3* x_elements,
-                             const float* x_scales,
-                             const float* x_biases,
-                             const Float8_E4M3* y_elements,
-                             const float* y_scales,
-                             const float* y_biases,
-                             float* result,
-                             cudaStream_t stream);
+                              float* y_biases);
     }
 
     template<int BlockSize>
@@ -71,12 +57,6 @@ namespace bfp::cu::kernel
     {
     public:
         virtual ~CudaKernelFloat8() = default;
-
-        void setContext(cudaStream_t stream) { stream_ = stream; }
-
-    protected:
-        cudaStream_t stream_{};
-        cudaStream_t stream() const { return stream_; }
 
     public:
         // ----------------------
@@ -96,8 +76,7 @@ namespace bfp::cu::kernel
                 n,
                 x_scales,
                 x_biases,
-                alpha,
-                stream_);
+                alpha);
         }
 
         virtual void axpy(std::size_t n,
@@ -119,8 +98,7 @@ namespace bfp::cu::kernel
                 y_elements,
                 y_scales,
                 y_biases,
-                alpha,
-                stream_);
+                alpha);
         }
 
         virtual void copy(std::size_t n,
@@ -140,8 +118,7 @@ namespace bfp::cu::kernel
                 x_biases,
                 y_elements,
                 y_scales,
-                y_biases,
-                stream_);
+                y_biases);
         }
 
         virtual void swap(std::size_t n,
@@ -161,8 +138,7 @@ namespace bfp::cu::kernel
                 x_biases,
                 y_elements,
                 y_scales,
-                y_biases,
-                stream_);
+                y_biases);
         }
 
 
@@ -175,36 +151,7 @@ namespace bfp::cu::kernel
                          const float* y_biases, int incy,
                          float* result) override
         {
-            (void)incx;
-            (void)incy;
-            if (n == 0)
-            {
-                *result = 0.0f;
-                return;
-            }
-
-            float* deviceResult = nullptr;
-            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float), stream_));
-
-            l1::launchDotKernel<BlockSize>(
-                n,
-                x_elements,
-                x_scales,
-                x_biases,
-                y_elements,
-                y_scales,
-                y_biases,
-                deviceResult,
-                stream_);
-
-            BFP_CUDA_CHECK(cudaMemcpyAsync(result,
-                                           deviceResult,
-                                           sizeof(float),
-                                           cudaMemcpyDeviceToHost,
-                                           stream_));
-            BFP_CUDA_CHECK(cudaStreamSynchronize(stream_));
-            BFP_CUDA_CHECK(cudaFree(deviceResult));
+            BFP_UNREACHABLE();
         }
 
 

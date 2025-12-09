@@ -157,8 +157,7 @@ namespace bfp::cu::kernel::tiled
                          const Float8_E4M3* y_elements,
                          const float* y_scales,
                          const float* y_biases,
-                         float* result,
-                         cudaStream_t stream)
+                         float* result)
     {
         if (n == 0) return;
         
@@ -166,91 +165,76 @@ namespace bfp::cu::kernel::tiled
         const std::size_t num_ctas = (n + THREADS_PER_BLOCK * ELEMENTS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ELEMENTS_PER_THREAD); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
-        // per cuda thread block recuction
-        // float* result;
-        // BFP_CUDA_CHECK(cudaMalloc(&result, num_ctas * sizeof(float)));
-
-        dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes, stream>>>(n,
+        dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes>>>(n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
             detail::toDevicePtr(y_elements), y_scales, y_biases,
             result);
-        // reduce<<<>>>();
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
     // template DOT
     template void launchDotKernelTiled<2>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*,
-                                           cudaStream_t);
+                                          const Float8_E4M3*,
+                                          const float*,
+                                          const float*,
+                                          const Float8_E4M3*,
+                                          const float*,
+                                          const float*,
+                                          float*);
     template void launchDotKernelTiled<4>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*,
-                                           cudaStream_t);
+                                          const Float8_E4M3*,
+                                          const float*,
+                                          const float*,
+                                          const Float8_E4M3*,
+                                          const float*,
+                                          const float*,
+                                          float*);
     template void launchDotKernelTiled<8>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*,
-                                           cudaStream_t);
+                                          const Float8_E4M3*,
+                                          const float*,
+                                          const float*,
+                                          const Float8_E4M3*,
+                                          const float*,
+                                          const float*,
+                                          float*);
     template void launchDotKernelTiled<16>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*,
-                                            cudaStream_t);
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*);
     template void launchDotKernelTiled<32>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*,
-                                            cudaStream_t);
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*);
     template void launchDotKernelTiled<64>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*,
-                                            cudaStream_t);
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           const Float8_E4M3*,
+                                           const float*,
+                                           const float*,
+                                           float*);
     template void launchDotKernelTiled<128>(std::size_t,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             float*,
-                                             cudaStream_t);
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*);
     template void launchDotKernelTiled<256>(std::size_t,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             float*,
-                                             cudaStream_t);
-    
-    
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            const Float8_E4M3*,
+                                            const float*,
+                                            const float*,
+                                            float*);
 }

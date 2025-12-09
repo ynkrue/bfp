@@ -101,7 +101,7 @@ def plot(records: List[Dict[str, float]], output: Path) -> None:
         name = rec["name"]
         if rec["block_size"] is not None and "BlockVector" in name:
             block_series[(name, int(rec["block_size"]))].append(rec)
-        elif name.endswith("Vector_Dot_CuBlas"):
+        elif name.endswith("CuBlas"):
             baseline.append(rec)
 
     if not block_series:

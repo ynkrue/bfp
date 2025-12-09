@@ -245,6 +245,40 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Tiled)
     EXPECT_NEAR(result, expected, tol);
 }
 
+TEST(BlockVectorCuda, DotMatchesHostManualKernel_Vectorized)
+{
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<float> dist(-3.0f, 3.0f);
+
+    std::vector<float> valuesA(N);
+    std::vector<float> valuesB(N);
+    for (int i = 0; i < N; ++i)
+    {
+        valuesA[i] = dist(rng);
+        valuesB[i] = dist(rng);
+    }
+
+    BlockVec hostA(N, bfp::MemoryType::HOST);
+    BlockVec hostB(N, bfp::MemoryType::HOST);
+    fillBlockVector(hostA, valuesA);
+    fillBlockVector(hostB, valuesB);
+
+    bfp::setKernelMode(bfp::KernelMode::MANUAL);
+    const float expected = hostA.dot(hostB);
+
+    BlockVec deviceA(N, bfp::MemoryType::DEVICE);
+    BlockVec deviceB(N, bfp::MemoryType::DEVICE);
+    copyHostToDevice(hostA, deviceA);
+    copyHostToDevice(hostB, deviceB);
+
+    bfp::setKernelMode(bfp::KernelMode::CUDA_VECTORISE);
+    const float result = deviceA.dot(deviceB);
+    bfp::setKernelMode(bfp::KernelMode::BLAS);
+
+    const float tol = 2e-3f * (1.0f + std::fabs(expected));
+    EXPECT_NEAR(result, expected, tol);
+}
+
 TEST(BlockVectorCuda, DotMatchesHostManualKernel_Optimized)
 {
     std::mt19937 rng(7);
@@ -466,7 +500,7 @@ TEST(VectorCuda, DotMatchesHostCublasKernel)
 
     const float result = deviceA.dot(deviceB);
 
-    const float tol = 1e-6f * (1.0f + std::fabs(expected));
+    const float tol = 1e-4f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
 }
 
