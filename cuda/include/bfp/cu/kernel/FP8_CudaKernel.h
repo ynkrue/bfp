@@ -50,20 +50,9 @@ namespace bfp::cu::kernel
                               Float8_E4M3* y_elements,
                               float* y_scales,
                               float* y_biases);
-
-        template<int BlockSize>
-        void launchDotKernel(std::size_t n,
-                             const Float8_E4M3* x_elements,
-                             const float* x_scales,
-                             const float* x_biases,
-                             const Float8_E4M3* y_elements,
-                             const float* y_scales,
-                             const float* y_biases,
-                             float* result);
     }
 
     template<int BlockSize>
-    class CudaKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     class CudaKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     {
     public:
@@ -162,37 +151,7 @@ namespace bfp::cu::kernel
                          const float* y_biases, int incy,
                          float* result) override
         {
-            (void)incx;
-            (void)incy;
-            if (n == 0)
-            {
-                *result = 0.0f;
-                return;
-            }
-
-            float* deviceResult = nullptr;
-            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float), 0));
-
-            l1::launchDotKernel<BlockSize>(
-                n,
-                x_elements,
-                x_scales,
-                x_biases,
-                y_elements,
-                y_scales,
-                y_biases,
-                deviceResult);
-
-            BFP_CUDA_CHECK(cudaMemcpyAsync(result,
-            BFP_CUDA_CHECK(cudaMemcpyAsync(result,
-                                           deviceResult,
-                                           sizeof(float),
-                                           sizeof(float),
-                                           cudaMemcpyDeviceToHost,
-                                           0));
-            BFP_CUDA_CHECK(cudaStreamSynchronize(0));
-            BFP_CUDA_CHECK(cudaFree(deviceResult));
+            BFP_UNREACHABLE();
         }
 
 

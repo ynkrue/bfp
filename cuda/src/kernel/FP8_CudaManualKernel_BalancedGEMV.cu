@@ -1,4 +1,3 @@
-#include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
@@ -6,10 +5,7 @@
 
 namespace bfp::cu::kernel::manual
 {
-    using bfp::cu::THREADS_PER_BLOCK;
-
     // ========================================================= GEMV =========================================================
-
 
     /**
      * @brief Manual naive matrix-vector multiplication y = Ax.
@@ -18,7 +14,10 @@ namespace bfp::cu::kernel::manual
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
      *  which work off the complete Block.
      */
-    template<int BlockSize, int ElementsPerThread = 32>  //TODO wichtig, this template stuff is sketchy!
+    
+     //ATENTION: This is barely ever used, case 1 is more common
+     
+    template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>  //TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,
@@ -31,14 +30,13 @@ namespace bfp::cu::kernel::manual
                                                    float* result)
     {
 
-        //assume that ElementsPerThread is smaller than BlockSize
+        //assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
         constexpr int tBlocks_per_thread = ElementsPerThread / BlockSize;
 
-        const std::size_t blocks_dim_m = m / BlockSize;
-        const std::size_t blocks_dim_n = n / BlockSize;
-
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
-
+        
+        const std::size_t res_base = blockIdx.y * blockDim.y;
+        float sum = 0.f;
         for(int tblock = 0; tblock < tBlocks_per_thread; ++tblock) {
 
             /* Tensor Blocks in Row Major */
@@ -58,8 +56,6 @@ namespace bfp::cu::kernel::manual
             const float scalex = static_cast<float>(x_scales[col_tblock]);
             const float biasx = static_cast<float>(x_biases[col_tblock]);
 
-            float sum = 0.f;
-
             const std::size_t vec_base = col_tblock * BlockSize;
 
             // Assume column major inside tensor blocks.
@@ -71,10 +67,8 @@ namespace bfp::cu::kernel::manual
                 sum += aVal * xVal;
             }
             // Add atimicly  into the correct output positions for this row-block
-            const std::size_t res_base = blockIdx.y * BlockSize;
-            atomicAdd(&result[res_base + threadIdx.y], sum);
-
         }
+        atomicAdd(&result[res_base + threadIdx.y], sum);
     }
 
 
@@ -102,19 +96,14 @@ namespace bfp::cu::kernel::manual
         constexpr int cuBlocks_per_tBlock = BlockSize / ElementsPerThread;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
-
-        // blockIdx.x maps to column of blocks (bc), blockIdx.y maps to row of blocks (br)
-        const std::size_t br = blockIdx.y;
-        const std::size_t bc = blockIdx.x / cuBlocks_per_tBlock;
-        const std::size_t num_block_cols = n / BlockSize;
         
         /* Tensor Blocks in Row Major */
-        const std::size_t A_tblock_index = br * num_block_cols + bc;
+        const std::size_t A_tblock_index = (blockIdx.x / cuBlocks_per_tBlock) * gridDim.y + blockIdx.y;
 
         /* Tensor Blocks in Col Major */
         // const std::size_t A_tblock_index = bc * gridDim.y + br;
 
-        const std::size_t col_tblock = bc; // The column of tensor block in A, also the index of the tensorblock in x
+        const std::size_t col_tblock = blockIdx.x / cuBlocks_per_tBlock; // The column of tensor block in A, also the index of the tensorblock in x
 
         // Assuming column major storage of A. Each block is stored contiguously, then next block.
         const std::size_t A_cuBlock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of What this cuda block will process
@@ -136,7 +125,7 @@ namespace bfp::cu::kernel::manual
             const float xVal = static_cast<float>(x_elements[vec_base + col]) * scalex + biasx;
             sum += aVal * xVal;
         }
-        const std::size_t res_base = blockIdx.y * BlockSize;
+        const std::size_t res_base = blockIdx.y * blockDim.y;
         // Add atomically into the correct output positions for this row-block
         atomicAdd(&result[res_base + threadIdx.y], sum);
     }
@@ -158,7 +147,7 @@ namespace bfp::cu::kernel::manual
     {
 
       // Just ignore too small blocksizes
-        if constexpr (BlockSize >= 32)
+        if constexpr (BlockSize >= 16)
         {
 
             //TODO: use y
@@ -183,13 +172,23 @@ namespace bfp::cu::kernel::manual
 
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(grid_dim_x, grid_dim_y);
-
+            // NOTE: stream-aware allocation kept as comment so future work can switch back without retyping everything.
+            // cudaMallocAsync(&y_biases, m / BlockSize * sizeof(float), stream);
+            // cudaMallocAsync(&y_scales, m / BlockSize * sizeof(float), stream);
+            // cudaMallocAsync(&y_elements, m * sizeof(Float8_E4M3), stream);
+            //
+            // cudaMemsetAsync(y_biases, 1, m / BlockSize * sizeof(float), stream);
+            // cudaMemsetAsync(y_scales, 0, m / BlockSize * sizeof(float), stream);
+            // cudaMemsetAsync(y_elements, 0, m * sizeof(Float8_E4M3), stream);
             float* result = nullptr;
-            cudaMalloc(&result, m * sizeof(float));
-            cudaMemset(result, 0, m * sizeof(float));
+            // allocate vector to hold result y (length = m, number of rows)
+            BFP_CUDA_CHECK(cudaMalloc(&result, m * sizeof(float)));
+            // initialize to zero so atomicAdds accumulate from 0
+            BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
 
             //Multiple threads per block
-            if(ElementsPerThread <= BlockSize) {
+            if constexpr (ElementsPerThread <= BlockSize) {
+                static_assert(BlockSize % ElementsPerThread == 0, "BlockSize must be multiple of ElementsPerThread");
                 GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                 m, n,
                 alpha,
@@ -197,6 +196,7 @@ namespace bfp::cu::kernel::manual
                 detail::toDevicePtr(x_elements), x_scales, x_biases,
                 beta, result);
             } else {
+                static_assert(ElementsPerThread % BlockSize == 0, "ElementsPerThread must be a multiple of BlockSize");
                 GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                 m, n,
                 alpha,
@@ -207,17 +207,26 @@ namespace bfp::cu::kernel::manual
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
+#if 0
+            // Debug helper so we can quickly inspect the intermediate result without re-writing host-side dumps.
+            float* h_result = static_cast<float*>(malloc(m * sizeof(float)));
+            cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
+            free(h_result);
+#endif
+
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
                                                                 y_scales,
                                                                 y_biases,
-                                                                reinterpret_cast<__nv_fp8_e4m3*>(y_elements));
+                                                                detail::toDevicePtr(y_elements));
 
-            BFP_CUDA_CHECK(cudaDeviceSynchronize());
+            BFP_CUDA_CHECK(cudaFree(result));
 
-            cudaFree(result);
+            BFP_CUDA_CHECK(cudaGetLastError());
             // TODO: also use alpha and beta
             // TODO: requantisation of result
 
+        } else {
+            assert(false && "BlockSize too small for GEMV kernel!");
         }
     }
 

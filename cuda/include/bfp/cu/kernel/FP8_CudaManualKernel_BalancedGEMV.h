@@ -13,8 +13,9 @@ namespace bfp::cu::kernel
 
     namespace manual
     {
+        inline constexpr int DEFAULT_EPT = 32;
 
-        template<int BlockSize, int ElementsPerThread = 32>
+        template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>
         void launchGEMVKernelManualBalanced(bfp::kernel::KernelMatOp trans,
                                     std::size_t m, std::size_t n,
                                     const float* alpha,
