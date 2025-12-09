@@ -3,6 +3,7 @@
 #include "bfp/cu/Config.h"
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/kernel/KernelBase.h"
+#include "bfp/kernel/KernelBase.h"
 #include "bfp/utils.h"
 #include "bfp/cu/cuda_utils.cuh"
 
@@ -62,6 +63,7 @@ namespace bfp::cu::kernel
     }
 
     template<int BlockSize>
+    class CudaKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     class CudaKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, Float8_E4M3, float, float>
     {
     public:
@@ -183,7 +185,9 @@ namespace bfp::cu::kernel
                 deviceResult);
 
             BFP_CUDA_CHECK(cudaMemcpyAsync(result,
+            BFP_CUDA_CHECK(cudaMemcpyAsync(result,
                                            deviceResult,
+                                           sizeof(float),
                                            sizeof(float),
                                            cudaMemcpyDeviceToHost,
                                            0));

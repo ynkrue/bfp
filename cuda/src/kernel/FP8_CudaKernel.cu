@@ -174,9 +174,10 @@ namespace bfp::cu::kernel::l1
                               const f8* __restrict__ x_elements,
                               const float* __restrict__ x_scales,
                               const float* __restrict__ x_biases,
-                              const f8* __restrict__ y_elements,
+                              const Float8_E4M3* __restrict__ y_elements,
                               const float* __restrict__ y_scales,
                               const float* __restrict__ y_biases,
+                              float* __restrict__ result)
                               float* __restrict__ result)
     {
         const std::size_t warpsPerCudaBlock = blockDim.x / WARP_SIZE; // warps per CUDA thread block
@@ -222,9 +223,11 @@ namespace bfp::cu::kernel::l1
             if (lane == 0)
             {
                 warpSums[warpId] = (tensorBlock < tensorBlockCount) ? partial : 0.0f;
+                warpSums[warpId] = (tensorBlock < tensorBlockCount) ? partial : 0.0f;
             }
             __syncthreads();
 
+            if (threadIdx.x == 0)
             if (threadIdx.x == 0)
             {
                 // blockBase = first tensor block handled by this CUDA block in this iteration.
