@@ -7,6 +7,8 @@
 
 #include <cuda_runtime.h>
 
+#define DEFAULT_EPT 32
+
 namespace bfp::cu::kernel
 {
     using f8 = __nv_fp8_e4m3;
@@ -14,7 +16,7 @@ namespace bfp::cu::kernel
     namespace manual
     {
 
-        template<int BlockSize, int ElementsPerThread = 32>
+        template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>
         void launchGEMVKernelManualBalanced(bfp::kernel::KernelMatOp trans,
                                     std::size_t m, std::size_t n,
                                     const float* alpha,

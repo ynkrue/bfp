@@ -14,6 +14,7 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_ReductionGEMV.h"
 #endif
 
 
@@ -40,7 +41,8 @@ namespace bfp
         CUDA_MANUAL,
         CUDA_TILED,
         CUDA_OPT,
-        CUDA_BALANCED
+        CUDA_BALANCED,
+        CUDA_REDUCTION
 #endif
     };
 
@@ -95,6 +97,13 @@ namespace bfp
         case (CUDA_BALANCED): 
         {
             auto kernel = std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
+            cudaStream_t stream{};
+            kernel->setContext(stream);
+            return kernel;
+        }
+        case (CUDA_REDUCTION): 
+        {
+            auto kernel = std::make_unique<cu::kernel::CudaManualKernelFloat8_Reduction<BlockSize>>();
             cudaStream_t stream{};
             kernel->setContext(stream);
             return kernel;
