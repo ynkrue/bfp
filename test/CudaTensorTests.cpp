@@ -33,7 +33,7 @@ namespace
     constexpr std::array<unsigned, 1> kStressSeed{9001u};
     using FloatVec = bfp::Vector<float>;
 
-    template <typename BlockVector_T>
+    template<typename BlockVector_T>
     void fillBlockVector(BlockVector_T& vec, const std::vector<float>& values)
     {
         ASSERT_EQ(vec.size(), values.size());
@@ -123,7 +123,7 @@ namespace
     void checkVectorEq(const BlockVector_T& a, const BlockVector_T& b)
     {
         ASSERT_EQ(a.size(), b.size());
-        const float tol = 1.f; //Increase tol
+        const float tol = 1.f; // Increase tol
 
         for (std::size_t i = 0; i < a.size(); ++i)
         {
@@ -132,7 +132,6 @@ namespace
             ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val))) << " error at index " << i;
         }
     }
-
 
     template<int BlockSize>
     void expectGemvMatchesHost(bfp::KernelMode deviceMode,
@@ -342,20 +341,17 @@ TEST(BlockVectorCuda, DotMatchesHostReductionKernel)
     GTEST_SKIP() << "Reduction dot kernel not implemented yet.";
 }
 
-
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 {
     expectGemvMatchesHost<kBalancedCase2BlockSize>(bfp::KernelMode::CUDA_BALANCED, kBalancedSeeds);
     expectGemvMatchesHost<kBalancedCase2BlockSize>(bfp::KernelMode::CUDA_BALANCED, kStressSeed);
 }
 
-
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
 {
     expectGemvMatchesHost<BLOCK_SIZE>(bfp::KernelMode::CUDA_BALANCED, kBalancedSeeds);
     expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_BALANCED, kStressSeed);
 }
-
 
 TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
 {
@@ -404,7 +400,6 @@ TEST(VectorCuda, DotMatchesHostCublasKernel)
     const float tol = 1e-5f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
 }
-
 
 #else
 

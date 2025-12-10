@@ -16,7 +16,6 @@ using L2Quant = quant::Quantizer<quant::QuantPolicy::L2Norm>;
 
 std::mt19937 gen(42);
 
-
 /*
 TEST(Quantization, test)
 {
@@ -81,30 +80,30 @@ TEST(Quantization, test2)
 
 TEST(Quantization, MaxAbsQuantization)
 {
-  constexpr int Length = 6;
-  constexpr int BlockSize = 2;
-  constexpr int n_blocks = Length / BlockSize;
+    constexpr int Length = 6;
+    constexpr int BlockSize = 2;
+    constexpr int n_blocks = Length / BlockSize;
 
-  alignas(32) float input[Length] = { 1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f };
-  alignas(32) float scales[n_blocks] = { 0.0f };
-  alignas(32) bfp::Float8_E4M3 out[Length] = {};
+    alignas(32) float input[Length] = {1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f};
+    alignas(32) float scales[n_blocks] = {0.0f};
+    alignas(32) bfp::Float8_E4M3 out[Length] = {};
 
-  MaxAbsQuant::quantize_f32_scale<BlockSize>(input, out, scales, Length);
+    MaxAbsQuant::quantize_f32_scale<BlockSize>(input, out, scales, Length);
 
-  for (int b = 0; b < n_blocks; ++b) {
-    int start = b * BlockSize;
-    for (int j = 0; j < BlockSize; ++j) {
-      int idx = start + j;
-      float q = static_cast<float>(out[idx]);
-      float recon = scales[b] * q;
-      ASSERT_NEAR(input[idx], recon, 1.0) << "Mismatch at index " << idx;
+    for (int b = 0; b < n_blocks; ++b)
+    {
+        int start = b * BlockSize;
+        for (int j = 0; j < BlockSize; ++j)
+        {
+            int idx = start + j;
+            float q = static_cast<float>(out[idx]);
+            float recon = scales[b] * q;
+            ASSERT_NEAR(input[idx], recon, 1.0) << "Mismatch at index " << idx;
+        }
+        // Add assertions to verify scale values
+        ASSERT_GT(scales[b], 0.0f) << "Scale should be positive for block " << b;
     }
-    // Add assertions to verify scale values
-    ASSERT_GT(scales[b], 0.0f) << "Scale should be positive for block " << b;
-  }
 }
-
-
 
 #if 0
 

@@ -90,14 +90,14 @@ namespace
             // bfp::cu::kernel::manual::launchDOTKernelManual<BlockSize>(
             // bfp::cu::kernel::balance::launchDOTKernelBalanced<BlockSize>(
             bfp::cu::kernel::vec::launchDOTKernelVec<BlockSize>(
-                                                  static_cast<int>(n),
-                                                  deviceA.elements(),
-                                                  deviceA.scales(),
-                                                  deviceA.biases(),
-                                                  deviceB.elements(),
-                                                  deviceB.scales(),
-                                                  deviceB.biases(),
-                                                  d_res);
+                static_cast<int>(n),
+                deviceA.elements(),
+                deviceA.scales(),
+                deviceA.biases(),
+                deviceB.elements(),
+                deviceB.scales(),
+                deviceB.biases(),
+                d_res);
             BFP_CUDA_CHECK(cudaEventRecord(stop, stream));
             BFP_CUDA_CHECK(cudaEventSynchronize(stop));
             float elapsedMs = 0.0f;

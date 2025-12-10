@@ -55,9 +55,9 @@ namespace
 
     template<int BlockSize>
     void runBalancedDot(std::size_t n,
-                     const BlockVec<BlockSize>& deviceA,
-                     const BlockVec<BlockSize>& deviceB,
-                     float* d_res)
+                        const BlockVec<BlockSize>& deviceA,
+                        const BlockVec<BlockSize>& deviceB,
+                        float* d_res)
     {
         BFP_CUDA_CHECK(cudaMemset(d_res, 0, sizeof(float)));
 

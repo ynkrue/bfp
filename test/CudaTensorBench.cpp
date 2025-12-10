@@ -254,7 +254,7 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
         benchmark::DoNotOptimize(deviceY);
     }
 
-    state.SetItemsProcessed(state.iterations() * N * N *2);
+    state.SetItemsProcessed(state.iterations() * N * N * 2);
     bfp::setKernelMode(bfp::KernelMode::BLAS);
 }
 
@@ -267,26 +267,26 @@ void RegisterDotSizes(benchmark::internal::Benchmark* bench)
     }
 }
 
-#define REGISTER_FP8_DOT_BENCH(BLOCK, MODE, LABEL)                                                           \
-    BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, BLOCK, MODE)                                       \
-        ->Name("Tensor/CUDA/FP8/BlockVector_Dot/" LABEL "/B" #BLOCK)                                          \
-        ->ArgNames({"N", "Block"})                                                                           \
+#define REGISTER_FP8_DOT_BENCH(BLOCK, MODE, LABEL)                      \
+    BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, BLOCK, MODE) \
+        ->Name("Tensor/CUDA/FP8/BlockVector_Dot/" LABEL "/B" #BLOCK)    \
+        ->ArgNames({"N", "Block"})                                      \
         ->Apply(RegisterDotSizes<BLOCK>)
 
-#define REGISTER_FP8_MATVEC_BENCH(BLOCK, MODE, LABEL)                                                         \
-    BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, BLOCK, MODE)                                                 \
-        ->Name("Tensor/CUDA/FP8/Matrix_Vector/" LABEL "/B" #BLOCK)                                            \
-        ->ArgNames({"N"})                                                                                     \
-        ->RangeMultiplier(2)                                                                                 \
+#define REGISTER_FP8_MATVEC_BENCH(BLOCK, MODE, LABEL)              \
+    BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, BLOCK, MODE)      \
+        ->Name("Tensor/CUDA/FP8/Matrix_Vector/" LABEL "/B" #BLOCK) \
+        ->ArgNames({"N"})                                          \
+        ->RangeMultiplier(2)                                       \
         ->Range(kMatVecRangeMin, kMatVecRangeMax)
 
-#define REGISTER_DOT_MODE(MODE, LABEL)                                                                        \
-    REGISTER_FP8_DOT_BENCH(16, MODE, LABEL);                                                                  \
-    REGISTER_FP8_DOT_BENCH(32, MODE, LABEL);                                                                  \
+#define REGISTER_DOT_MODE(MODE, LABEL)       \
+    REGISTER_FP8_DOT_BENCH(16, MODE, LABEL); \
+    REGISTER_FP8_DOT_BENCH(32, MODE, LABEL); \
     REGISTER_FP8_DOT_BENCH(64, MODE, LABEL)
 
-#define REGISTER_MATVEC_MODE(MODE, LABEL)                                                                     \
-    REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL);                                                               \
+#define REGISTER_MATVEC_MODE(MODE, LABEL)       \
+    REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL); \
     REGISTER_FP8_MATVEC_BENCH(64, MODE, LABEL)
 // ================================================ CUDA Kernels =================================================
 
