@@ -1,6 +1,8 @@
+#include <array>
 #include <random>
 #include <cassert>
 #include <cstdint>
+#include <utility>
 
 #include "benchmark/benchmark.h"
 
@@ -26,57 +28,35 @@ namespace
     static std::mt19937 gen(42);
     static std::uniform_real_distribution<float> distrib(1.0f, 3.0f);
 
-    template<int BlockSize>
-    void fillBlockVector(BlockVec<BlockSize>& vec)
-    {
-        auto* elements = vec.elements();
-        auto* scales = vec.scales();
-        auto* biases = vec.biases();
+    constexpr std::array<int, 3> kDotBlockSizes{16, 32, 64};
+    constexpr std::array<int, 2> kMatVecBlockSizes{32, 64};
+    constexpr int kDecodeEncodeBlockSize = 256;
+    constexpr int kMatVecRangeMin = 2048;
+    constexpr int kMatVecRangeMax = 32768;
 
-        for (int i = 0; i < vec.size(); ++i)
+    template<typename BlockTensor>
+    void fillBlockTensor(BlockTensor& tensor)
+    {
+        auto* elements = tensor.elements();
+        for (std::size_t i = 0; i < tensor.size(); ++i)
         {
             elements[i] = distrib(gen);
         }
-        for (int i = 0; i < vec.size() / BlockSize; ++i)
+
+        const std::size_t blocks = tensor.blockCount();
+        auto* scales = tensor.scales();
+        auto* biases = tensor.biases();
+        for (std::size_t i = 0; i < blocks; ++i)
         {
             scales[i] = distrib(gen);
             biases[i] = distrib(gen);
         }
     }
 
-    template<int BlockSize>
-    void fillBlockMatrix(BlockMat<BlockSize>& mat)
+    template<typename BlockTensor>
+    void copyHostToDevice(const BlockTensor& host, BlockTensor& device)
     {
-        auto* elements = mat.elements();
-        auto* scales = mat.scales();
-        auto* biases = mat.biases();
-
-        for (int i = 0; i < mat.size(); ++i)
-        {
-            elements[i] = distrib(gen);
-        }
-        for (int i = 0; i < mat.size() / BlockSize; ++i)
-        {
-            scales[i] = distrib(gen);
-            biases[i] = distrib(gen);
-        }
-    }
-
-    template<int BlockSize>
-    void copyHostToDevice(const BlockVec<BlockSize>& host, BlockVec<BlockSize>& device)
-    {
-        const std::size_t elemBytes = host.size() * sizeof(bfp::Float8_E4M3);
-        const std::size_t blockBytes = host.blockCount() * sizeof(float);
-
-        BFP_CUDA_CHECK(
-            cudaMemcpy(device.elements(), host.elements(), elemBytes, cudaMemcpyHostToDevice));
-        BFP_CUDA_CHECK(cudaMemcpy(device.scales(), host.scales(), blockBytes, cudaMemcpyHostToDevice));
-        BFP_CUDA_CHECK(cudaMemcpy(device.biases(), host.biases(), blockBytes, cudaMemcpyHostToDevice));
-    }
-
-    template<int BlockSize>
-    void copyHostToDevice(const BlockMat<BlockSize>& host, BlockMat<BlockSize>& device)
-    {
+        assert(host.size() == device.size());
         const std::size_t elemBytes = host.size() * sizeof(bfp::Float8_E4M3);
         const std::size_t blockBytes = host.blockCount() * sizeof(float);
 
@@ -101,17 +81,6 @@ namespace
         BFP_CUDA_CHECK(cudaMemcpy(device.data(), host.data(), bytes, cudaMemcpyHostToDevice));
     }
 
-    template<int BlockSize>
-    void copyHostMatToDevice(const BlockMat<BlockSize>& host, BlockMat<BlockSize>& device)
-    {
-        const std::size_t elemBytes = host.size() * sizeof(bfp::Float8_E4M3);
-        const std::size_t blockBytes = host.blockCount() * sizeof(float);
-
-        BFP_CUDA_CHECK(
-            cudaMemcpy(device.elements(), host.elements(), elemBytes, cudaMemcpyHostToDevice));
-        BFP_CUDA_CHECK(cudaMemcpy(device.scales(), host.scales(), blockBytes, cudaMemcpyHostToDevice));
-        BFP_CUDA_CHECK(cudaMemcpy(device.biases(), host.biases(), blockBytes, cudaMemcpyHostToDevice));
-    }
     void copyBasicHostMatToDevice(const FloatMat& host, FloatMat& device)
     {
         const std::size_t bytes = host.size() * sizeof(float);
@@ -128,8 +97,8 @@ static void BM_tensor_FP8_BlockVector_Dot_Cuda(benchmark::State& state)
 
     BlockVec<BlockSize> hostA(N, bfp::MemoryType::HOST);
     BlockVec<BlockSize> hostB(N, bfp::MemoryType::HOST);
-    fillBlockVector<BlockSize>(hostA);
-    fillBlockVector<BlockSize>(hostB);
+    fillBlockTensor(hostA);
+    fillBlockTensor(hostB);
 
     BlockVec<BlockSize> deviceA(N, bfp::MemoryType::DEVICE);
     BlockVec<BlockSize> deviceB(N, bfp::MemoryType::DEVICE);
@@ -226,37 +195,13 @@ static void BM_tensor_FP8_MatVec_GPU(benchmark::State& state)
 
     BlockMat<BlockSize> hostA(N, N);
     BlockVec<BlockSize> hostX(N);
-
-    bfp::Float8_E4M3* ae = hostA.elements();
-    bfp::Float8_E4M3* be = hostX.elements();
-    float* as = hostA.scales();
-    float* bs = hostX.scales();
-    float* ab = hostA.biases();
-    float* bb = hostX.biases();
-
-    for (int i = 0; i < N; ++i)
-    {
-        for (int j = 0; j < N; ++j)
-        {
-            ae[i * N + j] = distrib(gen);
-        }
-        be[i] = distrib(gen);
-    }
-    for (int i = 0; i < N / BlockSize; ++i)
-    {
-        for (int j = 0; j < N / BlockSize; ++j)
-        {
-            as[i * N / BlockSize + j] = distrib(gen);
-            ab[i * N / BlockSize + j] = distrib(gen);
-        }
-        bs[i] = distrib(gen);
-        bb[i] = distrib(gen);
-    }
+    fillBlockTensor(hostA);
+    fillBlockTensor(hostX);
 
     BlockMat<BlockSize> deviceA(N, N, bfp::MemoryType::DEVICE);
     BlockVec<BlockSize> deviceX(N, bfp::MemoryType::DEVICE);
     BlockVec<BlockSize> deviceY(N, bfp::MemoryType::DEVICE);
-    copyHostMatToDevice(hostA, deviceA);
+    copyHostToDevice(hostA, deviceA);
     copyHostToDevice(hostX, deviceX);
 
     bfp::setKernelMode(Mode);
@@ -309,62 +254,65 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
         benchmark::DoNotOptimize(deviceY);
     }
 
-    state.SetItemsProcessed(state.iterations() * N * N *2);
+    state.SetItemsProcessed(state.iterations() * N * N * 2);
     bfp::setKernelMode(bfp::KernelMode::BLAS);
 }
 
 template<int BlockSize>
-void RegisterTensorSizes(benchmark::internal::Benchmark* bench)
+void RegisterDotSizes(benchmark::internal::Benchmark* bench)
 {
     for (int64_t n = (int64_t{1} << 23); n <= (int64_t{1} << 30); n <<= 1)
     {
         bench->Args({n, BlockSize});
     }
 }
-// ================================================ Manual Kernel ================================================
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, 32, bfp::KernelMode::CUDA_VECTORISE)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Vectorized")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<32>);
+#define REGISTER_FP8_DOT_BENCH(BLOCK, MODE, LABEL)                      \
+    BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, BLOCK, MODE) \
+        ->Name("Tensor/CUDA/FP8/BlockVector_Dot/" LABEL "/B" #BLOCK)    \
+        ->ArgNames({"N", "Block"})                                      \
+        ->Apply(RegisterDotSizes<BLOCK>)
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, 32, bfp::KernelMode::CUDA_OPT)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Optimized")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<32>);
+#define REGISTER_FP8_MATVEC_BENCH(BLOCK, MODE, LABEL)              \
+    BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, BLOCK, MODE)      \
+        ->Name("Tensor/CUDA/FP8/Matrix_Vector/" LABEL "/B" #BLOCK) \
+        ->ArgNames({"N"})                                          \
+        ->RangeMultiplier(2)                                       \
+        ->Range(kMatVecRangeMin, kMatVecRangeMax)
 
-// BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
-//     ->Name("Tensor/CUDA/Vector_Dot/FP32/CuBlas")
-//     ->RangeMultiplier(2)
-//     ->Range(1uz << 17, 1uz << 30);
+#define REGISTER_DOT_MODE(MODE, LABEL)       \
+    REGISTER_FP8_DOT_BENCH(16, MODE, LABEL); \
+    REGISTER_FP8_DOT_BENCH(32, MODE, LABEL); \
+    REGISTER_FP8_DOT_BENCH(64, MODE, LABEL)
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 32, bfp::KernelMode::CUDA_REDUCTION)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/32/Reduction")
+#define REGISTER_MATVEC_MODE(MODE, LABEL)       \
+    REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL); \
+    REGISTER_FP8_MATVEC_BENCH(64, MODE, LABEL)
+// ================================================ CUDA Kernels =================================================
+
+REGISTER_DOT_MODE(bfp::KernelMode::CUBLAS, "CUDA_CuBlas");
+REGISTER_DOT_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
+REGISTER_DOT_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
+REGISTER_DOT_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
+
+BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
+    ->Name("Tensor/CUDA/Vector_Dot/FP32/CuBlas")
     ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+    ->Range(1 << 17, 1 << 28);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 32, bfp::KernelMode::CUDA_MANUAL)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/32/Manual")
-    ->RangeMultiplier(2)
-    ->Range(2048, 32768);
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_REDUCTION, "CUDA_Reduction");
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 64, bfp::KernelMode::CUDA_REDUCTION)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/64/Reduction")
-    ->RangeMultiplier(2)
-    ->Range(2048, 32768);
-
-
-
-BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, 256, bfp::KernelMode::CUBLAS)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP8/256/DecodeEncode")
+BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, kDecodeEncodeBlockSize, bfp::KernelMode::CUBLAS)
+    ->Name("Tensor/CUDA/FP8/Matrix_Vector/CUDA_CuBlas/B256")
     ->RangeMultiplier(2)
     ->Range(1024, 16384);
 
-// BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
-//     ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
-//     ->ArgNames({"N"})
-//     ->RangeMultiplier(2)
-//     ->Range(1024, 32768);
+BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
+    ->ArgNames({"N"})
+    ->RangeMultiplier(2)
+    ->Range(1024, 32768);
 
 #else
 static void BM_CudaBench_NotAvailable(benchmark::State& state)

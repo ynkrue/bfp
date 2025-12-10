@@ -16,8 +16,7 @@
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CuBlasKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
+
 #include <cublas_v2.h>
 #endif
 
@@ -69,6 +68,8 @@ namespace bfp
 
         constexpr Bias_T* biases() noexcept;
         constexpr const Bias_T* biases() const noexcept;
+
+        constexpr bfp::MemoryType memType() const noexcept;
 
         constexpr void setSize(std::size_t newLength) noexcept;
 
@@ -267,6 +268,12 @@ namespace bfp
     constexpr const Bias_T* BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::biases() const noexcept
     {
         return storageBias.ptr();
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>
+    constexpr bfp::MemoryType BlockVector<BlockSize, Element_T, Scale_T, Bias_T>::memType() const noexcept
+    {
+        return storageElement.memType();
     }
 
     template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T>

@@ -1,8 +1,8 @@
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
-namespace bfp::cu::kernel::tiled
+namespace bfp::cu::kernel::balance
 {
     using bfp::cu::THREADS_PER_BLOCK;
     using bfp::cu::ELEMENTS_PER_THREAD;
@@ -150,7 +150,7 @@ namespace bfp::cu::kernel::tiled
     }
 
     template<int BlockSize>
-    void launchDotKernelTiled(std::size_t n,
+    void launchDOTKernelBalanced(std::size_t n,
                          const Float8_E4M3* x_elements,
                          const float* x_scales,
                          const float* x_biases,
@@ -172,69 +172,17 @@ namespace bfp::cu::kernel::tiled
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-    // template DOT
-    template void launchDotKernelTiled<2>(std::size_t,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          float*);
-    template void launchDotKernelTiled<4>(std::size_t,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          float*);
-    template void launchDotKernelTiled<8>(std::size_t,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          float*);
-    template void launchDotKernelTiled<16>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*);
-    template void launchDotKernelTiled<32>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*);
-    template void launchDotKernelTiled<64>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*);
-    template void launchDotKernelTiled<128>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*);
-    template void launchDotKernelTiled<256>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*);
+#define INSTANTIATE_BALANCE(BLOCK_SIZE)                                                                                                             \
+    template void launchDOTKernelBalanced<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, float*); \
+
+    INSTANTIATE_BALANCE(2)
+    INSTANTIATE_BALANCE(4)
+    INSTANTIATE_BALANCE(8)
+    INSTANTIATE_BALANCE(16)
+    INSTANTIATE_BALANCE(32)
+    INSTANTIATE_BALANCE(64)
+    INSTANTIATE_BALANCE(128)
+    INSTANTIATE_BALANCE(256)
+
+#undef INSTANTIATE_BALANCE
 }

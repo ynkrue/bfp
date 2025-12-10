@@ -11,12 +11,12 @@ namespace bfp::cu::kernel
 {
     using f8 = __nv_fp8_e4m3;
 
-    namespace manual
+    namespace balance
     {
         inline constexpr int DEFAULT_EPT = 32;
 
         template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>
-        void launchGEMVKernelManualBalanced(bfp::kernel::KernelMatOp trans,
+        void launchGEMVKernelBalanced(bfp::kernel::KernelMatOp trans,
                                     std::size_t m, std::size_t n,
                                     const float* alpha,
                                     const Float8_E4M3* A_elements,
@@ -29,6 +29,15 @@ namespace bfp::cu::kernel
                                     Float8_E4M3* y_elements,
                                     float* y_scales,
                                     float* y_biases, int incy);
+        template<int BlockSize>
+        void launchDOTKernelBalanced(std::size_t n,
+                             const Float8_E4M3* x_elements,
+                             const float* x_scales,
+                             const float* x_biases,
+                             const Float8_E4M3* y_elements,
+                             const float* y_scales,
+                             const float* y_biases,
+                             float* result);
     }
 
     template<int BlockSize, int ElementsPerThread = 32>
@@ -40,9 +49,48 @@ namespace bfp::cu::kernel
     public:
         
         // ----------------------
+        // DOT
+        // ----------------------
+        void dot(std::size_t n,
+                         const Float8_E4M3*  x_elements,
+                         const float*  x_scales,
+                         const float*  x_biases, int incx,
+                         const Float8_E4M3*  y_elements,
+                         const float*  y_scales,
+                         const float*  y_biases, int incy,
+                         float*  result) override final
+        {
+            (void)incx;
+            (void)incy;
+            if (n == 0)
+            {
+                *result = 0.0f;
+                return;
+            }
+
+            float* deviceResult = nullptr;
+            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
+            BFP_CUDA_CHECK(cudaMemset(deviceResult, 0, sizeof(float)));
+
+            balance::launchDOTKernelBalanced<BlockSize>(n,
+                                                   x_elements,
+                                                   x_scales,
+                                                   x_biases,
+                                                   y_elements,
+                                                   y_scales,
+                                                   y_biases,
+                                                   deviceResult);
+
+            BFP_CUDA_CHECK(cudaMemcpy(result,
+                                           deviceResult,
+                                           sizeof(float),
+                                           cudaMemcpyDeviceToHost));
+            BFP_CUDA_CHECK(cudaFree(deviceResult));
+        }
+
+        // ----------------------
         // GEMV
         // ----------------------
-
         void gemv(bfp::kernel::KernelMatOp trans,
                   std::size_t m, std::size_t n,
                   const float* alpha,
@@ -57,7 +105,7 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            manual::launchGEMVKernelManualBalanced<BlockSize, ElementsPerThread>(trans,
+            balance::launchGEMVKernelBalanced<BlockSize, ElementsPerThread>(trans,
                                                       m, n,
                                                       alpha,
                                                       A_elements,

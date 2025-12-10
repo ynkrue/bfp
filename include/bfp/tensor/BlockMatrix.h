@@ -108,6 +108,8 @@ namespace bfp
         constexpr std::size_t size() const noexcept;       // total elements
         constexpr std::size_t blockCount() const noexcept; // (Rows*Cols) / BlockSize^2
 
+        constexpr bfp::MemoryType memType() const noexcept;
+
         // ===== Value access =====
         constexpr float operator()(std::size_t row, std::size_t col) const noexcept;
     };
@@ -311,6 +313,12 @@ namespace bfp
     constexpr std::size_t BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T, BlockLayout, ElemLayout>::blockCount() const noexcept
     {
         return m_blockRows * m_blockCols;
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T, typename BlockLayout, typename ElemLayout>
+    constexpr bfp::MemoryType BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T, BlockLayout, ElemLayout>::memType() const noexcept
+    {
+        return storageElement.memType();
     }
 
     // ===== Value access =====

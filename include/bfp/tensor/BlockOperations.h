@@ -1,7 +1,10 @@
 #pragma once
 
-#include <memory>
 #include <cassert>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <unordered_map>
 #include "bfp/tensor/BlockVector.h"
 #include "bfp/tensor/BlockMatrix.h"
 #include "bfp/kernel/FP8_CBlasKernel.h"
@@ -11,13 +14,10 @@
 //#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Reduction.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_ReductionGEMV.h"
 #endif
-
 
 namespace bfp
 {
@@ -40,24 +40,66 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         CUBLAS,
         CUDA_MANUAL,
-        CUDA_TILED,
-        CUDA_VECTORISE,
-        CUDA_OPT,
         CUDA_BALANCED,
-        CUDA_REDUCTION
+        CUDA_REDUCTION,
+        CUDA_VECTORISE
 #endif
     };
 
-    inline KernelMode g_kernelMode = KernelMode::BLAS;
-
-    inline void
-    setKernelMode(KernelMode value)
-    {
-        g_kernelMode = value;
-    }
+    inline KernelMode g_hostKernelMode = KernelMode::BLAS;
+#if BFP_CUDA_ENABLED
+    inline KernelMode g_deviceKernelMode = KernelMode::CUBLAS;
+#endif
 
     namespace detail
     {
+        constexpr bool isHostMode(KernelMode mode)
+        {
+            switch (mode)
+            {
+            case BLAS:
+            case MANUAL:
+            case ACCUMULATE:
+            case VECTORISE:
+            case ALTERNATIVE:
+                return true;
+            default:
+                return false;
+            }
+        }
+
+        inline KernelMode currentKernelMode(MemoryType memType)
+        {
+            switch (memType)
+            {
+            case MemoryType::HOST:
+                return g_hostKernelMode;
+#if BFP_CUDA_ENABLED
+            case MemoryType::DEVICE:
+                return g_deviceKernelMode;
+#endif
+            default:
+                BFP_UNREACHABLE();
+            }
+        }
+
+        inline void setKernelModeValue(MemoryType memType, KernelMode mode)
+        {
+            switch (memType)
+            {
+            case MemoryType::HOST:
+                g_hostKernelMode = mode;
+                break;
+#if BFP_CUDA_ENABLED
+            case MemoryType::DEVICE:
+                g_deviceKernelMode = mode;
+                break;
+#endif
+            default:
+                BFP_UNREACHABLE();
+            }
+        }
+
         template<int BlockSize>
         inline std::unique_ptr<kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>>
         createBlockKernel(KernelMode mode)
@@ -86,14 +128,10 @@ namespace bfp
             }
             case (CUDA_MANUAL):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
-            case (CUDA_TILED):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
-            case (CUDA_VECTORISE):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
-            case (CUDA_OPT):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
             case (CUDA_BALANCED):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
+            case (CUDA_VECTORISE):
+                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
             case (CUDA_REDUCTION):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8_Reduction<BlockSize>>();
 #endif
@@ -101,25 +139,119 @@ namespace bfp
                 return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
             }
         }
+
+        template<int BlockSize>
+        using KernelT = kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>;
+
+        template<int BlockSize>
+        inline std::unordered_map<KernelMode, std::unique_ptr<KernelT<BlockSize>>>&
+        kernelStore(MemoryType memType)
+        {
+            static std::unordered_map<KernelMode, std::unique_ptr<KernelT<BlockSize>>> hostKernels;
+#if BFP_CUDA_ENABLED
+            static std::unordered_map<KernelMode, std::unique_ptr<KernelT<BlockSize>>> deviceKernels;
+#endif
+            switch (memType)
+            {
+            case MemoryType::HOST:
+                return hostKernels;
+#if BFP_CUDA_ENABLED
+            case MemoryType::DEVICE:
+                return deviceKernels;
+#endif
+            default:
+                BFP_UNREACHABLE();
+            }
+        }
+
+        template<int BlockSize>
+        inline std::mutex& kernelStoreMutex(MemoryType memType)
+        {
+            static std::mutex hostMutex;
+#if BFP_CUDA_ENABLED
+            static std::mutex deviceMutex;
+#endif
+            switch (memType)
+            {
+            case MemoryType::HOST:
+                return hostMutex;
+#if BFP_CUDA_ENABLED
+            case MemoryType::DEVICE:
+                return deviceMutex;
+#endif
+            default:
+                BFP_UNREACHABLE();
+            }
+        }
+
+        template<int BlockSize>
+        inline KernelT<BlockSize>&
+        getOrCreateKernel(MemoryType memType, KernelMode mode)
+        {
+            auto& store = kernelStore<BlockSize>(memType);
+            auto& mutex = kernelStoreMutex<BlockSize>(memType);
+            std::lock_guard<std::mutex> lock(mutex);
+            auto& entry = store[mode];
+            if (!entry)
+            {
+                entry = createBlockKernel<BlockSize>(mode);
+            }
+            assert(entry);
+            return *entry;
+        }
+
+        inline void validateKernelSelection(KernelMode mode, MemoryType memType)
+        {
+            switch (memType)
+            {
+            case MemoryType::HOST:
+                assert(isHostMode(mode) && "Selected kernel requires device memory");
+                break;
+#if BFP_CUDA_ENABLED
+            case MemoryType::DEVICE:
+                assert(!isHostMode(mode) && "Selected kernel requires CUDA memory");
+                break;
+#endif
+            default:
+                BFP_UNREACHABLE();
+            }
+        }
+    } // namespace detail
+
+    inline void setKernelMode(MemoryType memType, KernelMode value);
+
+    inline void setKernelMode(KernelMode value)
+    {
+        if (detail::isHostMode(value))
+        {
+            setKernelMode(MemoryType::HOST, value);
+        }
+#if BFP_CUDA_ENABLED
+        else
+        {
+            setKernelMode(MemoryType::DEVICE, value);
+        }
+#else
+        else
+        {
+            BFP_UNREACHABLE();
+        }
+#endif
+    }
+
+    inline void setKernelMode(MemoryType memType, KernelMode value)
+    {
+        detail::validateKernelSelection(value, memType);
+        detail::setKernelModeValue(memType, value);
     }
 
     template<int BlockSize>
     inline kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>&
-    makeBlockKernel(KernelMode mode = g_kernelMode)
+    makeBlockKernel(MemoryType memType, std::optional<KernelMode> mode = std::nullopt)
     {
-        using KernelT = kernel::KernelBaseBlock<BlockSize, ElementT, ScaleT, BiasT>;
-        thread_local std::unique_ptr<KernelT> kernel;
-        thread_local KernelMode cachedMode = KernelMode::BLAS;
-        thread_local bool initialized = false;
-
-        if (!initialized || cachedMode != mode)
-        {
-            kernel = detail::createBlockKernel<BlockSize>(mode);
-            cachedMode = mode;
-            initialized = true;
-        }
-        assert(kernel);
-        return *kernel;
+        const auto desiredMode = mode.value_or(detail::currentKernelMode(memType));
+        detail::validateKernelSelection(desiredMode, memType);
+        return detail::getOrCreateKernel<BlockSize>(memType, desiredMode);
     }
 
     // ==================== VECTOR OPERATORS ====================
@@ -129,7 +261,8 @@ namespace bfp
     inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>&
     operator*=(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, float alpha) noexcept
     {
-        auto& kernel = makeBlockKernel<BlockSize>();
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
         kernel.scale((int)x.size(),
                      &alpha,
                      x.elements(), x.scales(), x.biases(), 1);
@@ -143,8 +276,10 @@ namespace bfp
               const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
     {
         assert(a.size() == b.size());
-        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(a.memType() == b.memType());
+        auto memType = a.memType();
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         const ScaleT alpha = 1.0f;
         kernel.copy((int)a.size(),
@@ -164,8 +299,10 @@ namespace bfp
               const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
     {
         assert(a.size() == b.size());
-        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(a.memType() == b.memType());
+        auto memType = a.memType();
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(a.size(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         const ScaleT alpha = -1.0f;
         kernel.copy((int)a.size(),
@@ -185,7 +322,9 @@ namespace bfp
                const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
     {
         assert(a.size() == b.size());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(a.memType() == b.memType());
+        auto memType = a.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
         const ScaleT alpha = 1.0f;
         kernel.axpy((int)b.size(),
                     &alpha,
@@ -201,7 +340,9 @@ namespace bfp
                const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& b) noexcept
     {
         assert(a.size() == b.size());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(a.memType() == b.memType());
+        auto memType = a.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
         const ScaleT alpha = -1.0f;
         kernel.axpy((int)b.size(),
                     &alpha,
@@ -215,8 +356,9 @@ namespace bfp
     inline BlockVector<BlockSize, ElementT, ScaleT, BiasT>
     operator*(float alpha, const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
     {
-        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(x.size());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        auto memType = x.memType();
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> c(x.size(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         kernel.copy((int)x.size(),
                     x.elements(), x.scales(), x.biases(), 1,
@@ -233,9 +375,11 @@ namespace bfp
         const BlockVector<BlockSize, Element_T, Scale_T, Bias_T>& other) const noexcept
     {
         assert(length == other.size());
+        assert(memType() == other.memType());
 
         float result;
-        auto& kernel = makeBlockKernel<BlockSize>();
+        auto memTypeValue = memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memTypeValue);
         kernel.dot(length,
                    storageElement.ptr(),
                    storageScale.ptr(),
@@ -256,8 +400,10 @@ namespace bfp
               const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& B) noexcept
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
-        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(A.memType() == B.memType());
+        auto memType = A.memType();
+        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         const ScaleT alpha = 1.0f;
 
@@ -278,8 +424,10 @@ namespace bfp
               const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& B) noexcept
     {
         assert(A.rows() == B.rows() && A.cols() == B.cols());
-        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(A.memType() == B.memType());
+        auto memType = A.memType();
+        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), A.cols(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         const ScaleT alpha = -1.0f;
         kernel.copy2D((int)A.rows(), (int)A.cols(),
@@ -300,8 +448,10 @@ namespace bfp
               const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& B) noexcept
     {
         assert(A.cols() == B.rows());
-        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), B.cols());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(A.memType() == B.memType());
+        auto memType = A.memType();
+        BlockMatrix<BlockSize, ElementT, ScaleT, BiasT> C(A.rows(), B.cols(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         const ScaleT alpha = 1.0f;
         const ScaleT beta = 0.0f;
@@ -325,8 +475,10 @@ namespace bfp
               const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
     {
         assert(A.cols() == x.size());
-        BlockVector<BlockSize, ElementT, ScaleT, BiasT> y(A.rows());
-        auto& kernel = makeBlockKernel<BlockSize>();
+        assert(A.memType() == x.memType());
+        auto memType = A.memType();
+        BlockVector<BlockSize, ElementT, ScaleT, BiasT> y(A.rows(), memType);
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
 
         const ScaleT alpha = 1.0f;
         const ScaleT beta = 0.0f;

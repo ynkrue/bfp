@@ -95,7 +95,6 @@ namespace bfp::cu::kernel::manual
             __syncthreads();
         }
 
-        // if (tid == 0) result[blockIdx.x] = cta_sum[0];
         if (tid == 0) atomicAdd(result, cta_sum[0]);
     }
 
@@ -134,12 +133,11 @@ namespace bfp::cu::kernel::manual
             __syncthreads();
         }
 
-        // if (tid == 0) result[blockIdx.x] = cta_sum[0];
         if (tid == 0) atomicAdd(result, cta_sum[0]);
     }
 
     template<int BlockSize>
-    void launchDotKernelManual(std::size_t n,
+    void launchDOTKernelManual(std::size_t n,
                                const Float8_E4M3* x_elements,
                                const float* x_scales,
                                const float* x_biases,
@@ -155,17 +153,11 @@ namespace bfp::cu::kernel::manual
         const std::size_t num_ctas = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK; // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
-
-        // per cuda thread block recuction
-        // float* result;
-        // BFP_CUDA_CHECK(cudaMalloc(&result, num_ctas * sizeof(float)));
-
         dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes>>>(
             n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
             detail::toDevicePtr(y_elements), y_scales, y_biases,
             result);
-        // reduce<<<>>>();
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
@@ -224,7 +216,7 @@ namespace bfp::cu::kernel::manual
             sum += aVal * xVal;
         }
         // Add atimicly over different blocks
-        atomicAdd(&result[global_row], sum); 
+        atomicAdd(&result[global_row], sum);
     }
 
     template<int BlockSize>
@@ -287,202 +279,18 @@ namespace bfp::cu::kernel::manual
     }
 
     // ====================================================== TEMPLATE ======================================================
+#define INSTANTIATE_MANUAL(BLOCK_SIZE)                                                                                                             \
+    template void launchDOTKernelManual<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, float*); \
+    template void launchGEMVKernelManual<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int); \
 
+    INSTANTIATE_MANUAL(2)
+    INSTANTIATE_MANUAL(4)
+    INSTANTIATE_MANUAL(8)
+    INSTANTIATE_MANUAL(16)
+    INSTANTIATE_MANUAL(32)
+    INSTANTIATE_MANUAL(64)
+    INSTANTIATE_MANUAL(128)
+    INSTANTIATE_MANUAL(256)
 
-    // Instatiate some sizes to be used from gcc
-    // template DOT
-    template void launchDotKernelManual<2>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*);
-    template void launchDotKernelManual<4>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*);
-    template void launchDotKernelManual<8>(std::size_t,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           const Float8_E4M3*,
-                                           const float*,
-                                           const float*,
-                                           float*);
-    template void launchDotKernelManual<16>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*);
-    template void launchDotKernelManual<32>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*);
-    template void launchDotKernelManual<64>(std::size_t,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            float*);
-    template void launchDotKernelManual<128>(std::size_t,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             float*);
-    template void launchDotKernelManual<256>(std::size_t,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             float*);
-    
-    // template GEMV
-    template void launchGEMVKernelManual<2>(bfp::kernel::KernelMatOp,
-                                            std::size_t, std::size_t,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManual<4>(bfp::kernel::KernelMatOp,
-                                            std::size_t, std::size_t,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManual<8>(bfp::kernel::KernelMatOp,
-                                            std::size_t, std::size_t,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManual<16>(bfp::kernel::KernelMatOp,
-                                             std::size_t, std::size_t,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManual<32>(bfp::kernel::KernelMatOp,
-                                             std::size_t, std::size_t,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManual<64>(bfp::kernel::KernelMatOp,
-                                             std::size_t, std::size_t,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const float*,
-                                             Float8_E4M3*,
-                                             float*,
-                                             float*,
-                                             int);
-    template void launchGEMVKernelManual<128>(bfp::kernel::KernelMatOp,
-                                              std::size_t, std::size_t,
-                                              const float*,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                              const float*,
-                                              Float8_E4M3*,
-                                              float*,
-                                              float*,
-                                              int);
-    template void launchGEMVKernelManual<256>(bfp::kernel::KernelMatOp,
-                                              std::size_t, std::size_t,
-                                              const float*,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const float*,
-                                             Float8_E4M3*,
-                                             float*,
-                                             float*,
-                                             int);
+#undef INSTANTIATE_MANUAL
 }

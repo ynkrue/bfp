@@ -1,4 +1,3 @@
-#include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -12,10 +11,7 @@
 #include "bfp/utils.h"
 
 #if BFP_CUDA_ENABLED
-
 #include <cuda_runtime.h>
-
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
 
 namespace
 {
@@ -58,25 +54,22 @@ namespace
     }
 
     template<int BlockSize>
-    void runOptDot(std::size_t n,
-                   const BlockVec<BlockSize>& deviceA,
-                   const BlockVec<BlockSize>& deviceB,
-                   float* workspace,
-                   std::size_t workspace_count)
+    void runBalancedDot(std::size_t n,
+                        const BlockVec<BlockSize>& deviceA,
+                        const BlockVec<BlockSize>& deviceB,
+                        float* d_res)
     {
-        assert(workspace);
-        const std::size_t required = bfp::cu::kernel::opt::requiredWorkspaceSize<BlockSize>(n);
-        (void)workspace_count;
-        assert(workspace_count >= required);
+        BFP_CUDA_CHECK(cudaMemset(d_res, 0, sizeof(float)));
 
-        bfp::cu::kernel::opt::launchDotKernelOpt<BlockSize>(n,
+        // bfp::cu::kernel::balance::launchDOTKernelBalanced<BlockSize>(n,
+        bfp::cu::kernel::vec::launchDOTKernelVec<BlockSize>(n,
                                                             deviceA.elements(),
                                                             deviceA.scales(),
                                                             deviceA.biases(),
                                                             deviceB.elements(),
                                                             deviceB.scales(),
                                                             deviceB.biases(),
-                                                            workspace);
+                                                            d_res);
 
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
@@ -91,7 +84,7 @@ int main()
         constexpr int WarmupIterations = 5;
         constexpr int ProfileIterations = 3;
 
-        std::cout << "FP8 optimized dot profile (block size " << BlockSize << ")\n";
+        std::cout << "FP8 balance dot profile (block size " << BlockSize << ")\n";
         std::cout << "Vector length: " << N << "\n";
         std::cout << "Warmup iterations: " << WarmupIterations
                   << ", profiled iterations: " << ProfileIterations << "\n";
@@ -106,23 +99,18 @@ int main()
         copyHostToDevice(hostA, deviceA);
         copyHostToDevice(hostB, deviceB);
 
-        const std::size_t workspace_count =
-            bfp::cu::kernel::opt::requiredWorkspaceSize<BlockSize>(N);
-        float* workspace = nullptr;
-        BFP_CUDA_CHECK(cudaMalloc(&workspace, workspace_count * sizeof(float)));
+        float* d_res = nullptr;
+        BFP_CUDA_CHECK(cudaMalloc(&d_res, sizeof(float)));
 
         for (int i = 0; i < WarmupIterations; ++i)
         {
-            runOptDot<BlockSize>(N, deviceA, deviceB, workspace, workspace_count);
+            runBalancedDot<BlockSize>(N, deviceA, deviceB, d_res);
         }
 
-        for (int i = 0; i < ProfileIterations; ++i)
-        {
-            runOptDot<BlockSize>(N, deviceA, deviceB, workspace, workspace_count);
-            std::cout << "Profile iteration " << (i + 1) << " complete.\n";
-        }
+        runBalancedDot<BlockSize>(N, deviceA, deviceB, d_res);
+        std::cout << "Profile iteration done.\n";
 
-        BFP_CUDA_CHECK(cudaFree(workspace));
+        BFP_CUDA_CHECK(cudaFree(d_res));
 
         return EXIT_SUCCESS;
     }

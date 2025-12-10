@@ -12,11 +12,11 @@ namespace bfp::cu::kernel
 {
     using f8 = __nv_fp8_e4m3;
 
-    namespace manual
+    namespace reduction
     {
     
         template<int BlockSize>
-        void launchGEMVKernelManual_Reduction(bfp::kernel::KernelMatOp trans,
+        void launchGEMVKernelReduction(bfp::kernel::KernelMatOp trans,
                                               std::size_t m, std::size_t n,
                                               const float* alpha,
                                               const Float8_E4M3* A_elements,
@@ -57,7 +57,7 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            manual::launchGEMVKernelManual_Reduction<BlockSize>(trans,
+            reduction::launchGEMVKernelReduction<BlockSize>(trans,
                                                       m, n,
                                                       alpha,
                                                       A_elements,
