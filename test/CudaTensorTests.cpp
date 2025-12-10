@@ -1,4 +1,5 @@
 #include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BlockMatrix.h"
 #include "bfp/tensor/BlockOperations.h"
 #include "bfp/tensor/BasicVector.h"
 #include "bfp/scalar/Float8_E4M3.h"
@@ -7,8 +8,10 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <random>
+#include <span>
 #include <vector>
 
 #if BFP_CUDA_ENABLED
@@ -21,9 +24,13 @@ namespace
     constexpr int VECTOR_N = 4096;
 
     using BlockVec = bfp::BlockVector<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
-    using BlockVec16 = bfp::BlockVector<16, bfp::Float8_E4M3, float, float>;
-    using BlockMat = bfp::BlockMatrix<BLOCK_SIZE, bfp::Float8_E4M3, float, float>;
-    using BlockMat16 = bfp::BlockMatrix<16, bfp::Float8_E4M3, float, float>;
+
+    constexpr int kBalancedCase2BlockSize = 16;
+    constexpr int kExtendedBlockSize = 64;
+
+    constexpr std::array<unsigned, 2> kBalancedSeeds{1337u, 7u};
+    constexpr std::array<unsigned, 2> kManualSeeds{1337u, 42u};
+    constexpr std::array<unsigned, 1> kStressSeed{9001u};
     using FloatVec = bfp::Vector<float>;
 
     template <typename BlockVector_T>
@@ -90,6 +97,90 @@ namespace
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
 
+    template<typename BlockTensor>
+    void copyDeviceToHost(const BlockTensor& device, BlockTensor& host)
+    {
+        ASSERT_EQ(host.size(), device.size());
+        const std::size_t elemBytes = device.size() * sizeof(bfp::Float8_E4M3);
+        const std::size_t blockBytes = device.blockCount() * sizeof(float);
+
+        BFP_CUDA_CHECK(cudaMemcpy(host.elements(),
+                                  device.elements(),
+                                  elemBytes,
+                                  cudaMemcpyDeviceToHost));
+        BFP_CUDA_CHECK(cudaMemcpy(host.scales(),
+                                  device.scales(),
+                                  blockBytes,
+                                  cudaMemcpyDeviceToHost));
+        BFP_CUDA_CHECK(cudaMemcpy(host.biases(),
+                                  device.biases(),
+                                  blockBytes,
+                                  cudaMemcpyDeviceToHost));
+        BFP_CUDA_CHECK(cudaDeviceSynchronize());
+    }
+
+    template<typename BlockVector_T>
+    void checkVectorEq(const BlockVector_T& a, const BlockVector_T& b)
+    {
+        ASSERT_EQ(a.size(), b.size());
+        const float tol = 1.f; //Increase tol
+
+        for (std::size_t i = 0; i < a.size(); ++i)
+        {
+            const float a_val = a(i);
+            const float b_val = b(i);
+            ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val))) << " error at index " << i;
+        }
+    }
+
+
+    template<int BlockSize>
+    void expectGemvMatchesHost(bfp::KernelMode deviceMode,
+                               std::span<const unsigned> seeds)
+    {
+        using MatT = bfp::BlockMatrix<BlockSize, bfp::Float8_E4M3, float, float>;
+        using VecT = bfp::BlockVector<BlockSize, bfp::Float8_E4M3, float, float>;
+
+        for (unsigned seed : seeds)
+        {
+            std::mt19937 rng(seed);
+            std::uniform_real_distribution<float> dist(0.f, 2.0f);
+
+            std::vector<float> valuesA(N * N);
+            std::vector<float> valuesx(N);
+            for (int i = 0; i < N * N; ++i)
+            {
+                valuesA[i] = dist(rng);
+            }
+            for (int i = 0; i < N; ++i)
+            {
+                valuesx[i] = dist(rng);
+            }
+
+            MatT hostA(N, N, bfp::MemoryType::HOST);
+            VecT hostx(N, bfp::MemoryType::HOST);
+            fillBlockMatrix(hostA, valuesA);
+            fillBlockVector(hostx, valuesx);
+
+            bfp::setKernelMode(bfp::KernelMode::MANUAL);
+            const VecT expected = hostA * hostx;
+
+            MatT deviceA(N, N, bfp::MemoryType::DEVICE);
+            VecT devicex(N, bfp::MemoryType::DEVICE);
+            copyHostToDevice(hostA, deviceA);
+            copyHostToDevice(hostx, devicex);
+
+            bfp::setKernelMode(deviceMode);
+            const VecT result = deviceA * devicex;
+            bfp::setKernelMode(bfp::KernelMode::BLAS);
+
+            VecT hostResult(N, bfp::MemoryType::HOST);
+            copyDeviceToHost(result, hostResult);
+
+            checkVectorEq(hostResult, expected);
+        }
+    }
+
     void fillVector(FloatVec& vec, const std::vector<float>& values)
     {
         ASSERT_EQ(vec.size(), values.size());
@@ -107,39 +198,6 @@ namespace
         ASSERT_EQ(host.size(), device.size());
         const std::size_t bytes = host.size() * sizeof(float);
         BFP_CUDA_CHECK(cudaMemcpy(device.data(), host.data(), bytes, cudaMemcpyHostToDevice));
-    }
-
-
-    void checkMatrixEq(const BlockMat& A, const BlockMat& B)
-    {
-        ASSERT_EQ(A.rows(), B.rows());
-        ASSERT_EQ(A.cols(), B.cols());
-        const float tol = 1e-3f;
-
-        for (std::size_t i = 0; i < A.rows(); ++i)
-        {
-            for(std::size_t j = 0; j < A.cols(); ++j)
-            {
-                const float a_val = A(i, j);
-                const float b_val = B(i, j);
-                ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val)));
-            }
-        }
-    }
-
-
-    template<typename BlockVector_T>
-    void checkVectorEq(const BlockVector_T& a, const BlockVector_T& b)
-    {
-        ASSERT_EQ(a.size(), b.size());
-        const float tol = 1.f; //Increase tol
-
-        for (std::size_t i = 0; i < a.size(); ++i)
-        {
-            const float a_val = a(i);
-            const float b_val = b(i);
-            ASSERT_NEAR(a_val, b_val, tol * (1.0f + std::fabs(b_val))) << " error at index " << i;
-        }
     }
 }
 
@@ -173,7 +231,7 @@ TEST(BlockVectorCuda, DotMatchesHostCublasKernel)
     const float result = deviceA.dot(deviceB);
     bfp::setKernelMode(bfp::KernelMode::BLAS);
 
-    const float tol = 1e-3f * (1.0f + std::fabs(expected));
+    const float tol = 1e-5f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
 }
 
@@ -279,162 +337,41 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Vectorized)
     EXPECT_NEAR(result, expected, tol);
 }
 
+TEST(BlockVectorCuda, DotMatchesHostReductionKernel)
+{
+    GTEST_SKIP() << "Reduction dot kernel not implemented yet.";
+}
+
+
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 {
-    std::mt19937 rng(1337);
-    std::uniform_real_distribution<float> dist(0.f, 2.0f);
-
-    std::vector<float> valuesA(N * N);
-    std::vector<float> valuesx(N);
-
-    for (int i = 0; i < N * N; ++i)
-    {
-        valuesA[i] = dist(rng);
-    }
-    for (int i = 0; i < N; ++i)
-    {
-        valuesx[i] = dist(rng);
-    }
-
-    BlockMat16 hostA(N, N, bfp::MemoryType::HOST);
-    BlockVec16 hostx(N, bfp::MemoryType::HOST);
-    fillBlockMatrix(hostA, valuesA);
-    fillBlockVector(hostx, valuesx);
-
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
-    const BlockVec16 expected = hostA * hostx;
-    std::cout << "Expected result(0) is " << expected(0) << std::endl;
-
-    BlockMat16 deviceA(N, N, bfp::MemoryType::DEVICE);
-    BlockVec16 devicex(N, bfp::MemoryType::DEVICE);
-    copyHostToDevice(hostA, deviceA);
-    copyHostToDevice(hostx, devicex);
-    //__syncthreads();
-
-    bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
-    const BlockVec16 result = deviceA * devicex;
-    bfp::setKernelMode(bfp::KernelMode::BLAS);
-    std::cout << "quantized result(0) is " << result(0) << std::endl;
-    std::cout << "test done?" << std::endl;
-
-    checkVectorEq(result, expected);
+    expectGemvMatchesHost<kBalancedCase2BlockSize>(bfp::KernelMode::CUDA_BALANCED, kBalancedSeeds);
+    expectGemvMatchesHost<kBalancedCase2BlockSize>(bfp::KernelMode::CUDA_BALANCED, kStressSeed);
 }
 
 
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
 {
-    std::mt19937 rng(1337);
-    std::uniform_real_distribution<float> dist(0.f, 2.0f);
-
-    std::vector<float> valuesA(N * N);
-    std::vector<float> valuesx(N);
-
-    for (int i = 0; i < N * N; ++i)
-    {
-        valuesA[i] = dist(rng);
-    }
-    for (int i = 0; i < N; ++i)
-    {
-        valuesx[i] = dist(rng);
-    }
-
-    BlockMat hostA(N, N, bfp::MemoryType::HOST);
-    BlockVec hostx(N, bfp::MemoryType::HOST);
-    fillBlockMatrix(hostA, valuesA);
-    fillBlockVector(hostx, valuesx);
-
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
-    const BlockVec expected = hostA * hostx;
-    std::cout << "Expected result(0) is " << expected(0) << std::endl;
-
-    BlockMat deviceA(N, N, bfp::MemoryType::DEVICE);
-    BlockVec devicex(N, bfp::MemoryType::DEVICE);
-    copyHostToDevice(hostA, deviceA);
-    copyHostToDevice(hostx, devicex);
-    //__syncthreads();
-
-    bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
-    const BlockVec result = deviceA * devicex;
-    bfp::setKernelMode(bfp::KernelMode::BLAS);
-    std::cout << "quantized result(0) is " << result(0) << std::endl;
-    std::cout << "test done?" << std::endl;
-
-    checkVectorEq(result, expected);
+    expectGemvMatchesHost<BLOCK_SIZE>(bfp::KernelMode::CUDA_BALANCED, kBalancedSeeds);
+    expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_BALANCED, kStressSeed);
 }
 
 
 TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
 {
-    std::mt19937 rng(1337);
-    std::uniform_real_distribution<float> dist(0.f, 2.0f);
-
-    std::vector<float> valuesA(N * N);
-    std::vector<float> valuesx(N);
-
-    for (int i = 0; i < N * N; ++i)
-    {
-        valuesA[i] = dist(rng);
-    }
-    for (int i = 0; i < N; ++i)
-    {
-        valuesx[i] = dist(rng);
-    }
-
-    BlockMat hostA(N, N, bfp::MemoryType::HOST);
-    BlockVec hostx(N, bfp::MemoryType::HOST);
-    fillBlockMatrix(hostA, valuesA);
-    fillBlockVector(hostx, valuesx);
-
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
-    const BlockVec expected = hostA * hostx;
-
-    BlockMat deviceA(N, N, bfp::MemoryType::DEVICE);
-    BlockVec devicex(N, bfp::MemoryType::DEVICE);
-    copyHostToDevice(hostA, deviceA);
-    copyHostToDevice(hostx, devicex);
-
-    bfp::setKernelMode(bfp::KernelMode::CUDA_MANUAL);
-    const BlockVec result = deviceA * devicex;
-    bfp::setKernelMode(bfp::KernelMode::BLAS);
-
-    checkVectorEq(result, expected);
+    expectGemvMatchesHost<BLOCK_SIZE>(bfp::KernelMode::CUDA_MANUAL, kManualSeeds);
+    expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_MANUAL, kStressSeed);
 }
 
 TEST(MatrixCuda, GemvMatchesHost_ReductionKernel)
 {
-    std::mt19937 rng(1337);
-    std::uniform_real_distribution<float> dist(0.f, 2.0f);
+    expectGemvMatchesHost<BLOCK_SIZE>(bfp::KernelMode::CUDA_REDUCTION, kManualSeeds);
+    expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_REDUCTION, kStressSeed);
+}
 
-    std::vector<float> valuesA(N * N);
-    std::vector<float> valuesx(N);
-
-    for (int i = 0; i < N * N; ++i)
-    {
-        valuesA[i] = dist(rng);
-    }
-    for (int i = 0; i < N; ++i)
-    {
-        valuesx[i] = dist(rng);
-    }
-
-    BlockMat hostA(N, N, bfp::MemoryType::HOST);
-    BlockVec hostx(N, bfp::MemoryType::HOST);
-    fillBlockMatrix(hostA, valuesA);
-    fillBlockVector(hostx, valuesx);
-
-    bfp::setKernelMode(bfp::KernelMode::MANUAL);
-    const BlockVec expected = hostA * hostx;
-
-    BlockMat deviceA(N, N, bfp::MemoryType::DEVICE);
-    BlockVec devicex(N, bfp::MemoryType::DEVICE);
-    copyHostToDevice(hostA, deviceA);
-    copyHostToDevice(hostx, devicex);
-
-    bfp::setKernelMode(bfp::KernelMode::CUDA_REDUCTION);
-    const BlockVec result = deviceA * devicex;
-    bfp::setKernelMode(bfp::KernelMode::BLAS);
-
-    checkVectorEq(result, expected);
+TEST(MatrixCuda, GemvMatchesHost_VectorizedKernel)
+{
+    GTEST_SKIP() << "Vectorized GEMV kernel not implemented yet.";
 }
 
 TEST(VectorCuda, DotMatchesHostCublasKernel)
@@ -464,7 +401,7 @@ TEST(VectorCuda, DotMatchesHostCublasKernel)
 
     const float result = deviceA.dot(deviceB);
 
-    const float tol = 1e-4f * (1.0f + std::fabs(expected));
+    const float tol = 1e-5f * (1.0f + std::fabs(expected));
     EXPECT_NEAR(result, expected, tol);
 }
 
@@ -473,12 +410,52 @@ TEST(VectorCuda, DotMatchesHostCublasKernel)
 
 TEST(BlockVectorCuda, DotMatchesHostCublasKernel)
 {
-    GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA dot test.";
+    GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA CUBLAS dot test.";
 }
 
 TEST(BlockVectorCuda, DotMatchesHostManualKernel)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA manual dot test.";
+}
+
+TEST(BlockVectorCuda, DotMatchesHostManualKernel_Balanced)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA balanced dot test.";
+}
+
+TEST(BlockVectorCuda, DotMatchesHostManualKernel_Vectorized)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA vectorized dot test.";
+}
+
+TEST(BlockVectorCuda, DotMatchesHostReductionKernel)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA reduction dot test.";
+}
+
+TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
+}
+
+TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
+}
+
+TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
+}
+
+TEST(MatrixCuda, GemvMatchesHost_ReductionKernel)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
+}
+
+TEST(MatrixCuda, GemvMatchesHost_VectorizedKernel)
+{
+    GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
 }
 
 TEST(VectorCuda, DotMatchesHostCublasKernel)

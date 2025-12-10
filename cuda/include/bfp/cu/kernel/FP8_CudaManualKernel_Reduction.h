@@ -57,7 +57,7 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            manual::launchGEMVKernelReduction<BlockSize>(trans,
+            reduction::launchGEMVKernelReduction<BlockSize>(trans,
                                                       m, n,
                                                       alpha,
                                                       A_elements,
