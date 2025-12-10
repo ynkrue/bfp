@@ -242,5 +242,5 @@ namespace bfp::cu::kernel::balance
     INSTANTIATE_BALANCE(128)
     INSTANTIATE_BALANCE(256)
 
-#undef INSTANTIATE_MANUAL
+#undef INSTANTIATE_BALANCE
 }

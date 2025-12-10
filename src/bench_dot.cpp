@@ -89,7 +89,7 @@ namespace
             BFP_CUDA_CHECK(cudaEventRecord(start));
             // bfp::cu::kernel::manual::launchDOTKernelManual<BlockSize>(
             // bfp::cu::kernel::balance::launchDOTKernelBalanced<BlockSize>(
-            bfp::cu::kernel::vec::launchDotKernelVec<BlockSize>(
+            bfp::cu::kernel::vec::launchDOTKernelVec<BlockSize>(
                                                   static_cast<int>(n),
                                                   deviceA.elements(),
                                                   deviceA.scales(),

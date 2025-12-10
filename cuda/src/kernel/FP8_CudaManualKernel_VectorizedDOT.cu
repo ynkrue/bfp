@@ -224,7 +224,7 @@ namespace bfp::cu::kernel::vec
     }
 
     template<int BlockSize>
-    void launchDotKernelVec(std::size_t n,
+    void launchDOTKernelVec(std::size_t n,
                             const Float8_E4M3* x_elements,
                             const float* x_scales,
                             const float* x_biases,
@@ -257,68 +257,17 @@ namespace bfp::cu::kernel::vec
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-    template void launchDotKernelVec<2>(std::size_t,
-                                        const Float8_E4M3*,
-                                        const float*,
-                                        const float*,
-                                        const Float8_E4M3*,
-                                        const float*,
-                                        const float*,
-                                        float*);
-    template void launchDotKernelVec<4>(std::size_t,
-                                        const Float8_E4M3*,
-                                        const float*,
-                                        const float*,
-                                        const Float8_E4M3*,
-                                        const float*,
-                                        const float*,
-                                        float*);
-    template void launchDotKernelVec<8>(std::size_t,
-                                        const Float8_E4M3*,
-                                        const float*,
-                                        const float*,
-                                        const Float8_E4M3*,
-                                        const float*,
-                                        const float*,
-                                        float*);
-    template void launchDotKernelVec<16>(std::size_t,
-                                         const Float8_E4M3*,
-                                         const float*,
-                                         const float*,
-                                         const Float8_E4M3*,
-                                         const float*,
-                                         const float*,
-                                         float*);
-    template void launchDotKernelVec<32>(std::size_t,
-                                         const Float8_E4M3*,
-                                         const float*,
-                                         const float*,
-                                         const Float8_E4M3*,
-                                         const float*,
-                                         const float*,
-                                         float*);
-    template void launchDotKernelVec<64>(std::size_t,
-                                         const Float8_E4M3*,
-                                         const float*,
-                                         const float*,
-                                         const Float8_E4M3*,
-                                         const float*,
-                                         const float*,
-                                         float*);
-    template void launchDotKernelVec<128>(std::size_t,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          float*);
-    template void launchDotKernelVec<256>(std::size_t,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          const Float8_E4M3*,
-                                          const float*,
-                                          const float*,
-                                          float*);
+#define INSTANTIATE_VECTORISE(BLOCK_SIZE)                                                                                                             \
+    template void launchDOTKernelVec<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, float*); \
+
+    INSTANTIATE_VECTORISE(2)
+    INSTANTIATE_VECTORISE(4)
+    INSTANTIATE_VECTORISE(8)
+    INSTANTIATE_VECTORISE(16)
+    INSTANTIATE_VECTORISE(32)
+    INSTANTIATE_VECTORISE(64)
+    INSTANTIATE_VECTORISE(128)
+    INSTANTIATE_VECTORISE(256)
+
+#undef INSTANTIATE_VECTORISE
 }

@@ -15,7 +15,7 @@ namespace bfp::cu::kernel
     {
 
         template<int BlockSize>
-        void launchDotKernelVec(std::size_t n,
+        void launchDOTKernelVec(std::size_t n,
                                 const Float8_E4M3* x_elements,
                                 const float* x_scales,
                                 const float* x_biases,
@@ -47,7 +47,7 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
             BFP_CUDA_CHECK(cudaMemset(deviceResult, 0, sizeof(float)));
 
-            vec::launchDotKernelVec<BlockSize>(n,
+            vec::launchDOTKernelVec<BlockSize>(n,
                                                x_elements,
                                                x_scales,
                                                x_biases,

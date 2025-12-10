@@ -62,7 +62,7 @@ namespace
         BFP_CUDA_CHECK(cudaMemset(d_res, 0, sizeof(float)));
 
         // bfp::cu::kernel::balance::launchDOTKernelBalanced<BlockSize>(n,
-        bfp::cu::kernel::vec::launchDotKernelVec<BlockSize>(n,
+        bfp::cu::kernel::vec::launchDOTKernelVec<BlockSize>(n,
                                                             deviceA.elements(),
                                                             deviceA.scales(),
                                                             deviceA.biases(),
