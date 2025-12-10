@@ -7,16 +7,13 @@
 #include <random>
 #include <vector>
 
+#include "bfp/tensor/BlockVector.h"
 #include "bfp/Memory.h"
 #include "bfp/scalar/Float8_E4M3.h"
-#include "bfp/tensor/BlockVector.h"
 #include "bfp/utils.h"
 
 #if BFP_CUDA_ENABLED
-
 #include <cuda_runtime.h>
-
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
 
 namespace
 {
@@ -78,10 +75,8 @@ namespace
         copyHostToDevice(hostA, deviceA);
         copyHostToDevice(hostB, deviceB);
 
-        const std::size_t workspaceCount =
-            bfp::cu::kernel::opt::requiredWorkspaceSize<BlockSize>(n);
-        float* workspace = nullptr;
-        BFP_CUDA_CHECK(cudaMalloc(&workspace, workspaceCount * sizeof(float)));
+        float* d_res = nullptr;
+        BFP_CUDA_CHECK(cudaMalloc(&d_res, sizeof(float)));
 
         cudaEvent_t start{};
         cudaEvent_t stop{};
@@ -90,16 +85,20 @@ namespace
 
         const auto runKernel = [&]()
         {
+            BFP_CUDA_CHECK(cudaMemsetAsync(d_res, 0, sizeof(float)));
             BFP_CUDA_CHECK(cudaEventRecord(start));
-            bfp::cu::kernel::opt::launchDotKernelOpt<BlockSize>(n,
-                                                                deviceA.elements(),
-                                                                deviceA.scales(),
-                                                                deviceA.biases(),
-                                                                deviceB.elements(),
-                                                                deviceB.scales(),
-                                                                deviceB.biases(),
-                                                                workspace);
-            BFP_CUDA_CHECK(cudaEventRecord(stop));
+            // bfp::cu::kernel::manual::launchDOTKernelManual<BlockSize>(
+            // bfp::cu::kernel::balance::launchDOTKernelBalanced<BlockSize>(
+            bfp::cu::kernel::vec::launchDotKernelVec<BlockSize>(
+                                                  static_cast<int>(n),
+                                                  deviceA.elements(),
+                                                  deviceA.scales(),
+                                                  deviceA.biases(),
+                                                  deviceB.elements(),
+                                                  deviceB.scales(),
+                                                  deviceB.biases(),
+                                                  d_res);
+            BFP_CUDA_CHECK(cudaEventRecord(stop, stream));
             BFP_CUDA_CHECK(cudaEventSynchronize(stop));
             float elapsedMs = 0.0f;
             BFP_CUDA_CHECK(cudaEventElapsedTime(&elapsedMs, start, stop));
@@ -120,7 +119,7 @@ namespace
 
         BFP_CUDA_CHECK(cudaEventDestroy(start));
         BFP_CUDA_CHECK(cudaEventDestroy(stop));
-        BFP_CUDA_CHECK(cudaFree(workspace));
+        BFP_CUDA_CHECK(cudaFree(d_res));
 
         const auto [minIt, maxIt] = std::minmax_element(times.begin(), times.end());
         const double avg = std::accumulate(times.begin(), times.end(), 0.0) /
@@ -139,7 +138,7 @@ namespace
             .throughputGBs = throughput,
         };
     }
-} // namespace
+}
 
 int main()
 {
@@ -147,7 +146,7 @@ int main()
     constexpr int WarmupIters = 10;
     constexpr int TimedIters = 50;
 
-    std::cout << "FP8 optimized kernel dot benchmark (block size " << BlockSize << ")\n";
+    std::cout << "FP8 manual kernel dot benchmark (block size " << BlockSize << ")\n";
     std::cout << "Warmup iterations: " << WarmupIters << ", timed iterations: "
               << TimedIters << "\n\n";
     std::cout << "          N    Min [ms]    Max [ms]    Avg [ms]  Throughput [GB/s]\n";

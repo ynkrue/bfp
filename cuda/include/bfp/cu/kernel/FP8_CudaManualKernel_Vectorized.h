@@ -45,8 +45,7 @@ namespace bfp::cu::kernel
             (void)incy;
             float* deviceResult = nullptr;
             BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemsetAsync(deviceResult, 0, sizeof(float),
-                                           0));
+            BFP_CUDA_CHECK(cudaMemset(deviceResult, 0, sizeof(float)));
 
             vec::launchDotKernelVec<BlockSize>(n,
                                                x_elements,
@@ -57,12 +56,10 @@ namespace bfp::cu::kernel
                                                y_biases,
                                                deviceResult);
 
-            BFP_CUDA_CHECK(cudaMemcpyAsync(result,
+            BFP_CUDA_CHECK(cudaMemcpy(result,
                                            deviceResult,
                                            sizeof(float),
-                                           cudaMemcpyDeviceToHost,
-                                           0));
-            BFP_CUDA_CHECK(cudaStreamSynchronize(0));
+                                           cudaMemcpyDeviceToHost));
             BFP_CUDA_CHECK(cudaFree(deviceResult));
         }
 

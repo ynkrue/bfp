@@ -1,9 +1,9 @@
-#include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
-namespace bfp::cu::kernel::manual
+namespace bfp::cu::kernel::balance
 {
     // ========================================================= GEMV =========================================================
 
@@ -131,7 +131,7 @@ namespace bfp::cu::kernel::manual
     }
 
     template<int BlockSize, int ElementsPerThread>
-    void launchGEMVKernelManualBalanced(bfp::kernel::KernelMatOp trans,
+    void launchGEMVKernelBalanced(bfp::kernel::KernelMatOp trans,
                                 std::size_t m, std::size_t n,
                                 const float* alpha,
                                 const Float8_E4M3* A_elements,
@@ -230,133 +230,17 @@ namespace bfp::cu::kernel::manual
         }
     }
 
-    // template GEMV
-    template void launchGEMVKernelManualBalanced<2>(bfp::kernel::KernelMatOp,
-                                            std::size_t, std::size_t,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManualBalanced<4>(bfp::kernel::KernelMatOp,
-                                            std::size_t, std::size_t,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManualBalanced<8>(bfp::kernel::KernelMatOp,
-                                            std::size_t, std::size_t,
-                                            const float*,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const Float8_E4M3*,
-                                            const float*,
-                                            const float*,
-                                            int,
-                                            const float*,
-                                            Float8_E4M3*,
-                                            float*,
-                                            float*,
-                                            int);
-    template void launchGEMVKernelManualBalanced<16>(bfp::kernel::KernelMatOp,
-                                             std::size_t, std::size_t,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const float*,
-                                             Float8_E4M3*,
-                                             float*,
-                                             float*,
-                                             int);
-    template void launchGEMVKernelManualBalanced<32>(bfp::kernel::KernelMatOp,
-                                             std::size_t, std::size_t,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const float*,
-                                             Float8_E4M3*,
-                                             float*,
-                                             float*,
-                                             int);
-    template void launchGEMVKernelManualBalanced<64>(bfp::kernel::KernelMatOp,
-                                             std::size_t, std::size_t,
-                                             const float*,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const Float8_E4M3*,
-                                             const float*,
-                                             const float*,
-                                             int,
-                                             const float*,
-                                             Float8_E4M3*,
-                                             float*,
-                                             float*,
-                                             int);
-    template void launchGEMVKernelManualBalanced<128>(bfp::kernel::KernelMatOp,
-                                              std::size_t, std::size_t,
-                                              const float*,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                              const float*,
-                                              Float8_E4M3*,
-                                              float*,
-                                              float*,
-                                              int);
-    template void launchGEMVKernelManualBalanced<256>(bfp::kernel::KernelMatOp,
-                                              std::size_t, std::size_t,
-                                              const float*,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                              const Float8_E4M3*,
-                                              const float*,
-                                              const float*,
-                                              int,
-                                              const float*,
-                                              Float8_E4M3*,
-                                              float*,
-                                              float*,
-                                              int);
+#define INSTANTIATE_BALANCE(BLOCK_SIZE)                                                                                                             \
+    template void launchGEMVKernelBalanced<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int); \
+
+    INSTANTIATE_BALANCE(2)
+    INSTANTIATE_BALANCE(4)
+    INSTANTIATE_BALANCE(8)
+    INSTANTIATE_BALANCE(16)
+    INSTANTIATE_BALANCE(32)
+    INSTANTIATE_BALANCE(64)
+    INSTANTIATE_BALANCE(128)
+    INSTANTIATE_BALANCE(256)
+
+#undef INSTANTIATE_MANUAL
 }

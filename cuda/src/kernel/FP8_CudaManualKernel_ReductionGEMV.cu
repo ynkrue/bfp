@@ -2,7 +2,7 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
-namespace bfp::cu::kernel::manual
+namespace bfp::cu::kernel::reduction
 {
     // ========================================================= GEMV =========================================================
 
@@ -106,7 +106,7 @@ namespace bfp::cu::kernel::manual
     }
 
     template<int BlockSize>
-    void launchGEMVKernelManual_Reduction(bfp::kernel::KernelMatOp trans,
+    void launchGEMVKernelReduction(bfp::kernel::KernelMatOp trans,
                                           std::size_t m, std::size_t n,
                                           const float* alpha,
                                           const Float8_E4M3* A_elements,
@@ -194,7 +194,7 @@ namespace bfp::cu::kernel::manual
 
 
     // template GEMV
-    template void launchGEMVKernelManual_Reduction<2>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<2>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
                                             const Float8_E4M3*,
@@ -210,7 +210,7 @@ namespace bfp::cu::kernel::manual
                                             float*,
                                             float*,
                                             int);
-    template void launchGEMVKernelManual_Reduction<4>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<4>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
                                             const Float8_E4M3*,
@@ -226,7 +226,7 @@ namespace bfp::cu::kernel::manual
                                             float*,
                                             float*,
                                             int);
-    template void launchGEMVKernelManual_Reduction<8>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<8>(bfp::kernel::KernelMatOp,
                                             std::size_t, std::size_t,
                                             const float*,
                                             const Float8_E4M3*,
@@ -242,7 +242,7 @@ namespace bfp::cu::kernel::manual
                                             float*,
                                             float*,
                                             int);
-    template void launchGEMVKernelManual_Reduction<16>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<16>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
                                              const Float8_E4M3*,
@@ -258,7 +258,7 @@ namespace bfp::cu::kernel::manual
                                              float*,
                                              float*,
                                              int);
-    template void launchGEMVKernelManual_Reduction<32>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<32>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
                                              const Float8_E4M3*,
@@ -274,7 +274,7 @@ namespace bfp::cu::kernel::manual
                                              float*,
                                              float*,
                                              int);
-    template void launchGEMVKernelManual_Reduction<64>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<64>(bfp::kernel::KernelMatOp,
                                              std::size_t, std::size_t,
                                              const float*,
                                              const Float8_E4M3*,
@@ -290,7 +290,7 @@ namespace bfp::cu::kernel::manual
                                              float*,
                                              float*,
                                              int);
-    template void launchGEMVKernelManual_Reduction<128>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<128>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
                                               const Float8_E4M3*,
@@ -306,7 +306,7 @@ namespace bfp::cu::kernel::manual
                                               float*,
                                               float*,
                                               int);
-    template void launchGEMVKernelManual_Reduction<256>(bfp::kernel::KernelMatOp,
+    template void launchGEMVKernelReduction<256>(bfp::kernel::KernelMatOp,
                                               std::size_t, std::size_t,
                                               const float*,
                                               const Float8_E4M3*,

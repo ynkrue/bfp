@@ -11,11 +11,9 @@
 //#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Tiled.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Optimized.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_BalancedGEMV.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_ReductionGEMV.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Reduction.h"
 #endif
 
 
@@ -40,10 +38,8 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         CUBLAS,
         CUDA_MANUAL,
-        CUDA_TILED,
-        CUDA_VECTORISE,
-        CUDA_OPT,
         CUDA_BALANCED,
+        CUDA_VECTORISE,
         CUDA_REDUCTION
 #endif
     };
@@ -86,14 +82,10 @@ namespace bfp
             }
             case (CUDA_MANUAL):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
-            case (CUDA_TILED):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Tiled<BlockSize>>();
-            case (CUDA_VECTORISE):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
-            case (CUDA_OPT):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Optimized<BlockSize>>();
             case (CUDA_BALANCED):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
+            case (CUDA_VECTORISE):
+                    return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
             case (CUDA_REDUCTION):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8_Reduction<BlockSize>>();
 #endif

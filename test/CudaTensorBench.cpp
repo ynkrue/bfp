@@ -328,11 +328,6 @@ BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, 32, bfp::KernelMode::CUDA
     ->ArgNames({"N", "Block"})
     ->Apply(RegisterTensorSizes<32>);
 
-BENCHMARK_TEMPLATE(BM_tensor_FP8_BlockVector_Dot_Cuda, 32, bfp::KernelMode::CUDA_OPT)
-    ->Name("Tensor/CUDA/FP8/BlockVector_Dot_Manual_Optimized")
-    ->ArgNames({"N", "Block"})
-    ->Apply(RegisterTensorSizes<32>);
-
 // BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
 //     ->Name("Tensor/CUDA/Vector_Dot/FP32/CuBlas")
 //     ->RangeMultiplier(2)

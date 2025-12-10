@@ -2,6 +2,7 @@
 
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
+#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 #include "bfp/cu/cuda_utils.cuh"
 
@@ -11,31 +12,30 @@ namespace bfp::cu::kernel
 {
     using f8 = __nv_fp8_e4m3;
 
-    namespace manual
+    namespace reduction
     {
-        inline constexpr int DEFAULT_EPT = 32;
-
-        template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>
-        void launchGEMVKernelManualBalanced(bfp::kernel::KernelMatOp trans,
-                                    std::size_t m, std::size_t n,
-                                    const float* alpha,
-                                    const Float8_E4M3* A_elements,
-                                    const float* A_scales,
-                                    const float* A_biases, int lda,
-                                    const Float8_E4M3* x_elements,
-                                    const float* x_scales,
-                                    const float* x_biases, int incx,
-                                    const float* beta,
-                                    Float8_E4M3* y_elements,
-                                    float* y_scales,
-                                    float* y_biases, int incy);
+    
+        template<int BlockSize>
+        void launchGEMVKernelReduction(bfp::kernel::KernelMatOp trans,
+                                              std::size_t m, std::size_t n,
+                                              const float* alpha,
+                                              const Float8_E4M3* A_elements,
+                                              const float* A_scales,
+                                              const float* A_biases, int lda,
+                                              const Float8_E4M3* x_elements,
+                                              const float* x_scales,
+                                              const float* x_biases, int incx,
+                                              const float* beta,
+                                              Float8_E4M3* y_elements,
+                                              float* y_scales,
+                                              float* y_biases, int incy);
     }
 
-    template<int BlockSize, int ElementsPerThread = 32>
-    class CudaManualKernelFloat8_Balanced : public CudaKernelFloat8<BlockSize>
+    template<int BlockSize>
+    class CudaManualKernelFloat8_Reduction : public CudaKernelFloat8<BlockSize>
     {
     public:
-        ~CudaManualKernelFloat8_Balanced() override = default;
+        ~CudaManualKernelFloat8_Reduction() override = default;
 
     public:
         
@@ -57,7 +57,7 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            manual::launchGEMVKernelManualBalanced<BlockSize, ElementsPerThread>(trans,
+            manual::launchGEMVKernelReduction<BlockSize>(trans,
                                                       m, n,
                                                       alpha,
                                                       A_elements,
