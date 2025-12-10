@@ -29,7 +29,19 @@ namespace bfp::cu::kernel
     class CudaManualKernelFloat8_Vectorized : public CudaKernelFloat8<BlockSize>
     {
     public:
-        ~CudaManualKernelFloat8_Vectorized() override = default;
+        CudaManualKernelFloat8_Vectorized() {
+            BFP_CUDA_CHECK(cudaMalloc(&d_result_, sizeof(float)));
+        }
+        ~CudaManualKernelFloat8_Vectorized() {
+            if (d_result_) {
+                cudaError_t err = cudaFree(d_result_);
+                if (err == cudaErrorCudartUnloading) {
+                    (void)cudaGetLastError();
+                } else {
+                    BFP_CUDA_CHECK(err);
+                }
+            }
+        }
 
     public:
         void dot(std::size_t n,
@@ -43,9 +55,7 @@ namespace bfp::cu::kernel
         {
             (void)incx;
             (void)incy;
-            float* deviceResult = nullptr;
-            BFP_CUDA_CHECK(cudaMalloc(&deviceResult, sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemset(deviceResult, 0, sizeof(float)));
+            BFP_CUDA_CHECK(cudaMemset(d_result_, 0, sizeof(float)));
 
             vec::launchDOTKernelVec<BlockSize>(n,
                                                x_elements,
@@ -54,13 +64,12 @@ namespace bfp::cu::kernel
                                                y_elements,
                                                y_scales,
                                                y_biases,
-                                               deviceResult);
+                                               d_result_);
 
             BFP_CUDA_CHECK(cudaMemcpy(result,
-                                           deviceResult,
+                                           d_result_,
                                            sizeof(float),
                                            cudaMemcpyDeviceToHost));
-            BFP_CUDA_CHECK(cudaFree(deviceResult));
         }
 
         // ----------------------
@@ -102,6 +111,8 @@ namespace bfp::cu::kernel
         {
             // TODO: Not implmeneted yet
         }
+    private:
+        float* d_result_ = nullptr;
     };
 
 } // namespace bfp::cu::kernel

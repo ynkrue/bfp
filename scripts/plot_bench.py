@@ -9,14 +9,14 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 
-ITEMS_PER_SECOND_RE = re.compile(r"(?P<value>[0-9.]+)(?P<unit>[kMG]?)/s")
+ITEMS_PER_SECOND_RE = re.compile(r"(?P<value>[0-9.]+)(?P<unit>[kMGT]?)/s")
 LINE_RE = re.compile(
     r"""
     ^(?P<name>\S+)\s+
     (?P<gpu>[0-9.]+)\s+ns\s+
     (?P<cpu>[0-9.]+)\s+ns\s+
     (?P<iters>[0-9]+)\s+
-    items_per_second=(?P<ips>[0-9.]+[kMG]?/s)
+    items_per_second=(?P<ips>[0-9.]+[kMGT]?/s)
     $
     """,
     re.VERBOSE,
@@ -29,7 +29,7 @@ def parse_items_per_second(raw: str) -> float:
     if not match:
         raise ValueError(f"Unable to parse throughput string: {raw}")
     value = float(match.group("value"))
-    scale = {"": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
+    scale = {"": 1.0, "k": 1e3, "M": 1e6, "G": 1e9, "T": 1e12}
     return value * scale[match.group("unit")]
 
 
@@ -112,7 +112,7 @@ def plot(records: List[Dict[str, float]], output: Path) -> None:
         recs.sort(key=lambda r: r["n"])
         ns = [r["n"] for r in recs]
         throughput = [r["items_per_second"] for r in recs]
-        label = f"{name.split('/')[-1]} (Block {block_size})"
+        label = f"{name.split('/')[-2]} (Block {block_size})"
         plt.plot(ns, throughput, marker="o", label=label)
 
     if baseline:

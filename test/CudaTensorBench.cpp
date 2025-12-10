@@ -261,7 +261,7 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
 template<int BlockSize>
 void RegisterDotSizes(benchmark::internal::Benchmark* bench)
 {
-    for (int64_t n = (int64_t{1} << 23); n <= (int64_t{1} << 30); n <<= 1)
+    for (int64_t n = (int64_t{1} << 17); n <= (int64_t{1} << 30); n <<= 1)
     {
         bench->Args({n, BlockSize});
     }
@@ -298,7 +298,7 @@ REGISTER_DOT_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
     ->Name("Tensor/CUDA/Vector_Dot/FP32/CuBlas")
     ->RangeMultiplier(2)
-    ->Range(1 << 17, 1 << 28);
+    ->Range(1 << 17, 1 << 30);
 
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_REDUCTION, "CUDA_Reduction");
