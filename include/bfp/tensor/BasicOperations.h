@@ -35,6 +35,7 @@ namespace bfp
         else
         {
             assert(false && "basic vetor does not support other memory types than HOST and DEVICE");
+            return nullptr;
         }
     }
 

@@ -4,48 +4,53 @@
 
 namespace bfp::cu::kernel::reduction
 {
-    // ========================================================= GEMV =========================================================
-
-    __device__ void warpReduce(volatile float* sdata, int tid)
+    namespace
     {
-        float v = sdata[tid] + sdata[tid + 32];
-        v = __reduce_and_sync(0xFFFFFFFF, v);
-        sdata[tid] = v;
+        constexpr unsigned int kMaxCudaThreadsPerBlock = 1024u;
+
+        unsigned int computeRowReductionThreads(std::size_t blockColumns)
+        {
+            unsigned int threads = 1;
+            while (threads < blockColumns && threads < kMaxCudaThreadsPerBlock)
+            {
+                threads <<= 1;
+            }
+            return threads;
+        }
     }
 
+    // ========================================================= GEMV =========================================================
 
     __global__ void RowReductionKernel(std::size_t m, std::size_t n,
-                                       const float* A,
+                                       const float* partial_results,
                                        float* result)
     {
-        //TODO what if n is odd and what if block_dim_n is odd
-        //TODO and do we reach any limits of size?
-        //TODO even, what if it is not a power of two?
+        extern __shared__ float sdata[];
+        const std::size_t row = blockIdx.y;
+        const unsigned int tid = threadIdx.x;
 
-        extern __shared__ float sdata[];  //each column is a different block, so each column 
-        const int row = blockIdx.y;
-        const int tid = threadIdx.x;
+        if (row >= m)
+            return;
 
-        if(tid >= n) return;    //??
-        if(row >= m) return;    //??    should both not happen ever
+        float sum = 0.0f;
+        for (std::size_t col = tid; col < n; col += blockDim.x)
+        {
+            sum += partial_results[col * m + row];
+        }
 
-        sdata[tid] = A[tid * m + row]; //load element of the column into shared memory
-        sdata[tid+(n/2)] = A[(tid + (n/2)) * m + row];   //TODO maybe protect with if
-
+        sdata[tid] = sum;
         __syncthreads();
 
-        for(unsigned int s = n/2; s > 32; s >>= 1)
+        for (unsigned int s = blockDim.x / 2; s > 0; s >>= 1)
         {
-            if(tid < s)
+            if (tid < s)
             {
                 sdata[tid] += sdata[tid + s];
             }
             __syncthreads();
         }
 
-        if(tid < 32) warpReduce(sdata, tid);
-
-        if(tid == 0)
+        if (tid == 0)
         {
             result[row] = sdata[0];
         }
@@ -150,20 +155,21 @@ namespace bfp::cu::kernel::reduction
                 detail::toDevicePtr(x_elements), x_scales, x_biases,
                 beta, partial_results);
 
-            //We need blocks_dim_n/2 threads to reduce each row
+            // Reduce all block columns belonging to each row.
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
-            dim3 blockDim2(blocks_dim_n / 2, 1);
-            dim3 gridDim2(1, m);
+            const unsigned int rowReduceThreads = computeRowReductionThreads(blocks_dim_n);
+            dim3 blockDim2(rowReduceThreads, 1);
+            dim3 gridDim2(1, static_cast<unsigned int>(m));
 
-            const unsigned int shared_bytes = n/2 * sizeof(float);  //TODO muss sizeof(float) sein?
+            const unsigned int shared_bytes = rowReduceThreads * sizeof(float);
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
             float* result = nullptr;
             BFP_CUDA_CHECK(cudaMalloc(&result, m * sizeof(float))); // allocate vector to hold result y
-	        BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
+            BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
@@ -183,9 +189,11 @@ namespace bfp::cu::kernel::reduction
                                                                 y_biases,
                                                                 detail::toDevicePtr(y_elements));
 
-	        BFP_CUDA_CHECK(cudaFree(result));
+            BFP_CUDA_CHECK(cudaGetLastError());
+
+            BFP_CUDA_CHECK(cudaFree(result));
             BFP_CUDA_CHECK(cudaFree(partial_results));
-	    
+
             BFP_CUDA_CHECK(cudaGetLastError());
         } else {
             assert(false && "BlockSize too small for GEMVKernelManual_Reduction");
