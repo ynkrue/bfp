@@ -33,12 +33,12 @@ def extract_line_name(name: str) -> str:
     return f"{precision}_{impl}"
 
 def human_readable_size(n):
-    if n >= 1e9:
-        return f"{n/1e9:.1f}G"
-    elif n >= 1e6:
-        return f"{n/1e6:.1f}M"
-    elif n >= 1e3:
-        return f"{n/1e3:.1f}k"
+    if n >= 1024**3:
+        return f"{n//1024**3}G"
+    elif n >= 1024**2:
+        return f"{n//1024**2}M"
+    elif n >= 1024:
+        return f"{n//1024}k"
     else:
         return str(n)
 
