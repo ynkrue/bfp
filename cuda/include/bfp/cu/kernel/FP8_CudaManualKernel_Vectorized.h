@@ -23,21 +23,42 @@ namespace bfp::cu::kernel
                                 const float* y_scales,
                                 const float* y_biases,
                                 float* result);
+
+        template<int BlockSize, int ElementsPerThread>
+        void launchGEMVKernelVectorized(bfp::kernel::KernelMatOp trans,
+                                        std::size_t m, std::size_t n,
+                                        const float* alpha,
+                                        const Float8_E4M3* A_elements,
+                                        const float* A_scales,
+                                        const float* A_biases, int lda,
+                                        const Float8_E4M3* x_elements,
+                                        const float* x_scales,
+                                        const float* x_biases, int incx,
+                                        const float* beta,
+                                        Float8_E4M3* y_elements,
+                                        float* y_scales,
+                                        float* y_biases, int incy);
     }
 
     template<int BlockSize>
     class CudaManualKernelFloat8_Vectorized : public CudaKernelFloat8<BlockSize>
     {
     public:
-        CudaManualKernelFloat8_Vectorized() {
+        CudaManualKernelFloat8_Vectorized()
+        {
             BFP_CUDA_CHECK(cudaMalloc(&d_result_, sizeof(float)));
         }
-        ~CudaManualKernelFloat8_Vectorized() {
-            if (d_result_) {
+        ~CudaManualKernelFloat8_Vectorized()
+        {
+            if (d_result_)
+            {
                 cudaError_t err = cudaFree(d_result_);
-                if (err == cudaErrorCudartUnloading) {
+                if (err == cudaErrorCudartUnloading)
+                {
                     (void)cudaGetLastError();
-                } else {
+                }
+                else
+                {
                     BFP_CUDA_CHECK(err);
                 }
             }
@@ -45,13 +66,13 @@ namespace bfp::cu::kernel
 
     public:
         void dot(std::size_t n,
-                         const Float8_E4M3*  x_elements,
-                         const float*  x_scales,
-                         const float*  x_biases, int incx,
-                         const Float8_E4M3*  y_elements,
-                         const float*  y_scales,
-                         const float*  y_biases, int incy,
-                         float*  result) override final
+                 const Float8_E4M3* x_elements,
+                 const float* x_scales,
+                 const float* x_biases, int incx,
+                 const Float8_E4M3* y_elements,
+                 const float* y_scales,
+                 const float* y_biases, int incy,
+                 float* result) override final
         {
             (void)incx;
             (void)incy;
@@ -67,27 +88,27 @@ namespace bfp::cu::kernel
                                                d_result_);
 
             BFP_CUDA_CHECK(cudaMemcpy(result,
-                                           d_result_,
-                                           sizeof(float),
-                                           cudaMemcpyDeviceToHost));
+                                      d_result_,
+                                      sizeof(float),
+                                      cudaMemcpyDeviceToHost));
         }
 
         // ----------------------
         // GEMM
         // ----------------------
         void gemm(bfp::kernel::KernelMatOp transa, bfp::kernel::KernelMatOp transb,
-                          std::size_t m, std::size_t n, std::size_t k,
-                          const float*  alpha,
-                          const Float8_E4M3*  A_elements,
-                          const float*  A_scales,
-                          const float*  A_biases, int lda,
-                          const Float8_E4M3*  B_elements,
-                          const float*  B_scales,
-                          const float*  B_biases, int ldb,
-                          const float*  beta,
-                          Float8_E4M3*  C_elements,
-                          float*  C_scales,
-                          float*  C_biases, int ldc) override final
+                  std::size_t m, std::size_t n, std::size_t k,
+                  const float* alpha,
+                  const Float8_E4M3* A_elements,
+                  const float* A_scales,
+                  const float* A_biases, int lda,
+                  const Float8_E4M3* B_elements,
+                  const float* B_scales,
+                  const float* B_biases, int ldb,
+                  const float* beta,
+                  Float8_E4M3* C_elements,
+                  float* C_scales,
+                  float* C_biases, int ldc) override final
         {
             // TODO: Not implmeneted yet
         }
@@ -96,21 +117,34 @@ namespace bfp::cu::kernel
         // GEMV
         // ----------------------
         void gemv(bfp::kernel::KernelMatOp trans,
-                          std::size_t m, std::size_t n,
-                          const float*  alpha,
-                          const Float8_E4M3*  A_elements,
-                          const float*  A_scales,
-                          const float*  A_biases, int lda,
-                          const Float8_E4M3*  x_elements,
-                          const float*  x_scales,
-                          const float*  x_biases, int incx,
-                          const float*  beta,
-                          Float8_E4M3*  y_elements,
-                          float*  y_scales,
-                          float*  y_biases, int incy) override final
+                  std::size_t m, std::size_t n,
+                  const float* alpha,
+                  const Float8_E4M3* A_elements,
+                  const float* A_scales,
+                  const float* A_biases, int lda,
+                  const Float8_E4M3* x_elements,
+                  const float* x_scales,
+                  const float* x_biases, int incx,
+                  const float* beta,
+                  Float8_E4M3* y_elements,
+                  float* y_scales,
+                  float* y_biases, int incy) override final
         {
-            // TODO: Not implmeneted yet
+            vec::launchGEMVKernelVectorized<BlockSize, 16>(trans,
+                                                                            m, n,
+                                                                            alpha,
+                                                                            A_elements,
+                                                                            A_scales,
+                                                                            A_biases, lda,
+                                                                            x_elements,
+                                                                            x_scales,
+                                                                            x_biases, incx,
+                                                                            beta,
+                                                                            y_elements,
+                                                                            y_scales,
+                                                                            y_biases, incy);
         }
+
     private:
         float* d_result_ = nullptr;
     };
