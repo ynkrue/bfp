@@ -3,8 +3,6 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=01:00:00
-#SBATCH --output=out.txt
-#SBATCH --account=dphpc
+#SBATCH --exclusive
 
-
-./test/bfp-bench --benchmark_filter=Tensor/CUDA/Matrix_Vector/* --benchmark_format=json > outMatVec.json --benchmark_repetitions=10
+./build/test/bfp-bench --benchmark_filter=Tensor/CUDA/Matrix_Vector/* --benchmark_format=json > outMatVec.json --benchmark_repetitions=10
