@@ -60,12 +60,33 @@ for entry in benchmarks:
         continue
 
     runtime_s = entry["real_time"] * time_unit_to_seconds(entry.get("time_unit","ns"))
-    norm_runtime = runtime_s / (n**2)
+    norm_runtime = runtime_s / (n**2) * 1e9
 
     # bytes moved for bandwidth
     precision = name.split("/")[3]
     bytes_per_element = precision_to_bytes.get(precision, 4)
     bytes_moved = n**2 * bytes_per_element
+
+
+    if precision == "FP8":
+        # extract block size from token "Bxx"
+        try:
+            block_size = int(b[1:])   # remove 'B'
+        except:
+            block_size = 1  # fallback to avoid crashing
+
+        # FP8: total = N*N*1  +  2*N  +  4*N/BlockSize  +  N*N
+        bytes_moved = (
+            n * n        # FP8 values (1 byte each)
+            + 2 * n      # per-row scale (2 bytes per row)
+            + 4* (4 * n) / block_size   # quant params (4 bytes per block)
+            + 4* 2 * n * n / block_size / block_size     # dequant output
+        )
+
+    else:
+        # default behavior for FP16/FP32
+        bytes_moved = n * n * bytes_per_element+2*n*bytes_per_element
+    
     bandwidth_gbps = bytes_moved / runtime_s / 1e9  # GB/s
 
     if line_name == baseline_line_name:
@@ -176,5 +197,5 @@ def plot_violin(data_dict, baseline_dict, ylabel, filename_suffix, log_x=True, l
             plt.close()
 
 # ---------- generate plots ----------
-plot_violin(data_runtime, baseline_runtime, "Normalized runtime (s / N^2)", "normalized_runtime")
+plot_violin(data_runtime, baseline_runtime, "Normalized runtime (total ns / N^2)", "normalized_runtime")
 plot_violin(data_bw, baseline_bw, "Bandwidth (GB/s)", "bandwidth", log_x=True, log_y=False)

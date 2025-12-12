@@ -130,7 +130,7 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            vec::launchGEMVKernelVectorized<BlockSize, 16>(trans,
+            vec::launchGEMVKernelVectorized<BlockSize, 32>(trans,
                                                                             m, n,
                                                                             alpha,
                                                                             A_elements,

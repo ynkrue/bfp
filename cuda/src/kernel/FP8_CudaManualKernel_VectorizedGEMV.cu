@@ -92,10 +92,10 @@ namespace bfp::cu::kernel::vec
             const float4 x_raw = static_cast<float4>(x_elements[vec_base + (col / 4)]);
             const float4 xVal = float4_fma_with_constants(x_raw, scalex, biasx);
 
-            sum = __fmaf_rn(xVal.x, aVal0, sum);
-            sum = __fmaf_rn(xVal.y, aVal1, sum);
-            sum = __fmaf_rn(xVal.z, aVal2, sum);
-            sum = __fmaf_rn(xVal.w, aVal3, sum);
+            sum += xVal.x * aVal0;
+            sum += xVal.y * aVal1;
+            sum += xVal.z * aVal2;
+            sum += xVal.w * aVal3;
         }
         const std::size_t res_base = (blockIdx.y * blockDim.y + threadIdx.y);
         // Add atomically into the correct output positions for this row-block
@@ -201,14 +201,14 @@ namespace bfp::cu::kernel::vec
 #define INSTANTIATE_VECTORIZE(BLOCK_SIZE, EPT) \
     template void launchGEMVKernelVectorized<BLOCK_SIZE, EPT>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int);
 
-    INSTANTIATE_VECTORIZE(2, 16)
-    INSTANTIATE_VECTORIZE(4, 16)
-    INSTANTIATE_VECTORIZE(8, 16)
-    INSTANTIATE_VECTORIZE(16, 16)
-    INSTANTIATE_VECTORIZE(32, 16)
-    INSTANTIATE_VECTORIZE(64, 16)
-    INSTANTIATE_VECTORIZE(128, 16)
-    INSTANTIATE_VECTORIZE(256, 16)
+    INSTANTIATE_VECTORIZE(2, 32)
+    INSTANTIATE_VECTORIZE(4, 32)
+    INSTANTIATE_VECTORIZE(8, 32)
+    INSTANTIATE_VECTORIZE(16, 32)
+    INSTANTIATE_VECTORIZE(32, 32)
+    INSTANTIATE_VECTORIZE(64, 32)
+    INSTANTIATE_VECTORIZE(128, 32)
+    INSTANTIATE_VECTORIZE(256, 32)
 
 #undef INSTANTIATE_BALANCE
 }
