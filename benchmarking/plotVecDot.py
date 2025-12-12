@@ -5,7 +5,7 @@ from collections import defaultdict
 import matplotlib.colors as mcolors
 import numpy as np
 
-json_path = "output/outMatVec_2.json"
+json_path = "output/outVecDot.json"
 baseline_line_name = "FP32_CuBlas"  # as per extract_line_name()
 
 # ---------- helper functions ----------
@@ -31,6 +31,17 @@ def extract_line_name(name: str) -> str:
     precision = segments[3] if len(segments) > 3 else "UNKNOWN"
     impl = segments[4] if len(segments) > 4 else "impl"
     return f"{precision}_{impl}"
+
+def human_readable_size(n):
+    if n >= 1e9:
+        return f"{n/1e9:.1f}G"
+    elif n >= 1e6:
+        return f"{n/1e6:.1f}M"
+    elif n >= 1e3:
+        return f"{n/1e3:.1f}k"
+    else:
+        return str(n)
+
 
 precision_to_bytes = {
     "FP32": 4,
@@ -60,13 +71,11 @@ for entry in benchmarks:
         continue
 
     runtime_s = entry["real_time"] * time_unit_to_seconds(entry.get("time_unit","ns"))
-    norm_runtime = runtime_s / (n**2) * 1e9
+    norm_runtime = runtime_s / (n) * 1e9
 
     # bytes moved for bandwidth
     precision = name.split("/")[3]
     bytes_per_element = precision_to_bytes.get(precision, 4)
-    bytes_moved = n**2 * bytes_per_element
-
 
     if precision == "FP8":
         # extract block size from token "Bxx"
@@ -77,15 +86,13 @@ for entry in benchmarks:
 
         # FP8: total = N*N*1  +  2*N  +  4*N/BlockSize  +  N*N
         bytes_moved = (
-            n * n        # FP8 values (1 byte each)
-            + 2 * n      # per-row scale (2 bytes per row)
-            + 4* (4 * n) / block_size   # quant params (4 bytes per block)
-            + 4* 2 * n * n / block_size / block_size     # dequant output
+            2*n        # FP8 values (1 byte each)
+            + 4* (4 * n) / block_size   # block scales and biases
         )
 
     else:
         # default behavior for FP16/FP32
-        bytes_moved = n * n * bytes_per_element+2*n*bytes_per_element
+        bytes_moved = 2*n*bytes_per_element
     
     bandwidth_gbps = bytes_moved / runtime_s / 1e9  # GB/s
 
@@ -123,6 +130,20 @@ def plot_violin(data_dict, baseline_dict, ylabel, filename_suffix, log_x=True, l
     for op_type, b_groups in data_dict.items():
         for b, lines in b_groups.items():
             plt.figure(figsize=(12,6))
+
+            # gather all N values for this B group
+            all_n = set()
+
+            # baseline
+            if baseline_line_name in baseline_dict.get(op_type, {}):
+                for n in baseline_dict[op_type][baseline_line_name]:
+                    all_n.add(n)
+
+            # other lines
+            for line_name, n_dict in lines.items():
+                all_n.update(n_dict.keys())
+
+            all_n = sorted(all_n)  # final x positions
 
             # baseline
             if baseline_line_name in baseline_dict.get(op_type, {}):
@@ -185,17 +206,21 @@ def plot_violin(data_dict, baseline_dict, ylabel, filename_suffix, log_x=True, l
                 plt.xscale("log", base=2)
             if log_y:
                 plt.yscale("log", base=10)
-            plt.xlabel("Matrix size N")
+            n_keys = sorted(n_dict.keys())
+            plt.xlabel("Vector size N (elements)")
             plt.ylabel(ylabel)
-            plt.title(f"{op_type} {ylabel} (B={b})")
+            plt.title(f"Vector Dot Product Multiplication {ylabel} (B={b})")
             plt.grid(True, which="both", ls="--", alpha=0.4)
             ax = plt.gca()
-            ax.get_xaxis().set_major_formatter(ScalarFormatter())
+            ax.set_xticks(all_n)
+            ax.set_xticklabels([human_readable_size(n) for n in all_n])
             ax.get_yaxis().set_major_formatter(ScalarFormatter())
             plt.tight_layout()
             plt.savefig(f"{op_type}_{filename_suffix}_{b}.svg", bbox_inches='tight')
             plt.close()
+            print("Saving figure to", f"{op_type}_{filename_suffix}_{b}.svg")
+
 
 # ---------- generate plots ----------
-plot_violin(data_runtime, baseline_runtime, "Normalized runtime (total ns / N^2)", "normalized_runtime")
+plot_violin(data_runtime, baseline_runtime, "Normalized runtime (total ns / N)", "normalized_runtime")
 plot_violin(data_bw, baseline_bw, "Bandwidth (GB/s)", "bandwidth", log_x=True, log_y=False)
