@@ -291,7 +291,7 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
         ->ArgNames({"N"})                                          \
         ->Apply(ApplyMatVecSizes)
 
-#define REGISTER_FP8_MATVEC_BENCH_REDUCED(BLOCK, MODE, LABEL)              \
+#define REGISTER_FP8_MATVEC_BENCH_REDUCED(BLOCK, MODE, LABEL)      \
     BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, BLOCK, MODE)      \
         ->Name("Tensor/CUDA/Matrix_Vector/FP8/" LABEL "/B" #BLOCK) \
         ->ArgNames({"N"})                                          \
@@ -304,9 +304,10 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
 
 #define REGISTER_MATVEC_MODE(MODE, LABEL)       \
     REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL); \
-    REGISTER_FP8_MATVEC_BENCH(64, MODE, LABEL)
+    REGISTER_FP8_MATVEC_BENCH(64, MODE, LABEL); \
+    REGISTER_FP8_MATVEC_BENCH(128, MODE, LABEL)
 
-#define REGISTER_MATVEC_MODE_LARGE_BLOCK(MODE, LABEL)       \
+#define REGISTER_MATVEC_MODE_LARGE_BLOCK(MODE, LABEL) \
     REGISTER_FP8_MATVEC_BENCH(128, MODE, LABEL);
 
 #define REGISTER_MATVEC_MODE_REDUCED(MODE, LABEL)       \
@@ -324,13 +325,11 @@ BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
     ->ArgNames({"N"})
     ->Apply(ApplyDotSizes);
 
-// REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
-// REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
-// REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_REDUCTION, "CUDA_Reduction");
-// REGISTER_MATVEC_MODE(bfp::KernelMode::CUBLAS, "CUDA_DecodeEncode");
-
-REGISTER_MATVEC_MODE_LARGE_BLOCK(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
-REGISTER_MATVEC_MODE_LARGE_BLOCK(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_REDUCTION, "CUDA_Reduction");
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUBLAS, "CUDA_DecodeEncode");
+REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
 BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
     ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
