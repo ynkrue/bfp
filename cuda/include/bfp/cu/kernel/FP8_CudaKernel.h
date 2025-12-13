@@ -242,14 +242,15 @@ namespace bfp::cu::kernel
                      float* x_biases,
                      int ldx) override
         {
-            (void)m;
-            (void)n;
-            (void)alpha;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)ldx;
-            BFP_UNREACHABLE();
+            (void)ldx; // contiguous assumption
+            if (m == 0 || n == 0)
+                return;
+            const std::size_t total = m * n;
+            l1::launchScaleKernel<BlockSize>(
+                total,
+                x_scales,
+                x_biases,
+                alpha);
         }
 
         void axpy2D(std::size_t m, std::size_t n,
@@ -261,18 +262,20 @@ namespace bfp::cu::kernel
                     float* y_scales,
                     float* y_biases, int ldy) override
         {
-            (void)m;
-            (void)n;
-            (void)alpha;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)lda;
-            (void)y_elements;
-            (void)y_scales;
-            (void)y_biases;
+            (void)lda; // contiguous assumption
             (void)ldy;
-            BFP_UNREACHABLE();
+            if (m == 0 || n == 0)
+                return;
+            const std::size_t total = m * n;
+            l1::launchAxpyKernel<BlockSize>(
+                total,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                alpha);
         }
 
         void copy2D(std::size_t m, std::size_t n,
@@ -283,17 +286,19 @@ namespace bfp::cu::kernel
                     float* y_scales,
                     float* y_biases, int ldy) override
         {
-            (void)m;
-            (void)n;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)lda;
-            (void)y_elements;
-            (void)y_scales;
-            (void)y_biases;
+            (void)lda; // contiguous assumption
             (void)ldy;
-            BFP_UNREACHABLE();
+            if (m == 0 || n == 0)
+                return;
+            const std::size_t total = m * n;
+            l1::launchCopyKernel<BlockSize>(
+                total,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases);
         }
 
         void swap2D(std::size_t m, std::size_t n,
@@ -304,17 +309,19 @@ namespace bfp::cu::kernel
                     float* y_scales,
                     float* y_biases, int ldy) override
         {
-            (void)m;
-            (void)n;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)lda;
-            (void)y_elements;
-            (void)y_scales;
-            (void)y_biases;
+            (void)lda; // contiguous assumption
             (void)ldy;
-            BFP_UNREACHABLE();
+            if (m == 0 || n == 0)
+                return;
+            const std::size_t total = m * n;
+            l1::launchSwapKernel<BlockSize>(
+                total,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases);
         }
     };
 

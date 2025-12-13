@@ -1,12 +1,13 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/cuda_utils.cuh"
-#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
 // Baseline manual GEMV:
 // - One tensor block per CTA; threads walk rows within the block.
 // - Accumulation is FP32 with atomic adds into the output vector.
-// - No alpha/beta handling yet; requantisation is a simple encode step.
+// - Alpha applied inside the kernel; beta is ignored for now.
+// - Quantisation/encoding is handled by the caller.
+// - This is a plain matvec (no full BLAS GEMV semantics beyond the multiply/add).
 // - Tail handling relies on BlockSize divisibility (guarded by BlockSize >= 32).
 
 namespace bfp::cu::kernel::manual
@@ -27,15 +28,16 @@ namespace bfp::cu::kernel::manual
                                      const float* alpha,
                                      const f8* A_elements,
                                      const float* A_scales,
-                                     const float* A_biases, int lda,
+                                     const float* A_biases,
                                      const f8* x_elements,
                                      const float* x_scales,
                                      const float* x_biases,
                                      const float* beta,
                                      float* result)
     {
-        const std::size_t blocks_dim_m = m / BlockSize;
-
+        (void)m;
+        (void)n;
+        (void)beta;
         // Tensor blocks in row-major order
         const std::size_t A_tblock_index = blockIdx.x * gridDim.y + blockIdx.y;
         const std::size_t col_tblock = blockIdx.x; // column of tensor block (matches x block)
@@ -61,7 +63,7 @@ namespace bfp::cu::kernel::manual
             sum += aVal * xVal;
         }
         // Accumulate across blocks affecting the same output row
-        atomicAdd(&result[global_row], sum);
+        atomicAdd(&result[global_row], (*alpha) * sum);
     }
 
     template<int BlockSize>
@@ -70,19 +72,14 @@ namespace bfp::cu::kernel::manual
                                 const float* alpha,
                                 const Float8_E4M3* A_elements,
                                 const float* A_scales,
-                                const float* A_biases, int lda,
+                                const float* A_biases,
                                 const Float8_E4M3* x_elements,
                                 const float* x_scales,
-                                const float* x_biases, int incx,
+                                const float* x_biases,
                                 const float* beta,
-                                Float8_E4M3* y_elements,
-                                float* y_scales,
-                                float* y_biases, int incy)
+                                float* result)
     {
         (void)trans;
-        (void)incx;
-        (void)incy;
-        (void)alpha;
         (void)beta;
 
         if constexpr (BlockSize >= 32)
@@ -93,32 +90,20 @@ namespace bfp::cu::kernel::manual
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(blocks_dim_n, blocks_dim_m);
 
-            float* result = nullptr;
-            BFP_CUDA_CHECK(cudaMalloc(&result, m * sizeof(float)));
-            BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
-
             GEMVKernelManual<BlockSize><<<gridDim, blockDim>>>(
                 m, n,
                 alpha,
-                detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
+                detail::toDevicePtr(A_elements), A_scales, A_biases,
                 detail::toDevicePtr(x_elements), x_scales, x_biases,
                 beta, result);
 
-            // TODO: Also apply alpha/beta semantics and optional requantisation of result.
-            bfp::cu::quantization::launchEncodeKernel<BlockSize>(
-                m, result,
-                y_scales,
-                y_biases,
-                detail::toDevicePtr(y_elements));
-
-            BFP_CUDA_CHECK(cudaFree(result));
             BFP_CUDA_CHECK(cudaGetLastError());
         }
     }
 
     // ====================================================== TEMPLATE ======================================================
 #define INSTANTIATE_MANUAL_GEMV(BLOCK_SIZE)                                                                                                             \
-    template void launchGEMVKernelManual<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int);
+    template void launchGEMVKernelManual<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, const float*, float*);
 
     INSTANTIATE_MANUAL_GEMV(2)
     INSTANTIATE_MANUAL_GEMV(4)

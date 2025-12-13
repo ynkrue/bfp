@@ -11,7 +11,6 @@
 #include "bfp/kernel/FP8_ManualKernel.h"
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
-//#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
@@ -58,7 +57,6 @@ namespace bfp
             case MANUAL:
             case ACCUMULATE:
             case VECTORISE:
-            case ALTERNATIVE:
                 return true;
             default:
                 return false;

@@ -1,13 +1,12 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
 #include "bfp/cu/cuda_utils.cuh"
-#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
 // Balanced GEMV:
 // - Increases work per thread (`ElementsPerThread`) to overlap math with memory.
 // - Two cases: threads cover fractions or multiples of a tensor block (case1/case2).
 // - Accumulation is FP32 with atomic adds into a temporary FP32 vector.
-// - Alpha/beta and requantisation remain TODOs; output is encoded after accumulation.
+// - Alpha applied in-kernel; beta ignored for now. Requantisation is handled by the caller.
 namespace bfp::cu::kernel::balance
 {
     // ========================================================= GEMV =========================================================
@@ -27,13 +26,16 @@ namespace bfp::cu::kernel::balance
                                                    const float* alpha,
                                                    const f8* A_elements,
                                                    const float* A_scales,
-                                                   const float* A_biases, int lda,
+                                                   const float* A_biases,
                                                    const f8* x_elements,
                                                    const float* x_scales,
                                                    const float* x_biases,
                                                    const float* beta,
                                                    float* result)
     {
+        (void)m;
+        (void)n;
+        (void)beta;
 
         //assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
         constexpr int tBlocks_per_thread = ElementsPerThread / BlockSize;
@@ -73,7 +75,7 @@ namespace bfp::cu::kernel::balance
             }
             // Add atimicly  into the correct output positions for this row-block
         }
-        atomicAdd(&result[res_base + threadIdx.y], sum);
+        atomicAdd(&result[res_base + threadIdx.y], (*alpha) * sum);
     }
 
 
@@ -89,13 +91,16 @@ namespace bfp::cu::kernel::balance
                                                    const float* alpha,
                                                    const f8* A_elements,
                                                    const float* A_scales,
-                                                   const float* A_biases, int lda,
+                                                   const float* A_biases,
                                                    const f8* x_elements,
                                                    const float* x_scales,
                                                    const float* x_biases,
                                                    const float* beta,
                                                    float* result)
     {
+        (void)m;
+        (void)n;
+        (void)beta;
 
         //assume that ElementsPerThread is smaller than BlockSize
         constexpr int cuBlocks_per_tBlock = BlockSize / ElementsPerThread;
@@ -132,7 +137,7 @@ namespace bfp::cu::kernel::balance
         }
         const std::size_t res_base = blockIdx.y * blockDim.y;
         // Add atomically into the correct output positions for this row-block
-        atomicAdd(&result[res_base + threadIdx.y], sum);
+        atomicAdd(&result[res_base + threadIdx.y], (*alpha) * sum);
     }
 
     template<int BlockSize, int ElementsPerThread>
@@ -141,21 +146,18 @@ namespace bfp::cu::kernel::balance
                                 const float* alpha,
                                 const Float8_E4M3* A_elements,
                                 const float* A_scales,
-                                const float* A_biases, int lda,
+                                const float* A_biases,
                                 const Float8_E4M3* x_elements,
                                 const float* x_scales,
-                                const float* x_biases, int incx,
+                                const float* x_biases,
                                 const float* beta,
-                                Float8_E4M3* y_elements,
-                                float* y_scales,
-                                float* y_biases, int incy)
+                                float* result)
     {
+        (void)trans;
 
       // Just ignore too small blocksizes
         if constexpr (BlockSize >= 16)
         {
-
-            //TODO: use y
 
             const std::size_t grid_dim_y = m / BlockSize;
             const std::size_t grid_dim_x = n / ElementsPerThread;
@@ -185,50 +187,29 @@ namespace bfp::cu::kernel::balance
             // cudaMemsetAsync(y_biases, 1, m / BlockSize * sizeof(float), stream);
             // cudaMemsetAsync(y_scales, 0, m / BlockSize * sizeof(float), stream);
             // cudaMemsetAsync(y_elements, 0, m * sizeof(Float8_E4M3), stream);
-            float* result = nullptr;
-            // allocate vector to hold result y (length = m, number of rows)
-            BFP_CUDA_CHECK(cudaMalloc(&result, m * sizeof(float)));
-            // initialize to zero so atomicAdds accumulate from 0
-            BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
 
             //Multiple threads per block
             if constexpr (ElementsPerThread <= BlockSize) {
                 static_assert(BlockSize % ElementsPerThread == 0, "BlockSize must be multiple of ElementsPerThread");
                 GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
-                m, n,
-                alpha,
-                detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
-                detail::toDevicePtr(x_elements), x_scales, x_biases,
-                beta, result);
+                    m, n,
+                    alpha,
+                    detail::toDevicePtr(A_elements), A_scales, A_biases,
+                    detail::toDevicePtr(x_elements), x_scales, x_biases,
+                    beta,
+                    result);
             } else {
                 static_assert(ElementsPerThread % BlockSize == 0, "ElementsPerThread must be a multiple of BlockSize");
                 GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
-                m, n,
-                alpha,
-                detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
-                detail::toDevicePtr(x_elements), x_scales, x_biases,
-                beta, result);
+                    m, n,
+                    alpha,
+                    detail::toDevicePtr(A_elements), A_scales, A_biases,
+                    detail::toDevicePtr(x_elements), x_scales, x_biases,
+                    beta,
+                    result);
             }
 
             BFP_CUDA_CHECK(cudaGetLastError());
-
-#if 0
-            // Debug helper so we can quickly inspect the intermediate result without re-writing host-side dumps.
-            float* h_result = static_cast<float*>(malloc(m * sizeof(float)));
-            cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
-            free(h_result);
-#endif
-
-            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
-                                                                y_scales,
-                                                                y_biases,
-                                                                detail::toDevicePtr(y_elements));
-
-            BFP_CUDA_CHECK(cudaFree(result));
-
-            BFP_CUDA_CHECK(cudaGetLastError());
-            // TODO: also use alpha and beta
-            // TODO: requantisation of result
 
         } else {
             assert(false && "BlockSize too small for GEMV kernel!");
@@ -236,7 +217,7 @@ namespace bfp::cu::kernel::balance
     }
 
 #define INSTANTIATE_BALANCED_GEMV(BLOCK_SIZE)                                                                                                             \
-    template void launchGEMVKernelBalanced<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int); \
+    template void launchGEMVKernelBalanced<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, const float*, float*); \
 
     INSTANTIATE_BALANCED_GEMV(2)
     INSTANTIATE_BALANCED_GEMV(4)

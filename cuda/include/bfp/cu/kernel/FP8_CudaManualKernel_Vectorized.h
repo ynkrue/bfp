@@ -6,12 +6,13 @@
  *
  * Builds on the manual/balanced variants by loading/storing FP8 values as
  * `__nv_fp8x4_e4m3` packs where alignment allows, reducing memory transactions
- * and instruction count. Accumulation remains in FP32. A persistent device
- * buffer is used for dot results to avoid per-call allocations.
+ * and instruction count. Accumulation remains in FP32. Persistent device
+ * buffers back dot/GEMV results to avoid per-call allocations.
  */
 
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
+#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 #include "bfp/cu/cuda_utils.cuh"
 
@@ -40,14 +41,12 @@ namespace bfp::cu::kernel
                                         const float* alpha,
                                         const Float8_E4M3* A_elements,
                                         const float* A_scales,
-                                        const float* A_biases, int lda,
+                                        const float* A_biases,
                                         const Float8_E4M3* x_elements,
                                         const float* x_scales,
-                                        const float* x_biases, int incx,
+                                        const float* x_biases,
                                         const float* beta,
-                                        Float8_E4M3* y_elements,
-                                        float* y_scales,
-                                        float* y_biases, int incy);
+                                        float* scratch_result);
     }
 
     /**
@@ -59,20 +58,32 @@ namespace bfp::cu::kernel
     public:
         CudaManualKernelFloat8_Vectorized()
         {
-            BFP_CUDA_CHECK(cudaMalloc(&d_result_, sizeof(float)));
+            BFP_CUDA_CHECK(cudaMalloc(&d_result_dot_, sizeof(float)));
         }
-        ~CudaManualKernelFloat8_Vectorized()
+        ~CudaManualKernelFloat8_Vectorized() override
         {
-            if (d_result_)
+            if (d_result_dot_)
             {
-                cudaError_t err = cudaFree(d_result_);
-                if (err == cudaErrorCudartUnloading)
+                cudaError_t status = cudaFree(d_result_dot_);
+                if (status == cudaErrorCudartUnloading)
                 {
                     (void)cudaGetLastError();
                 }
                 else
                 {
-                    BFP_CUDA_CHECK(err);
+                    BFP_CUDA_CHECK(status);
+                }
+            }
+            if (d_result_gemv_)
+            {
+                cudaError_t status = cudaFree(d_result_gemv_);
+                if (status == cudaErrorCudartUnloading)
+                {
+                    (void)cudaGetLastError();
+                }
+                else
+                {
+                    BFP_CUDA_CHECK(status);
                 }
             }
         }
@@ -89,7 +100,7 @@ namespace bfp::cu::kernel
         {
             (void)incx;
             (void)incy;
-            BFP_CUDA_CHECK(cudaMemset(d_result_, 0, sizeof(float)));
+            BFP_CUDA_CHECK(cudaMemset(d_result_dot_, 0, sizeof(float)));
 
             vec::launchDOTKernelVec<BlockSize>(n,
                                                x_elements,
@@ -98,10 +109,10 @@ namespace bfp::cu::kernel
                                                y_elements,
                                                y_scales,
                                                y_biases,
-                                               d_result_);
+                                               d_result_dot_);
 
             BFP_CUDA_CHECK(cudaMemcpy(result,
-                                      d_result_,
+                                      d_result_dot_,
                                       sizeof(float),
                                       cudaMemcpyDeviceToHost));
         }
@@ -143,23 +154,61 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
+            // Plain matvec: alpha applied in kernel; beta/y accumulation handled on host side.
+            (void)lda;
+            (void)incx;
+            (void)incy;
+
+            ensureGemvScratch(m);
+            BFP_CUDA_CHECK(cudaMemset(d_result_gemv_, 0, m * sizeof(float)));
+
             vec::launchGEMVKernelVectorized<BlockSize, 32>(trans,
-                                                                            m, n,
-                                                                            alpha,
-                                                                            A_elements,
-                                                                            A_scales,
-                                                                            A_biases, lda,
-                                                                            x_elements,
-                                                                            x_scales,
-                                                                            x_biases, incx,
-                                                                            beta,
-                                                                            y_elements,
-                                                                            y_scales,
-                                                                            y_biases, incy);
+                                                            m, n,
+                                                            alpha,
+                                                            A_elements,
+                                                            A_scales,
+                                                            A_biases,
+                                                            x_elements,
+                                                            x_scales,
+                                                            x_biases,
+                                                            beta,
+                                                            d_result_gemv_);
+
+            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m,
+                                                                 d_result_gemv_,
+                                                                 y_scales,
+                                                                 y_biases,
+                                                                 detail::toDevicePtr(y_elements));
+
+            BFP_CUDA_CHECK(cudaGetLastError());
         }
 
     private:
-        float* d_result_ = nullptr;
+        float* d_result_dot_ = nullptr;
+        float* d_result_gemv_ = nullptr;
+        std::size_t d_result_gemv_capacity_ = 0;
+
+        void ensureGemvScratch(std::size_t m)
+        {
+            if (d_result_gemv_capacity_ >= m)
+            {
+                return;
+            }
+            if (d_result_gemv_)
+            {
+                cudaError_t status = cudaFree(d_result_gemv_);
+                if (status == cudaErrorCudartUnloading)
+                {
+                    (void)cudaGetLastError();
+                }
+                else
+                {
+                    BFP_CUDA_CHECK(status);
+                }
+            }
+            d_result_gemv_capacity_ = m;
+            BFP_CUDA_CHECK(cudaMalloc(&d_result_gemv_, m * sizeof(float)));
+        }
     };
 
 } // namespace bfp::cu::kernel
