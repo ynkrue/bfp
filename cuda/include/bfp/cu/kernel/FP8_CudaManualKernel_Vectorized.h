@@ -36,6 +36,16 @@ namespace bfp::cu::kernel
                                 float* result);
 
         template<int BlockSize, int ElementsPerThread>
+        void launchAxpyKernelVec(std::size_t n,
+                                 const Float8_E4M3* x_elements,
+                                 const float* x_scales,
+                                 const float* x_biases,
+                                 Float8_E4M3* y_elements,
+                                 float* y_scales,
+                                 float* y_biases,
+                                 const float* alpha);
+
+        template<int BlockSize, int ElementsPerThread>
         void launchGEMVKernelVectorized(bfp::kernel::KernelMatOp trans,
                                         std::size_t m, std::size_t n,
                                         const float* alpha,
@@ -181,6 +191,28 @@ namespace bfp::cu::kernel
                                                                  detail::toDevicePtr(y_elements));
 
             BFP_CUDA_CHECK(cudaGetLastError());
+        }
+
+        void axpy(std::size_t n,
+                  const float* alpha,
+                  const Float8_E4M3* x_elements,
+                  const float* x_scales,
+                  const float* x_biases, int incx,
+                  Float8_E4M3* y_elements,
+                  float* y_scales,
+                  float* y_biases, int incy) override final
+        {
+            (void)incx;
+            (void)incy;
+            vec::launchAxpyKernelVec<BlockSize, 32>(
+                n,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                alpha);
         }
 
     private:

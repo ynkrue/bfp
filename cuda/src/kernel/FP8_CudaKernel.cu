@@ -59,19 +59,22 @@ namespace bfp::cu::kernel::l1
                 const float scale_y = y_scales[tensorBlock];
                 const float bias_y = y_biases[tensorBlock];
 
-                y_biases[tensorBlock] = bias_y + (*alpha) * bias_x;
+                const float new_bias = bias_y + (*alpha) * bias_x;
+                if (lane == 0)
+                {
+                    y_biases[tensorBlock] = new_bias;
+                }
 
                 for (std::size_t local = lane; local < BlockSize; local += WARP_SIZE)
                 {
                     const std::size_t idx = blockStart + local;
                     if (idx < n)
                     {
-                        // Placeholder for requantization path.
-                        (void)scale_x;
-                        (void)scale_y;
-                        (void)bias_y;
-                        (void)y_elements;
-                        (void)x_elements;
+                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
+                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
+                        const float updated = y_val + (*alpha) * x_val;
+                        const float normalized = (updated - new_bias) / scale_y;
+                        y_elements[idx] = static_cast<f8>(normalized);
                     }
                 }
             }
@@ -298,3 +301,151 @@ namespace bfp::cu::kernel::l1
 
 #undef INSTANTIATE_L1
 } // namespace bfp::cu::kernel::l1
+
+namespace bfp::cu::kernel::vec
+{
+    using cu::THREADS_PER_BLOCK;
+    using cu::WARP_SIZE;
+    using kernel::detail::f8;
+    using kernel::detail::toDevicePtr;
+    using kernel::detail::toPackedDevicePtr;
+
+    __device__ inline float4 decode_fp8x4(const __nv_fp8x4_e4m3& pack, float scale, float bias)
+    {
+        const float4 raw = static_cast<float4>(pack);
+        return make_float4(__fmaf_rn(raw.x, scale, bias),
+                           __fmaf_rn(raw.y, scale, bias),
+                           __fmaf_rn(raw.z, scale, bias),
+                           __fmaf_rn(raw.w, scale, bias));
+    }
+
+    template<int BlockSize>
+    __global__ void axpyKernelVec(std::size_t tensorBlockCount,
+                                  std::size_t n,
+                                  const f8* __restrict__ x_elements,
+                                  const float* __restrict__ x_scales,
+                                  const float* __restrict__ x_biases,
+                                  f8* __restrict__ y_elements,
+                                  float* __restrict__ y_scales,
+                                  float* __restrict__ y_biases,
+                                  const float* __restrict__ alpha)
+    {
+        const std::size_t warpsPerCudaBlock = blockDim.x / WARP_SIZE;
+        const std::size_t warpId = threadIdx.x / WARP_SIZE;
+        const std::size_t lane = threadIdx.x & (WARP_SIZE - 1);
+        const std::size_t warpStride = gridDim.x * warpsPerCudaBlock;
+
+        for (std::size_t tensorBlock = blockIdx.x * warpsPerCudaBlock + warpId;
+             tensorBlock < tensorBlockCount;
+             tensorBlock += warpStride)
+        {
+            const std::size_t blockStart = tensorBlock * BlockSize;
+
+            const float scale_x = x_scales[tensorBlock];
+            const float bias_x = x_biases[tensorBlock];
+            const float scale_y = y_scales[tensorBlock];
+            const float bias_y = y_biases[tensorBlock];
+
+            const float new_bias = bias_y + (*alpha) * bias_x;
+            if (lane == 0)
+            {
+                y_biases[tensorBlock] = new_bias;
+            }
+
+            const __nv_fp8x4_e4m3* x_vec = reinterpret_cast<const __nv_fp8x4_e4m3*>(x_elements);
+            const __nv_fp8x4_e4m3* y_vec = reinterpret_cast<const __nv_fp8x4_e4m3*>(y_elements);
+            f8* y_scalar = y_elements;
+
+            if constexpr (BlockSize % 4 == 0)
+            {
+                const std::size_t pack_count = BlockSize / 4;
+                for (std::size_t localPack = lane; localPack < pack_count; localPack += WARP_SIZE)
+                {
+                    const std::size_t elem_base = blockStart + localPack * 4;
+                    if (elem_base >= n)
+                        continue;
+
+                    const std::size_t vec_idx = elem_base / 4;
+                    const float4 x_dec = decode_fp8x4(x_vec[vec_idx], scale_x, bias_x);
+                    const float4 y_dec = decode_fp8x4(y_vec[vec_idx], scale_y, bias_y);
+
+                    const float4 updated = make_float4(y_dec.x + (*alpha) * x_dec.x,
+                                                       y_dec.y + (*alpha) * x_dec.y,
+                                                       y_dec.z + (*alpha) * x_dec.z,
+                                                       y_dec.w + (*alpha) * x_dec.w);
+                    const float4 normalized = make_float4((updated.x - new_bias) / scale_y,
+                                                          (updated.y - new_bias) / scale_y,
+                                                          (updated.z - new_bias) / scale_y,
+                                                          (updated.w - new_bias) / scale_y);
+
+                    if (elem_base + 0 < n) y_scalar[elem_base + 0] = static_cast<f8>(normalized.x);
+                    if (elem_base + 1 < n) y_scalar[elem_base + 1] = static_cast<f8>(normalized.y);
+                    if (elem_base + 2 < n) y_scalar[elem_base + 2] = static_cast<f8>(normalized.z);
+                    if (elem_base + 3 < n) y_scalar[elem_base + 3] = static_cast<f8>(normalized.w);
+                }
+            }
+            else
+            {
+                for (std::size_t local = lane; local < BlockSize; local += WARP_SIZE)
+                {
+                    const std::size_t idx = blockStart + local;
+                    if (idx < n)
+                    {
+                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
+                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
+                        const float updated = y_val + (*alpha) * x_val;
+                        const float normalized = (updated - new_bias) / scale_y;
+                        y_scalar[idx] = static_cast<f8>(normalized);
+                    }
+                }
+            }
+        }
+        __syncthreads();
+    }
+
+    template<int BlockSize, int ElementsPerThread>
+    void launchAxpyKernelVec(std::size_t n,
+                             const Float8_E4M3* x_elements,
+                             const float* x_scales,
+                             const float* x_biases,
+                             Float8_E4M3* y_elements,
+                             float* y_scales,
+                             float* y_biases,
+                             const float* alpha)
+    {
+        (void)ElementsPerThread; // symmetry with GEMV signature
+        if (n == 0)
+            return;
+
+        const std::size_t tensorBlocks = (n + BlockSize - 1) / BlockSize;
+        const std::size_t warpsPerCudaBlock = THREADS_PER_BLOCK / WARP_SIZE;
+        const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
+
+        axpyKernelVec<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK>>>(
+            tensorBlocks,
+            n,
+            toDevicePtr(x_elements),
+            x_scales,
+            x_biases,
+            toDevicePtr(y_elements),
+            y_scales,
+            y_biases,
+            alpha);
+
+        BFP_CUDA_CHECK(cudaGetLastError());
+    }
+
+#define INSTANTIATE_VECTORIZED_AXPY(BLOCK_SIZE, EPT) \
+    template void launchAxpyKernelVec<BLOCK_SIZE, EPT>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*);
+
+    INSTANTIATE_VECTORIZED_AXPY(2, 32)
+    INSTANTIATE_VECTORIZED_AXPY(4, 32)
+    INSTANTIATE_VECTORIZED_AXPY(8, 32)
+    INSTANTIATE_VECTORIZED_AXPY(16, 32)
+    INSTANTIATE_VECTORIZED_AXPY(32, 32)
+    INSTANTIATE_VECTORIZED_AXPY(64, 32)
+    INSTANTIATE_VECTORIZED_AXPY(128, 32)
+    INSTANTIATE_VECTORIZED_AXPY(256, 32)
+
+#undef INSTANTIATE_VECTORIZED_AXPY
+} // namespace bfp::cu::kernel::vec
