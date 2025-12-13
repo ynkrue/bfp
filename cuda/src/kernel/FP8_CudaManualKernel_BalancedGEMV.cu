@@ -3,6 +3,11 @@
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
+// Balanced GEMV:
+// - Increases work per thread (`ElementsPerThread`) to overlap math with memory.
+// - Two cases: threads cover fractions or multiples of a tensor block (case1/case2).
+// - Accumulation is FP32 with atomic adds into a temporary FP32 vector.
+// - Alpha/beta and requantisation remain TODOs; output is encoded after accumulation.
 namespace bfp::cu::kernel::balance
 {
     // ========================================================= GEMV =========================================================
@@ -230,17 +235,17 @@ namespace bfp::cu::kernel::balance
         }
     }
 
-#define INSTANTIATE_BALANCE(BLOCK_SIZE)                                                                                                             \
+#define INSTANTIATE_BALANCED_GEMV(BLOCK_SIZE)                                                                                                             \
     template void launchGEMVKernelBalanced<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int); \
 
-    INSTANTIATE_BALANCE(2)
-    INSTANTIATE_BALANCE(4)
-    INSTANTIATE_BALANCE(8)
-    INSTANTIATE_BALANCE(16)
-    INSTANTIATE_BALANCE(32)
-    INSTANTIATE_BALANCE(64)
-    INSTANTIATE_BALANCE(128)
-    INSTANTIATE_BALANCE(256)
+    INSTANTIATE_BALANCED_GEMV(2)
+    INSTANTIATE_BALANCED_GEMV(4)
+    INSTANTIATE_BALANCED_GEMV(8)
+    INSTANTIATE_BALANCED_GEMV(16)
+    INSTANTIATE_BALANCED_GEMV(32)
+    INSTANTIATE_BALANCED_GEMV(64)
+    INSTANTIATE_BALANCED_GEMV(128)
+    INSTANTIATE_BALANCED_GEMV(256)
 
-#undef INSTANTIATE_BALANCE
+#undef INSTANTIATE_BALANCED_GEMV
 }

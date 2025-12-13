@@ -3,6 +3,11 @@
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
+// Vectorized GEMV:
+// - Uses fp8x4 loads for the vector operand; tensor blocks are still decoded per-lane.
+// - float4 helpers fuse scale/bias into FP32 values before accumulation.
+// - Accumulation is FP32 with atomic adds; output is encoded after accumulation.
+// - Alpha/beta handling is still TODO; relies on block-size divisibility for alignment.
 namespace bfp::cu::kernel::vec
 {
     // ========================================================= GEMV =========================================================
@@ -198,17 +203,17 @@ namespace bfp::cu::kernel::vec
         }
     }
 
-#define INSTANTIATE_VECTORIZE(BLOCK_SIZE, EPT) \
+#define INSTANTIATE_VECTORIZED_GEMV(BLOCK_SIZE, EPT) \
     template void launchGEMVKernelVectorized<BLOCK_SIZE, EPT>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int);
 
-    INSTANTIATE_VECTORIZE(2, 32)
-    INSTANTIATE_VECTORIZE(4, 32)
-    INSTANTIATE_VECTORIZE(8, 32)
-    INSTANTIATE_VECTORIZE(16, 32)
-    INSTANTIATE_VECTORIZE(32, 32)
-    INSTANTIATE_VECTORIZE(64, 32)
-    INSTANTIATE_VECTORIZE(128, 32)
-    INSTANTIATE_VECTORIZE(256, 32)
+    INSTANTIATE_VECTORIZED_GEMV(2, 32)
+    INSTANTIATE_VECTORIZED_GEMV(4, 32)
+    INSTANTIATE_VECTORIZED_GEMV(8, 32)
+    INSTANTIATE_VECTORIZED_GEMV(16, 32)
+    INSTANTIATE_VECTORIZED_GEMV(32, 32)
+    INSTANTIATE_VECTORIZED_GEMV(64, 32)
+    INSTANTIATE_VECTORIZED_GEMV(128, 32)
+    INSTANTIATE_VECTORIZED_GEMV(256, 32)
 
-#undef INSTANTIATE_BALANCE
+#undef INSTANTIATE_VECTORIZED_GEMV
 }
