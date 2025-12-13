@@ -1,5 +1,15 @@
 #pragma once
 
+/**
+ * @file FP8_CudaManualKernel_Vectorized.h
+ * @brief Vectorized FP8 kernels using FP8x4 loads and warp-level reductions.
+ *
+ * Builds on the manual/balanced variants by loading/storing FP8 values as
+ * `__nv_fp8x4_e4m3` packs where alignment allows, reducing memory transactions
+ * and instruction count. Accumulation remains in FP32. A persistent device
+ * buffer is used for dot results to avoid per-call allocations.
+ */
+
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
 #include "bfp/utils.h"
@@ -40,8 +50,11 @@ namespace bfp::cu::kernel
                                         float* y_biases, int incy);
     }
 
+    /**
+     * @brief Vectorized FP8 kernel leveraging FP8x4 memory ops and shared scale/bias caching.
+     */
     template<int BlockSize>
-    class CudaManualKernelFloat8_Vectorized : public CudaKernelFloat8<BlockSize>
+    class CudaManualKernelFloat8_Vectorized final : public CudaKernelFloat8<BlockSize>
     {
     public:
         CudaManualKernelFloat8_Vectorized()

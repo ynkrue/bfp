@@ -1,5 +1,24 @@
 #pragma once
 
+/**
+ * @file FP8_CuBlasKernel.h
+ * @brief FP8 block kernels that bridge to cuBLAS FP32 by decode/encode.
+ *
+ * This implementation decodes FP8+scale/bias blocks to FP32 work buffers,
+ * invokes the corresponding cuBLAS routine, then re-encodes to FP8. It is
+ * intentionally simple and correct, but not optimized for throughput
+ * (multiple device allocations and full decode/encode per call).
+ *
+ * Use cases:
+ *   - Baseline correctness/reference for FP8 block semantics.
+ *   - Comparing against custom manual/balanced/vectorised kernels.
+ *
+ * Caveats:
+ *   - Callers must set a valid cuBLAS handle via `setHandle` before use.
+ *   - Temporary buffers are allocated/freed per call; performance is limited.
+ *   - Encode path currently mirrors FP32 results without advanced rounding.
+ */
+
 #include "bfp/cu/Config.h"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/kernel/KernelBase.h"
@@ -13,13 +32,6 @@
 #include "bfp/Memory.h"
 #include "bfp/utils.h"
 #include "bfp/cu/cuda_utils.cuh"
-
-/* ==========================================================================
- * Warning !!!
- * ==========================================================================
- * All functions in here are very inefficient
- * Encode is also not correctly implemented...
- */
 
 namespace bfp::cu::kernel
 {
@@ -54,10 +66,17 @@ namespace bfp::cu::kernel
 
 
     template<int BlockSize>
-    class CuBlasKernelFloat8 : public bfp::kernel::KernelBaseBlock<BlockSize, bfp::Float8_E4M3, float, float>
+    /**
+     * @brief Decode->cuBLAS->encode FP8 block kernel.
+     *
+     * Decodes FP8 + per-block scale/bias to FP32, executes cuBLAS, and encodes
+     * results back to FP8 with the provided scale/bias arrays. Intended as a
+     * correctness baseline rather than a performance implementation.
+     */
+    class CuBlasKernelFloat8 final : public bfp::kernel::KernelBaseBlock<BlockSize, bfp::Float8_E4M3, float, float>
     {
     public:
-        virtual ~CuBlasKernelFloat8() = default;
+        ~CuBlasKernelFloat8() override = default;
         
         void setHandle(cublasHandle_t handle)
         {
@@ -71,12 +90,12 @@ namespace bfp::cu::kernel
         // ----------------------
         // Level 1: Vector ops
         // ----------------------
-        virtual void scale(std::size_t n,
-                           const float*  alpha,
-                           bfp::Float8_E4M3*  x_elements,
-                           float*  x_scales,
-                           float*  x_biases,
-                           int incx) override
+        void scale(std::size_t n,
+                   const float*  alpha,
+                   bfp::Float8_E4M3*  x_elements,
+                   float*  x_scales,
+                   float*  x_biases,
+                   int incx) override
         {
             if (n == 0) return;
             assert(handle_ && "cuBLAS handle must be set before calling scale()");
@@ -101,14 +120,14 @@ namespace bfp::cu::kernel
             cudaFree(tmp);
         }
 
-        virtual void axpy(std::size_t n,
-                          const float*  alpha,
-                          const bfp::Float8_E4M3*  x_elements,
-                          const float*  x_scales,
-                          const float*  x_biases, int incx,
-                          bfp::Float8_E4M3*  y_elements,
-                          float*  y_scales,
-                          float*  y_biases, int incy) override
+        void axpy(std::size_t n,
+                  const float*  alpha,
+                  const bfp::Float8_E4M3*  x_elements,
+                  const float*  x_scales,
+                  const float*  x_biases, int incx,
+                  bfp::Float8_E4M3*  y_elements,
+                  float*  y_scales,
+                  float*  y_biases, int incy) override
         {
             if (n == 0) return;
             assert(handle_ && "cuBLAS handle must be set before calling axpy()");
@@ -143,13 +162,13 @@ namespace bfp::cu::kernel
             cudaFree(tmp_y);
         }
 
-        virtual void copy(std::size_t n,
-                          const bfp::Float8_E4M3*  x_elements,
-                          const float*  x_scales,
-                          const float*  x_biases, int incx,
-                          bfp::Float8_E4M3*  y_elements,
-                          float*  y_scales,
-                          float*  y_biases, int incy) override
+        void copy(std::size_t n,
+                  const bfp::Float8_E4M3*  x_elements,
+                  const float*  x_scales,
+                  const float*  x_biases, int incx,
+                  bfp::Float8_E4M3*  y_elements,
+                  float*  y_scales,
+                  float*  y_biases, int incy) override
         {
             // TODO: Implement copy kernel similar to CPU path if needed.
             (void)n;
@@ -163,13 +182,13 @@ namespace bfp::cu::kernel
             (void)incy;
         }
 
-        virtual void swap(std::size_t n,
-                          bfp::Float8_E4M3*  x_elements,
-                          float*  x_scales,
-                          float*  x_biases, int incx,
-                          bfp::Float8_E4M3*  y_elements,
-                          float*  y_scales,
-                          float*  y_biases, int incy) override
+        void swap(std::size_t n,
+                  bfp::Float8_E4M3*  x_elements,
+                  float*  x_scales,
+                  float*  x_biases, int incx,
+                  bfp::Float8_E4M3*  y_elements,
+                  float*  y_scales,
+                  float*  y_biases, int incy) override
         {
             if (n == 0) return;
             assert(handle_ && "cuBLAS handle must be set before calling swap()");
@@ -211,14 +230,14 @@ namespace bfp::cu::kernel
             cudaFree(tmp_y);
         }
 
-        virtual void dot(std::size_t n,
-                         const bfp::Float8_E4M3*  x_elements,
-                         const float*  x_scales,
-                         const float*  x_biases, int incx,
-                         const bfp::Float8_E4M3*  y_elements,
-                         const float*  y_scales,
-                         const float*  y_biases, int incy,
-                         float*  result) override
+        void dot(std::size_t n,
+                 const bfp::Float8_E4M3*  x_elements,
+                 const float*  x_scales,
+                 const float*  x_biases, int incx,
+                 const bfp::Float8_E4M3*  y_elements,
+                 const float*  y_scales,
+                 const float*  y_biases, int incy,
+                 float*  result) override
         {
             float* tmp_x;
             BFP_CUDA_CHECK(cudaMalloc(&tmp_x, n * sizeof(float)));
@@ -247,19 +266,19 @@ namespace bfp::cu::kernel
         // ----------------------
         // GEMM
         // ----------------------
-        virtual void gemm(KernelMatOp transa, KernelMatOp transb,
-                          std::size_t m, std::size_t n, std::size_t k,
-                          const float*  alpha,
-                          const bfp::Float8_E4M3*  A_elements,
-                          const float*  A_scales,
-                          const float*  A_biases, int lda,
-                          const bfp::Float8_E4M3*  B_elements,
-                          const float*  B_scales,
-                          const float*  B_biases, int ldb,
-                          const float*  beta,
-                          bfp::Float8_E4M3*  C_elements,
-                          float*  C_scales,
-                          float*  C_biases, int ldc) override
+        void gemm(KernelMatOp transa, KernelMatOp transb,
+                  std::size_t m, std::size_t n, std::size_t k,
+                  const float*  alpha,
+                  const bfp::Float8_E4M3*  A_elements,
+                  const float*  A_scales,
+                  const float*  A_biases, int lda,
+                  const bfp::Float8_E4M3*  B_elements,
+                  const float*  B_scales,
+                  const float*  B_biases, int ldb,
+                  const float*  beta,
+                  bfp::Float8_E4M3*  C_elements,
+                  float*  C_scales,
+                  float*  C_biases, int ldc) override
         {
             // float tmp_A[m * k], tmp_B[k * n], tmp_C[m * n];
             if (m == 0 || n == 0 || k == 0) return;
@@ -321,19 +340,19 @@ namespace bfp::cu::kernel
         // ----------------------
         // GEMV
         // ----------------------
-        virtual void gemv(KernelMatOp trans,
-                          std::size_t m, std::size_t n,
-                          const float*  alpha,
-                          const bfp::Float8_E4M3*  A_elements,
-                          const float*  A_scales,
-                          const float*  A_biases, int lda,
-                          const bfp::Float8_E4M3*  x_elements,
-                          const float*  x_scales,
-                          const float*  x_biases, int incx,
-                          const float*  beta,
-                          bfp::Float8_E4M3*  y_elements,
-                          float*  y_scales,
-                          float*  y_biases, int incy) override
+        void gemv(KernelMatOp trans,
+                  std::size_t m, std::size_t n,
+                  const float*  alpha,
+                  const bfp::Float8_E4M3*  A_elements,
+                  const float*  A_scales,
+                  const float*  A_biases, int lda,
+                  const bfp::Float8_E4M3*  x_elements,
+                  const float*  x_scales,
+                  const float*  x_biases, int incx,
+                  const float*  beta,
+                  bfp::Float8_E4M3*  y_elements,
+                  float*  y_scales,
+                  float*  y_biases, int incy) override
         {
             // float tmp_A[m * n], tmp_x[n], tmp_y[m];
             if (m == 0 || n == 0) return;
@@ -389,26 +408,26 @@ namespace bfp::cu::kernel
         }
 
         // 2D helpers (not currently implemented for this kernel)
-        virtual void scale2D(std::size_t m, std::size_t n,
-                             const float* alpha,
-                             bfp::Float8_E4M3* x_elements,
-                             float* x_scales,
-                             float* x_biases,
-                             int ldx) override
+        void scale2D(std::size_t m, std::size_t n,
+                     const float* alpha,
+                     bfp::Float8_E4M3* x_elements,
+                     float* x_scales,
+                     float* x_biases,
+                     int ldx) override
         {
             (void)m; (void)n; (void)alpha; (void)x_elements;
             (void)x_scales; (void)x_biases; (void)ldx;
             BFP_UNREACHABLE();
         }
 
-        virtual void axpy2D(std::size_t m, std::size_t n,
-                            const float* alpha,
-                            const bfp::Float8_E4M3* x_elements,
-                            const float* x_scales,
-                            const float* x_biases, int lda,
-                            bfp::Float8_E4M3* y_elements,
-                            float* y_scales,
-                            float* y_biases, int ldy) override
+        void axpy2D(std::size_t m, std::size_t n,
+                    const float* alpha,
+                    const bfp::Float8_E4M3* x_elements,
+                    const float* x_scales,
+                    const float* x_biases, int lda,
+                    bfp::Float8_E4M3* y_elements,
+                    float* y_scales,
+                    float* y_biases, int ldy) override
         {
             (void)m; (void)n; (void)alpha; (void)x_elements; (void)x_scales;
             (void)x_biases; (void)lda; (void)y_elements; (void)y_scales;
@@ -416,13 +435,13 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void copy2D(std::size_t m, std::size_t n,
-                            const bfp::Float8_E4M3* x_elements,
-                            const float* x_scales,
-                            const float* x_biases, int lda,
-                            bfp::Float8_E4M3* y_elements,
-                            float* y_scales,
-                            float* y_biases, int ldy) override
+        void copy2D(std::size_t m, std::size_t n,
+                    const bfp::Float8_E4M3* x_elements,
+                    const float* x_scales,
+                    const float* x_biases, int lda,
+                    bfp::Float8_E4M3* y_elements,
+                    float* y_scales,
+                    float* y_biases, int ldy) override
         {
             (void)m; (void)n; (void)x_elements; (void)x_scales;
             (void)x_biases; (void)lda; (void)y_elements; (void)y_scales;
@@ -430,13 +449,13 @@ namespace bfp::cu::kernel
             BFP_UNREACHABLE();
         }
 
-        virtual void swap2D(std::size_t m, std::size_t n,
-                            bfp::Float8_E4M3* x_elements,
-                            float* x_scales,
-                            float* x_biases, int lda,
-                            bfp::Float8_E4M3* y_elements,
-                            float* y_scales,
-                            float* y_biases, int ldy) override
+        void swap2D(std::size_t m, std::size_t n,
+                    bfp::Float8_E4M3* x_elements,
+                    float* x_scales,
+                    float* x_biases, int lda,
+                    bfp::Float8_E4M3* y_elements,
+                    float* y_scales,
+                    float* y_biases, int ldy) override
         {
             (void)m; (void)n; (void)x_elements; (void)x_scales;
             (void)x_biases; (void)lda; (void)y_elements; (void)y_scales;

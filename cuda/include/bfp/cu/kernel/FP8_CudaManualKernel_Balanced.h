@@ -1,5 +1,15 @@
 #pragma once
 
+/**
+ * @file FP8_CudaManualKernel_Balanced.h
+ * @brief Balanced FP8 kernels with increased work per thread.
+ *
+ * Compared to the manual variant, the balanced kernels assign more elements
+ * per thread to hide global-memory latency and overlap casting/conversion with
+ * outstanding loads. This trades some occupancy for better instruction/memory
+ * balance and reduced atomic pressure.
+ */
+
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
 #include "bfp/utils.h"
@@ -40,8 +50,14 @@ namespace bfp::cu::kernel
                              float* result);
     }
 
+    /**
+     * @brief Balanced FP8 kernel: more work per thread to hide latency.
+     *
+     * Uses the balanced DOT/GEMV launchers that stage more data per CTA to
+     * reduce atomics and improve occupancy/latency balance.
+     */
     template<int BlockSize, int ElementsPerThread = 32>
-    class CudaManualKernelFloat8_Balanced : public CudaKernelFloat8<BlockSize>
+    class CudaManualKernelFloat8_Balanced final : public CudaKernelFloat8<BlockSize>
     {
     public:
         ~CudaManualKernelFloat8_Balanced() override = default;

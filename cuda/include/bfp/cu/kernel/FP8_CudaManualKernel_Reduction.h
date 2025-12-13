@@ -1,5 +1,14 @@
 #pragma once
 
+/**
+ * @file FP8_CudaManualKernel_Reduction.h
+ * @brief Reduction-oriented FP8 kernels (CTA-level reductions).
+ *
+ * Provides GEMV implementations that emphasise reduction efficiency (fewer
+ * atomics, warp-level reductions) while keeping the manual blockwise
+ * quantization semantics.
+ */
+
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
@@ -31,8 +40,11 @@ namespace bfp::cu::kernel
                                               float* y_biases, int incy);
     }
 
+    /**
+     * @brief Reduction-focused FP8 kernel (CTA-level reductions).
+     */
     template<int BlockSize>
-    class CudaManualKernelFloat8_Reduction : public CudaKernelFloat8<BlockSize>
+    class CudaManualKernelFloat8_Reduction final : public CudaKernelFloat8<BlockSize>
     {
     public:
         ~CudaManualKernelFloat8_Reduction() override = default;

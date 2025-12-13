@@ -1,5 +1,22 @@
 #pragma once
 
+/**
+ * @file FP8_CudaManualKernel.h
+ * @brief Naïve/manual CUDA FP8 block kernels.
+ *
+ * This kernel family maps roughly one element (or a small pack) per thread with
+ * straightforward memory access, focusing on correctness and simplicity. It is
+ * the first step in the optimisation ladder:
+ *   - Manual (this file): simple mapping, minimal tuning; watch for bank
+ *     conflicts/warp divergence but no heavy latency hiding.
+ *   - Balanced: increase work per thread to overlap math and memory latency.
+ *   - Vectorized: use FP8x4 vector loads/stores and wider math where alignment
+ *     permits.
+ *
+ * The manual variant currently allocates a temporary result buffer per dot call
+ * and uses the default stream; callers should be aware of the overhead.
+ */
+
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/cu/kernel/FP8_CudaKernel.h"
 #include "bfp/cu/quantization/FP8_QuantizationKernels.h"
@@ -40,8 +57,15 @@ namespace bfp::cu::kernel
                                     float* y_biases, int incy);
     }
 
+    /**
+     * @brief Baseline manual FP8 kernel (simple mapping, minimal tuning).
+     *
+     * Intended as the starting point before balanced/vectorised variants. Uses
+     * per-call temporary allocation for dot and launches custom GEMV kernels
+     * that operate on FP8 elements plus FP32 scale/bias.
+     */
     template<int BlockSize>
-    class CudaManualKernelFloat8 : public CudaKernelFloat8<BlockSize>
+    class CudaManualKernelFloat8 final : public CudaKernelFloat8<BlockSize>
     {
     public:
         ~CudaManualKernelFloat8() override = default;
