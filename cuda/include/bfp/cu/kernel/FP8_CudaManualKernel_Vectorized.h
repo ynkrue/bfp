@@ -215,6 +215,33 @@ namespace bfp::cu::kernel
                 alpha);
         }
 
+        void axpy2D(std::size_t m, std::size_t n,
+                    const float* alpha,
+                    const Float8_E4M3* x_elements,
+                    const float* x_scales,
+                    const float* x_biases, int lda,
+                    Float8_E4M3* y_elements,
+                    float* y_scales,
+                    float* y_biases, int ldy) override final
+        {
+            (void)lda; // contiguous assumption
+            (void)ldy;
+            const std::size_t total = m * n;
+            if (total == 0)
+            {
+                return;
+            }
+            vec::launchAxpyKernelVec<BlockSize, 32>(
+                total,
+                x_elements,
+                x_scales,
+                x_biases,
+                y_elements,
+                y_scales,
+                y_biases,
+                alpha);
+        }
+
     private:
         float* d_result_dot_ = nullptr;
         float* d_result_gemv_ = nullptr;
