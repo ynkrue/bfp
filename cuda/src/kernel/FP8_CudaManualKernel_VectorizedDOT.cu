@@ -26,7 +26,7 @@ namespace bfp::cu::kernel::vec
         static_cast<std::size_t>(THREADS_PER_BLOCK) * kElementsPerThreadVec;
 
     template<int BlockSize>
-    __global__ void dotKernDOTKernelVectorized(std::size_t n,
+    __global__ void DOTKernelVectorized(std::size_t n,
                                const __nv_fp8x4_e4m3* __restrict__ x_elements,
                                const float* __restrict__ x_scales,
                                const float* __restrict__ x_biases,

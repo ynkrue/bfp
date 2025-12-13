@@ -15,7 +15,6 @@
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Reduction.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
 #endif
 
@@ -36,12 +35,10 @@ namespace bfp
         MANUAL,
         ACCUMULATE,
         VECTORISE,
-        ALTERNATIVE,
 #if BFP_CUDA_ENABLED
         CUBLAS,
         CUDA_MANUAL,
         CUDA_BALANCED,
-        CUDA_REDUCTION,
         CUDA_VECTORISE
 #endif
     };
@@ -114,9 +111,6 @@ namespace bfp
                 return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
             case (VECTORISE):
                 return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
-            // case (ALTERNATIVE):
-            // TODO: Not currently implmented
-            //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
 #if BFP_CUDA_ENABLED
             case (CUBLAS):
             {
@@ -132,8 +126,6 @@ namespace bfp
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8_Balanced<BlockSize>>();
             case (CUDA_VECTORISE):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>();
-            case (CUDA_REDUCTION):
-                return std::make_unique<cu::kernel::CudaManualKernelFloat8_Reduction<BlockSize>>();
 #endif
             default:
                 return std::make_unique<kernel::CBlasKernelFloat8<BlockSize>>();
