@@ -30,10 +30,10 @@ namespace
 
     constexpr std::array<int, 3> kDotBlockSizes{16, 32, 64};
     constexpr std::array<int, 2> kMatVecBlockSizes{32, 64};
-    constexpr int kMatVecRangeMin = int64_t{1} << 13;
+    constexpr int kMatVecRangeMin = int64_t{1} << 10;
     constexpr int kMatVecRangeMax = int64_t{1} << 18;
-    constexpr int kMatVecRangeMaxReduced = int64_t{1} << 17;
-    constexpr int64_t kDotRangeMin = int64_t{1} << 19;
+    constexpr int kMatVecRangeMaxReduced = int64_t{1} << 15;
+    constexpr int64_t kDotRangeMin = int64_t{1} << 22;
     constexpr int64_t kDotRangeMax = int64_t{1} << 30;
 
     template<typename BlockTensor>

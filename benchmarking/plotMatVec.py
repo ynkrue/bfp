@@ -5,7 +5,7 @@ from collections import defaultdict
 import matplotlib.colors as mcolors
 import numpy as np
 
-json_path = "output/outMatVec_2.json"
+json_path = "output/outMatVec.json"
 baseline_line_name = "FP32_CuBlas"  # as per extract_line_name()
 
 # ---------- helper functions ----------
