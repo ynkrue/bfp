@@ -204,14 +204,15 @@ namespace bfp::cu::kernel
                              float* x_biases,
                              int ldx) override
         {
-            (void)m;
-            (void)n;
-            (void)alpha;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)ldx;
-            BFP_UNREACHABLE();
+            (void)ldx; // unused
+            if (m == 0 || n == 0)
+                return;
+            const std::size_t total = m * n;
+            l1::launchScaleKernel<BlockSize>(
+                total,
+                x_scales,
+                x_biases,
+                alpha);
         }
 
         virtual void axpy2D(std::size_t m, std::size_t n,
@@ -223,16 +224,7 @@ namespace bfp::cu::kernel
                             float* y_scales,
                             float* y_biases, int ldy) override
         {
-            (void)m;
-            (void)n;
-            (void)alpha;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)lda;
-            (void)y_elements;
-            (void)y_scales;
-            (void)y_biases;
+            (void)lda; // unused
             (void)ldy;
             BFP_UNREACHABLE();
         }
@@ -245,15 +237,7 @@ namespace bfp::cu::kernel
                             float* y_scales,
                             float* y_biases, int ldy) override
         {
-            (void)m;
-            (void)n;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)lda;
-            (void)y_elements;
-            (void)y_scales;
-            (void)y_biases;
+            (void)lda; // unused
             (void)ldy;
             BFP_UNREACHABLE();
         }
@@ -266,15 +250,7 @@ namespace bfp::cu::kernel
                             float* y_scales,
                             float* y_biases, int ldy) override
         {
-            (void)m;
-            (void)n;
-            (void)x_elements;
-            (void)x_scales;
-            (void)x_biases;
-            (void)lda;
-            (void)y_elements;
-            (void)y_scales;
-            (void)y_biases;
+            (void)lda; // unused
             (void)ldy;
             BFP_UNREACHABLE();
         }
