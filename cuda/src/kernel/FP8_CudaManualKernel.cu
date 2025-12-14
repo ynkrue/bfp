@@ -251,9 +251,9 @@ namespace bfp::cu::kernel::manual
             dim3 gridDim(blocks_dim_n, blocks_dim_m);
 
             float* result = nullptr;
-            cudaMalloc(&result, n * sizeof(float)); // allocate vector to hold result y
+            cudaMalloc(&result, m * sizeof(float)); // allocate vector to hold result y
 
-	    cudaMemset(result, 0, n * sizeof(float));
+	    cudaMemset(result, 0, m * sizeof(float));
 
             // TODO: initalise result to y, if alpha is not 0
 

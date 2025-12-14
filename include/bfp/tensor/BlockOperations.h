@@ -11,7 +11,7 @@
 #include "bfp/kernel/FP8_ManualKernel.h"
 #include "bfp/kernel/FP8_ManualKernel_Accumulate.h"
 #include "bfp/kernel/FP8_ManualKernel_Vectorised.h"
-//#include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
+// #include "bfp/kernel/FP8_ManualKernel_Vectorised_Alternative.h"
 #if BFP_CUDA_ENABLED
 #include "bfp/cu/kernel/FP8_CudaManualKernel.h"
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Balanced.h"
@@ -114,9 +114,9 @@ namespace bfp
                 return std::make_unique<kernel::ManualKernelFloat8_Accumulate<BlockSize>>();
             case (VECTORISE):
                 return std::make_unique<kernel::ManualKernelFloat8_Vectorised<BlockSize>>();
-            // case (ALTERNATIVE):
-            // TODO: Not currently implmented
-            //return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
+                // case (ALTERNATIVE):
+                // TODO: Not currently implmented
+                // return std::make_unique<kernel::ManualKernelFloat8_Vectorised_Alternative<BlockSize>>();
 #if BFP_CUDA_ENABLED
             case (CUBLAS):
             {
@@ -255,6 +255,40 @@ namespace bfp
     }
 
     // ==================== VECTOR OPERATORS ====================
+    // scale x = alpha * x
+    template<int BlockSize>
+    inline void scale(float alpha, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
+    {
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
+        kernel.scale((int)x.size(),
+                     &alpha,
+                     x.elements(), x.scales(), x.biases(), 1);
+    }
+
+    // axpy
+    template<int BlockSize>
+    inline void axpy(const float alpha, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& y) noexcept
+    {
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
+        kernel.axpy((int)x.size(),
+                    &alpha,
+                    x.elements(), x.scales(), x.biases(), 1,
+                    y.elements(), y.scales(), y.biases(), 1);
+    }
+
+    template<int BlockSize>
+
+    // copy
+    inline void copy(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& y) noexcept
+    {
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
+        kernel.copy((int)x.size(),
+                    x.elements(), x.scales(), x.biases(), 1,
+                    y.elements(), y.scales(), y.biases(), 1);
+    }
 
     // x = alpha * x
     template<int BlockSize>
