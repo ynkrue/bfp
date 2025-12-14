@@ -40,7 +40,7 @@ namespace bfp::cu::kernel
                                         float* y_biases, int incy);
     }
 
-    template<int BlockSize>
+    template<int BlockSize, int ElementsPerThread = 32>
     class CudaManualKernelFloat8_Vectorized : public CudaKernelFloat8<BlockSize>
     {
     public:
@@ -130,19 +130,19 @@ namespace bfp::cu::kernel
                   float* y_scales,
                   float* y_biases, int incy) override final
         {
-            vec::launchGEMVKernelVectorized<BlockSize, 32>(trans,
-                                                                            m, n,
-                                                                            alpha,
-                                                                            A_elements,
-                                                                            A_scales,
-                                                                            A_biases, lda,
-                                                                            x_elements,
-                                                                            x_scales,
-                                                                            x_biases, incx,
-                                                                            beta,
-                                                                            y_elements,
-                                                                            y_scales,
-                                                                            y_biases, incy);
+            vec::launchGEMVKernelVectorized<BlockSize, ElementsPerThread>(trans,
+                                                           m, n,
+                                                           alpha,
+                                                           A_elements,
+                                                           A_scales,
+                                                           A_biases, lda,
+                                                           x_elements,
+                                                           x_scales,
+                                                           x_biases, incx,
+                                                           beta,
+                                                           y_elements,
+                                                           y_scales,
+                                                           y_biases, incy);
         }
 
     private:

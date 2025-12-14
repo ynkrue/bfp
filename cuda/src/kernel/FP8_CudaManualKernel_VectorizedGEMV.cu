@@ -33,6 +33,68 @@ namespace bfp::cu::kernel::vec
         sum.w = __fmaf_rn(a.w, s, sum.w);
     }
 
+    template<int BlockSize, int ElementsPerThread = DEFAULT_EPT> // TODO wichtig, this template stuff is sketchy!
+    __global__ void GEMVKernelManualVectorized_case2(std::size_t m, std::size_t n,
+                                                     const float* alpha,
+                                                     const f8* A_elements,
+                                                     const float* A_scales,
+                                                     const float* A_biases, int lda,
+                                                     const f8* x_elements,
+                                                     const float* x_scales,
+                                                     const float* x_biases,
+                                                     const float* beta,
+                                                     float* result)
+    {
+
+        // assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
+        constexpr int tBlocks_per_thread = ElementsPerThread / BlockSize;
+
+        // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
+
+        const std::size_t res_base = blockIdx.y * blockDim.y;
+        float sum = 0.f;
+        for (int tblock = 0; tblock < tBlocks_per_thread; ++tblock)
+        {
+
+            /* Tensor Blocks in Row Major */
+            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread * gridDim.y + tblock * gridDim.y + blockIdx.y;
+
+            /* Tensor Blocks in Col Major */
+            // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
+
+            const std::size_t col_tblock = blockIdx.x * tBlocks_per_thread + tblock; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
+
+            const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
+
+            /* read tensor block scale and bias for A and x */
+            const float scaleA = A_scales[A_tblock_index];
+            const float biasA = A_biases[A_tblock_index];
+
+            const float scalex = static_cast<float>(x_scales[col_tblock]);
+            const float biasx = static_cast<float>(x_biases[col_tblock]);
+
+            const std::size_t vec_base = col_tblock * BlockSize;
+
+            // Assume column major inside tensor blocks.
+            for (std::size_t col = 0; col < BlockSize; col += 4)
+            {
+                const float aVal0 = __fmaf_rn(static_cast<float>(A_elements[A_cuBlock_base + col * BlockSize + threadIdx.y]), scaleA, biasA);
+                const float aVal1 = __fmaf_rn(static_cast<float>(A_elements[A_cuBlock_base + (col + 1) * BlockSize + threadIdx.y]), scaleA, biasA);
+                const float aVal2 = __fmaf_rn(static_cast<float>(A_elements[A_cuBlock_base + (col + 2) * BlockSize + threadIdx.y]), scaleA, biasA);
+                const float aVal3 = __fmaf_rn(static_cast<float>(A_elements[A_cuBlock_base + (col + 3) * BlockSize + threadIdx.y]), scaleA, biasA);
+
+                const float4 x_raw = static_cast<float4>(x_elements[vec_base + (col / 4)]);
+                const float4 xVal = float4_fma_with_constants(x_raw, scalex, biasx);
+
+                sum += xVal.x * aVal0;
+                sum += xVal.y * aVal1;
+                sum += xVal.z * aVal2;
+                sum += xVal.w * aVal3;
+            }
+        }
+        atomicAdd(&result[res_base + threadIdx.y], sum);
+    }
+
     /**
      * @brief Manual naive matrix-vector multiplication y = Ax.
      *
@@ -171,6 +233,16 @@ namespace bfp::cu::kernel::vec
                     packed_x, x_scales, x_biases,
                     beta, result);
             }
+            else
+            {
+                static_assert(ElementsPerThread % BlockSize == 0, "ElementsPerThread must be a multiple of BlockSize");
+                GEMVKernelManualVectorized_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
+                    m, n,
+                    alpha,
+                    detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
+                    packed_x, x_scales, x_biases,
+                    beta, result);
+            }
 
             BFP_CUDA_CHECK(cudaGetLastError());
 
@@ -209,6 +281,33 @@ namespace bfp::cu::kernel::vec
     INSTANTIATE_VECTORIZE(64, 32)
     INSTANTIATE_VECTORIZE(128, 32)
     INSTANTIATE_VECTORIZE(256, 32)
+
+    INSTANTIATE_VECTORIZE(2, 64)
+    INSTANTIATE_VECTORIZE(4, 64)
+    INSTANTIATE_VECTORIZE(8, 64)
+    INSTANTIATE_VECTORIZE(16, 64)
+    INSTANTIATE_VECTORIZE(32, 64)
+    INSTANTIATE_VECTORIZE(64, 64)
+    INSTANTIATE_VECTORIZE(128, 64)
+    INSTANTIATE_VECTORIZE(256, 64)
+
+    INSTANTIATE_VECTORIZE(2, 128)
+    INSTANTIATE_VECTORIZE(4, 128)
+    INSTANTIATE_VECTORIZE(8, 128)
+    INSTANTIATE_VECTORIZE(16, 128)
+    INSTANTIATE_VECTORIZE(32, 128)
+    INSTANTIATE_VECTORIZE(64, 128)
+    INSTANTIATE_VECTORIZE(128, 128)
+    INSTANTIATE_VECTORIZE(256, 128)
+
+    INSTANTIATE_VECTORIZE(2, 256)
+    INSTANTIATE_VECTORIZE(4, 256)
+    INSTANTIATE_VECTORIZE(8, 256)
+    INSTANTIATE_VECTORIZE(16, 256)
+    INSTANTIATE_VECTORIZE(32, 256)
+    INSTANTIATE_VECTORIZE(64, 256)
+    INSTANTIATE_VECTORIZE(128, 256)
+    INSTANTIATE_VECTORIZE(256, 256)
 
 #undef INSTANTIATE_BALANCE
 }
