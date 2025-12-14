@@ -109,7 +109,7 @@ namespace bfp::cu::quantization
             float invScale = 1.0f;
             if (laneId == 0)
             {
-                const float scale = fmaxf(maxAbs * (1.f / 16.f), 1e-8f);
+                const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
                 invScale = 1.0f / scale;
@@ -197,14 +197,12 @@ namespace bfp::cu::quantization
             maxAbs = warpReduceMax(maxAbs, mask);
 
             // ---------- scale ----------
-            float invScale = 1.0f;
+            const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
+            const float invScale = 1.0f / scale;
             if (laneId == 0)
             {
-                const float scale = fmaxf(maxAbs * (1.f / 16.f), 1e-8f);
                 outScales[blockId] = scale;
-                invScale = 1.0f / scale;
             }
-            invScale = __shfl_sync(mask, invScale, 0);
 
             // ---------- quantize ----------
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
@@ -494,11 +492,11 @@ namespace bfp::cu::quantization
                             float* biases,
                             bfp::Float8_E4M3* elements)
     {
-      launchEncodeKernel<BlockSize>(n,
-                           in,
-                           scales,
-                           biases,
-                           reinterpret_cast<f8*>(elements));
+        launchEncodeKernel<BlockSize>(n,
+                                      in,
+                                      scales,
+                                      biases,
+                                      reinterpret_cast<f8*>(elements));
     }
 
     template<int BlockSize>
@@ -537,10 +535,10 @@ namespace bfp::cu::quantization
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-#define INSTANTIATE_FP8_QUANT(BLOCK_SIZE)                                                                     \
-    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*); \
-    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*);             \
-    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, bfp::Float8_E4M3*);             \
+#define INSTANTIATE_FP8_QUANT(BLOCK_SIZE)                                                                       \
+    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*);   \
+    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*);               \
+    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, bfp::Float8_E4M3*); \
     template void launchEncode2D<BLOCK_SIZE>(std::size_t, std::size_t, const float*, float*, float*, bfp::Float8_E4M3*);
 
     INSTANTIATE_FP8_QUANT(2)

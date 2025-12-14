@@ -25,7 +25,7 @@ namespace
     using FloatMat = bfp::Matrix<float>;
 
     static std::mt19937 gen(42);
-    static std::uniform_real_distribution<float> distrib(-16.0f, 16.0f);
+    static std::uniform_real_distribution<float> distrib(-0.5f, 0.5f);
 
     constexpr int kCGRangeMin = 512;
     constexpr int kCGRangeMax = 4096;
@@ -93,6 +93,19 @@ namespace
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
 
+    template<typename BasicTensor>
+    void copyBasicDeviceToHost(const BasicTensor& device, BasicTensor& host)
+    {
+        ASSERT_EQ(host.size(), device.size());
+        const std::size_t elemBytes = host.size() * sizeof(float);
+
+        BFP_CUDA_CHECK(cudaMemcpy(host.data(),
+                                  device.data(),
+                                  elemBytes,
+                                  cudaMemcpyDeviceToHost));
+        BFP_CUDA_CHECK(cudaDeviceSynchronize());
+    }
+
     float computeRelativeL2(const FloatVec& a,
                             const FloatVec& b)
     {
@@ -125,12 +138,24 @@ namespace
     {
         const size_t N = A.rows();
 
+        FloatMat L(N, N);
+        // Create a random lower-triangular matrix L
+        for (size_t i = 0; i < N; ++i)
+            for (size_t j = 0; j <= i; ++j)
+                L(i, j) = distrib(gen);
+
+        // Symmetrize: A = L*L^T + N*I (add diagonal for stability)
         for (size_t i = 0; i < N; ++i)
         {
-            for (size_t j = 0; j < N; ++j)
+            for (size_t j = i; j < N; ++j)
             {
-                A(i, j) = distrib(gen);
+                float sum = 0.0f;
+                for (size_t k = 0; k <= std::min(i, j); ++k)
+                    sum += L(i, k) * L(j, k);
+                A(i, j) = sum;
+                A(j, i) = sum; // symmetry
             }
+            A(i, i) += float(N); // ensure positive definiteness
         }
     }
 
@@ -176,6 +201,15 @@ namespace
         A_block = A_fp32;
         b_block = b;
 
+        BlockVec<BlockSize> b_block_host(N); // blocked RHS
+        FloatVec b_host(N);                  // normal RHS
+        copyDeviceToHost(b_block, b_block_host);
+        copyBasicDeviceToHost(b, b_host);
+
+        // Compute error against FP32 reference
+        float errInitalRHS = computeRelativeL2Error<BlockSize>(b_block_host, b_host);
+        state.counters["L2_error_initalRHS"] = errInitalRHS;
+
         bfp::setKernelMode(Mode);
 
         for (auto _ : state)
@@ -205,6 +239,9 @@ namespace
                 rsold = rsnew;
             }
 
+            double res_norm = sqrt(r.dot(r));
+            printf("Residual norm = %e\n", res_norm);
+
             cudaDeviceSynchronize();
 
             benchmark::DoNotOptimize(x_block);
@@ -214,8 +251,11 @@ namespace
 
         state.SetItemsProcessed(state.iterations() * N * N * 2);
 
+        BlockVec<BlockSize> x_block_host(N); // solution
+        copyDeviceToHost(x_block, x_block_host);
+
         // Compute error against FP32 reference
-        float err = computeRelativeL2Error<BlockSize>(x_block, x_ref);
+        float err = computeRelativeL2Error<BlockSize>(x_block_host, x_ref_host);
         state.counters["L2_error"] = err;
 
         bfp::setKernelMode(bfp::KernelMode::BLAS);
@@ -275,12 +315,19 @@ namespace
                 rsold = rsnew;
             }
 
+            double res_norm = sqrt(r.dot(r));
+            printf("Residual norm = %e\n", res_norm);
+
             cudaDeviceSynchronize();
             benchmark::DoNotOptimize(x);
         }
 
         state.SetItemsProcessed(state.iterations() * N * N * 2);
-        float err = computeRelativeL2(x, x_ref);
+
+        FloatVec x_host(N); // solution
+        copyBasicDeviceToHost(x, x_host);
+
+        float err = computeRelativeL2(x_host, hostX_ref);
         state.counters["L2_error"] = err;
 
         bfp::setKernelMode(bfp::KernelMode::BLAS);
