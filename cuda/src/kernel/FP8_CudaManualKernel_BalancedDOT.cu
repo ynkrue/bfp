@@ -8,7 +8,7 @@ namespace bfp::cu::kernel::balance
     using bfp::cu::WARP_SIZE;
     using bfp::cu::ElementsPerThreadConfig;
 
-    inline constexpr int kElementsPerThread = ElementsPerThreadConfig::balanced_dot;
+    inline constexpr int kDotElementsPerThread = ElementsPerThreadConfig::balanced_dot;
 
     /**
      * @brief Manual naive block vector dot product.
@@ -33,12 +33,12 @@ namespace bfp::cu::kernel::balance
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * kElementsPerThread + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (std::size_t j = 0; j < kElementsPerThread; ++j) {
+        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -77,12 +77,12 @@ namespace bfp::cu::kernel::balance
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * kElementsPerThread + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (std::size_t j = 0; j < kElementsPerThread; ++j) {
+        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -123,12 +123,12 @@ namespace bfp::cu::kernel::balance
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * kElementsPerThread + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
 
         float val = 0.0f;
 
         #pragma unroll
-        for (std::size_t j = 0; j < kElementsPerThread; ++j) {
+        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -164,7 +164,7 @@ namespace bfp::cu::kernel::balance
         if (n == 0) return;
         
         // define gpu layout
-        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * kElementsPerThread - 1) / (THREADS_PER_BLOCK * kElementsPerThread); // number of cuda thread blocks
+        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * kDotElementsPerThread - 1) / (THREADS_PER_BLOCK * kDotElementsPerThread); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes>>>(n,

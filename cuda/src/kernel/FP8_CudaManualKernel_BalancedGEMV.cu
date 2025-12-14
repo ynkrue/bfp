@@ -17,7 +17,7 @@ namespace bfp::cu::kernel::balance
     
      //ATENTION: This is barely ever used, case 1 is more common
      
-    template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>  //TODO wichtig, this template stuff is sketchy!
+    template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread>  //TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,

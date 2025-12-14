@@ -4,4 +4,4 @@
 #SBATCH --ntasks=1
 #SBATCH --exclusive
 
-./build/test/bfp-bench --benchmark_filter=Tensor/CUDA/Matrix_Vector/* --benchmark_format=json > output/outMatVec.json --benchmark_repetitions=10
+srun /home/yrfenach/uni/dphpc-bfp/build/test/bfp-bench --benchmark_filter=Tensor/CUDA/Matrix_Vector/* --benchmark_format=json > output/outMatVec.json --benchmark_repetitions=1

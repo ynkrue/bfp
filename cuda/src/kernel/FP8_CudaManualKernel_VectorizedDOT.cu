@@ -12,8 +12,8 @@ namespace bfp::cu::kernel::vec
     inline constexpr int kVecPackWidth = 4;
     static_assert(ElementsPerThreadConfig::vectorized_dot > 0, "vectorized_dot must be positive");
     static_assert((ElementsPerThreadConfig::vectorized_dot % kVecPackWidth) == 0, "vectorized_dot must be a multiple of the vector width (4)");
-    inline constexpr int kElementsPerThreadDot = ElementsPerThreadConfig::vectorized_dot;
-    inline constexpr int kPacksPerThread = kElementsPerThreadDot / kVecPackWidth;
+    inline constexpr int kDotElementsPerThread = ElementsPerThreadConfig::vectorized_dot;
+    inline constexpr int kPacksPerThread = kDotElementsPerThread / kVecPackWidth;
     inline constexpr std::size_t kElementsPerThreadVec =
         static_cast<std::size_t>(kPacksPerThread) * kVecPackWidth;
     inline constexpr std::size_t kThreadPackStride =
