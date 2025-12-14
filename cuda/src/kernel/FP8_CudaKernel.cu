@@ -435,17 +435,17 @@ namespace bfp::cu::kernel::vec
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-#define INSTANTIATE_VECTORIZED_AXPY(BLOCK_SIZE, EPT) \
-    template void launchAxpyKernelVec<BLOCK_SIZE, EPT>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*);
+#define INSTANTIATE_VECTORIZED_AXPY(BLOCK_SIZE) \
+    template void launchAxpyKernelVec<BLOCK_SIZE, bfp::cu::ElementsPerThreadConfig::vectorized_gemv>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*);
 
-    INSTANTIATE_VECTORIZED_AXPY(2, 32)
-    INSTANTIATE_VECTORIZED_AXPY(4, 32)
-    INSTANTIATE_VECTORIZED_AXPY(8, 32)
-    INSTANTIATE_VECTORIZED_AXPY(16, 32)
-    INSTANTIATE_VECTORIZED_AXPY(32, 32)
-    INSTANTIATE_VECTORIZED_AXPY(64, 32)
-    INSTANTIATE_VECTORIZED_AXPY(128, 32)
-    INSTANTIATE_VECTORIZED_AXPY(256, 32)
+    INSTANTIATE_VECTORIZED_AXPY(2)
+    INSTANTIATE_VECTORIZED_AXPY(4)
+    INSTANTIATE_VECTORIZED_AXPY(8)
+    INSTANTIATE_VECTORIZED_AXPY(16)
+    INSTANTIATE_VECTORIZED_AXPY(32)
+    INSTANTIATE_VECTORIZED_AXPY(64)
+    INSTANTIATE_VECTORIZED_AXPY(128)
+    INSTANTIATE_VECTORIZED_AXPY(256)
 
 #undef INSTANTIATE_VECTORIZED_AXPY
 } // namespace bfp::cu::kernel::vec

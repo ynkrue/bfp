@@ -24,6 +24,7 @@ namespace bfp::cu::kernel
 
     namespace vec
     {
+        inline constexpr int kGemvElementsPerThread = bfp::cu::ElementsPerThreadConfig::vectorized_gemv;
 
         template<int BlockSize>
         void launchDOTKernelVec(std::size_t n,
@@ -35,7 +36,7 @@ namespace bfp::cu::kernel
                                 const float* y_biases,
                                 float* result);
 
-        template<int BlockSize, int ElementsPerThread>
+        template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread>
         void launchAxpyKernelVec(std::size_t n,
                                  const Float8_E4M3* x_elements,
                                  const float* x_scales,
@@ -45,7 +46,7 @@ namespace bfp::cu::kernel
                                  float* y_biases,
                                  const float* alpha);
 
-        template<int BlockSize, int ElementsPerThread>
+        template<int BlockSize, int ElementsPerThread = vec::kGemvElementsPerThread>
         void launchGEMVKernelVectorized(bfp::kernel::KernelMatOp trans,
                                         std::size_t m, std::size_t n,
                                         const float* alpha,
@@ -59,11 +60,8 @@ namespace bfp::cu::kernel
                                         float* scratch_result);
     }
 
-    /**
-     * @brief Vectorized FP8 kernel leveraging FP8x4 memory ops and shared scale/bias caching.
-     */
-    template<int BlockSize>
-    class CudaManualKernelFloat8_Vectorized final : public CudaKernelFloat8<BlockSize>
+    template<int BlockSize, int ElementsPerThread = vec::kGemvElementsPerThread>
+    class CudaManualKernelFloat8_Vectorized : public CudaKernelFloat8<BlockSize>
     {
     public:
         CudaManualKernelFloat8_Vectorized()
@@ -172,7 +170,7 @@ namespace bfp::cu::kernel
             ensureGemvScratch(m);
             BFP_CUDA_CHECK(cudaMemset(d_result_gemv_, 0, m * sizeof(float)));
 
-            vec::launchGEMVKernelVectorized<BlockSize, 32>(trans,
+            vec::launchGEMVKernelVectorized<BlockSize, ElementsPerThread>(trans,
                                                             m, n,
                                                             alpha,
                                                             A_elements,
@@ -204,7 +202,7 @@ namespace bfp::cu::kernel
         {
             (void)incx;
             (void)incy;
-            vec::launchAxpyKernelVec<BlockSize, 32>(
+            vec::launchAxpyKernelVec<BlockSize, ElementsPerThread>(
                 n,
                 x_elements,
                 x_scales,
@@ -231,7 +229,7 @@ namespace bfp::cu::kernel
             {
                 return;
             }
-            vec::launchAxpyKernelVec<BlockSize, 32>(
+            vec::launchAxpyKernelVec<BlockSize, ElementsPerThread>(
                 total,
                 x_elements,
                 x_scales,

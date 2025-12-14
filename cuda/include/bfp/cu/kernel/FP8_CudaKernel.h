@@ -35,7 +35,6 @@
 
 namespace bfp::cu::kernel
 {
-    using cu::ELEMENTS_PER_THREAD;
     using cu::THREADS_PER_BLOCK;
     using cu::WARP_SIZE;
 

@@ -8,16 +8,16 @@
 // - Warp-level reductions minimize atomics; accumulation remains FP32.
 namespace bfp::cu::kernel::vec
 {
-    using bfp::cu::ELEMENTS_PER_THREAD;
+    using bfp::cu::ElementsPerThreadConfig;
     using bfp::cu::THREADS_PER_BLOCK;
     using bfp::cu::WARP_SIZE;
     using detail::f8;
 
     inline constexpr int kVecPackWidth = 4;
-    inline constexpr int kRawPacksPerThread = ELEMENTS_PER_THREAD / kVecPackWidth;
-    inline constexpr int kMaxPacksPerThread = 5;
-    inline constexpr int kPacksPerThread =
-        (kRawPacksPerThread <= 0) ? 1 : ((kRawPacksPerThread > kMaxPacksPerThread) ? kMaxPacksPerThread : kRawPacksPerThread);
+    static_assert(ElementsPerThreadConfig::vectorized_dot > 0, "vectorized_dot must be positive");
+    static_assert((ElementsPerThreadConfig::vectorized_dot % kVecPackWidth) == 0, "vectorized_dot must be a multiple of the vector width (4)");
+    inline constexpr int kDotElementsPerThread = ElementsPerThreadConfig::vectorized_dot;
+    inline constexpr int kPacksPerThread = kDotElementsPerThread / kVecPackWidth;
     inline constexpr std::size_t kElementsPerThreadVec =
         static_cast<std::size_t>(kPacksPerThread) * kVecPackWidth;
     inline constexpr std::size_t kThreadPackStride =

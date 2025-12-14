@@ -60,7 +60,6 @@ namespace bfp::cu::kernel
 
     using cu::THREADS_PER_BLOCK;
     using cu::WARP_SIZE;
-    using cu::ELEMENTS_PER_THREAD;
     using quantization::launchDecodeKernel;
     using quantization::launchEncodeKernel;
 

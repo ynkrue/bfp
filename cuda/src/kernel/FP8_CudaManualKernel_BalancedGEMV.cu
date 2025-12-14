@@ -21,7 +21,7 @@ namespace bfp::cu::kernel::balance
     
      //ATENTION: This is barely ever used, case 1 is more common
      
-    template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>  //TODO wichtig, this template stuff is sketchy!
+    template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread>  //TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,
@@ -154,6 +154,20 @@ namespace bfp::cu::kernel::balance
                                 float* result)
     {
         (void)trans;
+
+        // If the configured ElementsPerThread exceeds the problem width, fall back to BlockSize
+        // so we still launch a valid grid for small test cases.
+        if constexpr (ElementsPerThread != BlockSize)
+        {
+            if (n < ElementsPerThread)
+            {
+                launchGEMVKernelBalanced<BlockSize, BlockSize>(trans, m, n,
+                                                               alpha, A_elements, A_scales, A_biases,
+                                                               x_elements, x_scales, x_biases,
+                                                               beta, result);
+                return;
+            }
+        }
 
       // Just ignore too small blocksizes
         if constexpr (BlockSize >= 16)

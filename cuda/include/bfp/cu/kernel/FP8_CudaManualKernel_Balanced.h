@@ -24,9 +24,9 @@ namespace bfp::cu::kernel
 
     namespace balance
     {
-        inline constexpr int DEFAULT_EPT = 32;
+        inline constexpr int kGemvElementsPerThread = bfp::cu::ElementsPerThreadConfig::balanced_gemv;
 
-        template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>
+        template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread>
         void launchGEMVKernelBalanced(bfp::kernel::KernelMatOp trans,
                                     std::size_t m, std::size_t n,
                                     const float* alpha,
@@ -49,14 +49,8 @@ namespace bfp::cu::kernel
                              float* result);
     }
 
-    /**
-     * @brief Balanced FP8 kernel: more work per thread to hide latency.
-     *
-     * Uses the balanced DOT/GEMV launchers that stage more data per CTA to
-     * reduce atomics and improve occupancy/latency balance.
-     */
-    template<int BlockSize, int ElementsPerThread = 32>
-    class CudaManualKernelFloat8_Balanced final : public CudaKernelFloat8<BlockSize>
+    template<int BlockSize, int ElementsPerThread = balance::kGemvElementsPerThread>
+    class CudaManualKernelFloat8_Balanced : public CudaKernelFloat8<BlockSize>
     {
     public:
         CudaManualKernelFloat8_Balanced()
