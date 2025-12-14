@@ -13,7 +13,7 @@ namespace bfp::cu::kernel
 
     namespace balance
     {
-        inline constexpr int DEFAULT_EPT = 32;
+        inline constexpr int DEFAULT_EPT = bfp::cu::ElementsPerThreadConfig::balanced_gemv;
 
         template<int BlockSize, int ElementsPerThread = DEFAULT_EPT>
         void launchGEMVKernelBalanced(bfp::kernel::KernelMatOp trans,
@@ -40,7 +40,7 @@ namespace bfp::cu::kernel
                              float* result);
     }
 
-    template<int BlockSize, int ElementsPerThread = 32>
+    template<int BlockSize, int ElementsPerThread = bfp::cu::ElementsPerThreadConfig::balanced_gemv>
     class CudaManualKernelFloat8_Balanced : public CudaKernelFloat8<BlockSize>
     {
     public:

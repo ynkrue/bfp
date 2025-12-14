@@ -198,17 +198,17 @@ namespace bfp::cu::kernel::vec
         }
     }
 
-#define INSTANTIATE_VECTORIZE(BLOCK_SIZE, EPT) \
-    template void launchGEMVKernelVectorized<BLOCK_SIZE, EPT>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int);
+#define INSTANTIATE_VECTORIZE(BLOCK_SIZE) \
+    template void launchGEMVKernelVectorized<BLOCK_SIZE, bfp::cu::ElementsPerThreadConfig::vectorized_gemv>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int);
 
-    INSTANTIATE_VECTORIZE(2, 32)
-    INSTANTIATE_VECTORIZE(4, 32)
-    INSTANTIATE_VECTORIZE(8, 32)
-    INSTANTIATE_VECTORIZE(16, 32)
-    INSTANTIATE_VECTORIZE(32, 32)
-    INSTANTIATE_VECTORIZE(64, 32)
-    INSTANTIATE_VECTORIZE(128, 32)
-    INSTANTIATE_VECTORIZE(256, 32)
+    INSTANTIATE_VECTORIZE(2)
+    INSTANTIATE_VECTORIZE(4)
+    INSTANTIATE_VECTORIZE(8)
+    INSTANTIATE_VECTORIZE(16)
+    INSTANTIATE_VECTORIZE(32)
+    INSTANTIATE_VECTORIZE(64)
+    INSTANTIATE_VECTORIZE(128)
+    INSTANTIATE_VECTORIZE(256)
 
-#undef INSTANTIATE_BALANCE
+#undef INSTANTIATE_VECTORIZE
 }
