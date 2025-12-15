@@ -24,10 +24,10 @@ namespace bfp
         else if (memType == bfp::MemoryType::DEVICE)
         {
 
-	  // TODO: Move create handle to higher level
+            // TODO: Move create handle to higher level
             cublasHandle_t handle{};
             BFP_CUBLAS_CHECK(cublasCreate(&handle));
-	    auto kernel = std::make_unique<cu::kernel::CuBlasKernel<float>>(handle);
+            auto kernel = std::make_unique<cu::kernel::CuBlasKernel<float>>(handle);
 
             return kernel;
         }
@@ -40,6 +40,33 @@ namespace bfp
     }
 
     // ==================== VECTOR OPERATORS ====================
+    // scale x = alpha * x
+    inline void scale(float alpha, Vector<float>& x) noexcept
+    {
+        auto kernel = makeBasicKernel(x.memType());
+        kernel->scale((int)x.size(),
+                     &alpha,
+                     x.data(), 1);
+    }
+
+    // axpy
+    inline void axpy(const float alpha, const Vector<float>& x, Vector<float>& y) noexcept
+    {
+        auto kernel = makeBasicKernel(x.memType());
+        kernel->axpy((int)x.size(),
+                    &alpha,
+                    x.data(), 1,
+                    y.data(), 1);
+    }
+
+    // copy
+    inline void copy(const Vector<float>& x, Vector<float>& y) noexcept
+    {
+        auto kernel = makeBasicKernel(x.memType());
+        kernel->copy((int)x.size(),
+                    x.data(), 1,
+                    y.data(), 1);
+    }
 
     inline Vector<float> operator+(const Vector<float>& a, const Vector<float>& b) noexcept
     {
@@ -82,6 +109,33 @@ namespace bfp
     }
 
     // ==================== MATRIX OPERATORS ====================
+    // scale x = alpha * x
+    inline void scale(Matrix<float>& x, float alpha) noexcept
+    {
+        auto kernel = makeBasicKernel(x.memType());
+        kernel->scale((int)x.size(),
+                     &alpha,
+                     x.data(), 1);
+    }
+
+    // axpy
+    inline void axpy(const float alpha, const Matrix<float>& x, Matrix<float>& y) noexcept
+    {
+        auto kernel = makeBasicKernel(x.memType());
+        kernel->axpy((int)x.size(),
+                    &alpha,
+                    x.data(), 1,
+                    y.data(), 1);
+    }
+
+    // copy
+    inline void copy(const Matrix<float>& x, Matrix<float>& y) noexcept
+    {
+        auto kernel = makeBasicKernel(x.memType());
+        kernel->copy((int)x.size(),
+                    x.data(), 1,
+                    y.data(), 1);
+    }
 
     inline Matrix<float> operator+(const Matrix<float>& A, const Matrix<float>& B) noexcept
     {
