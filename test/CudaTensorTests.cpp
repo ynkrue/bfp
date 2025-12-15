@@ -336,11 +336,6 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Vectorized)
     EXPECT_NEAR(result, expected, tol);
 }
 
-TEST(BlockVectorCuda, DotMatchesHostReductionKernel)
-{
-    GTEST_SKIP() << "Reduction dot kernel not implemented yet.";
-}
-
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 {
     expectGemvMatchesHost<kBalancedCase2BlockSize>(bfp::KernelMode::CUDA_BALANCED, kBalancedSeeds);
@@ -359,15 +354,10 @@ TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
     expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_MANUAL, kStressSeed);
 }
 
-TEST(MatrixCuda, GemvMatchesHost_ReductionKernel)
-{
-    expectGemvMatchesHost<BLOCK_SIZE>(bfp::KernelMode::CUDA_REDUCTION, kManualSeeds);
-    expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_REDUCTION, kStressSeed);
-}
-
 TEST(MatrixCuda, GemvMatchesHost_VectorizedKernel)
 {
-    GTEST_SKIP() << "Vectorized GEMV kernel not implemented yet.";
+    expectGemvMatchesHost<BLOCK_SIZE>(bfp::KernelMode::CUDA_VECTORISE, kBalancedSeeds);
+    expectGemvMatchesHost<kExtendedBlockSize>(bfp::KernelMode::CUDA_VECTORISE, kStressSeed);
 }
 
 TEST(VectorCuda, DotMatchesHostCublasKernel)
@@ -423,11 +413,6 @@ TEST(BlockVectorCuda, DotMatchesHostManualKernel_Vectorized)
     GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA vectorized dot test.";
 }
 
-TEST(BlockVectorCuda, DotMatchesHostReductionKernel)
-{
-    GTEST_SKIP() << "CUDA support disabled; skipping BlockVector CUDA reduction dot test.";
-}
-
 TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case2)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
@@ -439,11 +424,6 @@ TEST(MatrixCuda, GemvMatchesHost_BalancedKernel_case1)
 }
 
 TEST(MatrixCuda, GemvMatchesHost_ManualKernel)
-{
-    GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
-}
-
-TEST(MatrixCuda, GemvMatchesHost_ReductionKernel)
 {
     GTEST_SKIP() << "CUDA support disabled; skipping Matrix CUDA GEMV test.";
 }

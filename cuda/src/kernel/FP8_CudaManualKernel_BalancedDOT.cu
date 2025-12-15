@@ -2,41 +2,38 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
+// Balanced DOT kernel:
+// - Each thread chews multiple elements (`ELEMENTS_PER_THREAD`) to hide latency.
+// - Per-thread accumulation in registers, warp-level reduction, then CTA-level reduction.
+// - Uses the same scale/bias lookup as the manual path but fewer atomics.
 namespace bfp::cu::kernel::balance
 {
     using bfp::cu::THREADS_PER_BLOCK;
-    using bfp::cu::ELEMENTS_PER_THREAD;
     using bfp::cu::WARP_SIZE;
+    using bfp::cu::ElementsPerThreadConfig;
 
-    /**
-     * @brief Manual naive block vector dot product.
-     *
-     * Reduction optimization as in the recitation session.
-     * Parallel layout:
-     *  CUDA thread block handles multiple tensor blocks,
-     *  depending on the blocksize.
-     *  Reduce dot product of the cuda thread block in shared memory.
-     *  Process multiple elements for each thread.
-     */
+    inline constexpr int kDotElementsPerThread = ElementsPerThreadConfig::balanced_dot;
+
+    // Balanced dot kernel: vectorized per-thread accumulation and warp-level reduction.
     template<int BlockSize>
-    __global__ void dotKernel0(std::size_t n,
-                               const f8* __restrict__ x_elements,
-                               const float* __restrict__ x_scales,
-                               const float* __restrict__ x_biases,
-                               const f8* __restrict__ y_elements,
-                               const float* __restrict__ y_scales,
-                               const float* __restrict__ y_biases,
-                               float* __restrict__ result)
+    __global__ void DOTKernelBalanced(std::size_t n,
+                                      const f8* __restrict__ x_elements,
+                                      const float* __restrict__ x_scales,
+                                      const float* __restrict__ x_biases,
+                                      const f8* __restrict__ y_elements,
+                                      const float* __restrict__ y_scales,
+                                      const float* __restrict__ y_biases,
+                                      float* __restrict__ result)
     {
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (std::size_t j = 0; j < ELEMENTS_PER_THREAD; ++j) {
+        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -75,12 +72,12 @@ namespace bfp::cu::kernel::balance
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
 
         cta_sum[tid] = 0;
         
         #pragma unroll
-        for (std::size_t j = 0; j < ELEMENTS_PER_THREAD; ++j) {
+        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -121,12 +118,12 @@ namespace bfp::cu::kernel::balance
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * ELEMENTS_PER_THREAD + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
 
         float val = 0.0f;
 
-        #pragma unroll
-        for (std::size_t j = 0; j < ELEMENTS_PER_THREAD; ++j) {
+#pragma unroll
+        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -162,27 +159,27 @@ namespace bfp::cu::kernel::balance
         if (n == 0) return;
         
         // define gpu layout
-        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * ELEMENTS_PER_THREAD - 1) / (THREADS_PER_BLOCK * ELEMENTS_PER_THREAD); // number of cuda thread blocks
+        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * kDotElementsPerThread - 1) / (THREADS_PER_BLOCK * kDotElementsPerThread); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
-        dotKernel2<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes>>>(n,
+        DOTKernelBalanced<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes>>>(n,
             detail::toDevicePtr(x_elements), x_scales, x_biases,
             detail::toDevicePtr(y_elements), y_scales, y_biases,
             result);
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-#define INSTANTIATE_BALANCE(BLOCK_SIZE)                                                                                                             \
+#define INSTANTIATE_BALANCED_DOT(BLOCK_SIZE)                                                                                                             \
     template void launchDOTKernelBalanced<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, float*); \
 
-    INSTANTIATE_BALANCE(2)
-    INSTANTIATE_BALANCE(4)
-    INSTANTIATE_BALANCE(8)
-    INSTANTIATE_BALANCE(16)
-    INSTANTIATE_BALANCE(32)
-    INSTANTIATE_BALANCE(64)
-    INSTANTIATE_BALANCE(128)
-    INSTANTIATE_BALANCE(256)
+    INSTANTIATE_BALANCED_DOT(2)
+    INSTANTIATE_BALANCED_DOT(4)
+    INSTANTIATE_BALANCED_DOT(8)
+    INSTANTIATE_BALANCED_DOT(16)
+    INSTANTIATE_BALANCED_DOT(32)
+    INSTANTIATE_BALANCED_DOT(64)
+    INSTANTIATE_BALANCED_DOT(128)
+    INSTANTIATE_BALANCED_DOT(256)
 
-#undef INSTANTIATE_BALANCE
+#undef INSTANTIATE_BALANCED_DOT
 }

@@ -1,8 +1,13 @@
 #include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
 #include "bfp/cu/cuda_utils.cuh"
-#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
 #include "bfp/utils.h"
 
+// Vectorized GEMV:
+// - Uses fp8x4 loads for the vector operand; tensor blocks are still decoded per-lane.
+// - float4 helpers fuse scale/bias into FP32 values before accumulation.
+// - Accumulation is FP32 with atomic adds; output is encoded after accumulation.
+// - Alpha is applied; beta remains ignored (plain matvec semantics).
+// - Relies on block-size divisibility for alignment.
 namespace bfp::cu::kernel::vec
 {
     // ========================================================= GEMV =========================================================
@@ -33,6 +38,68 @@ namespace bfp::cu::kernel::vec
         sum.w = __fmaf_rn(a.w, s, sum.w);
     }
 
+    template<int BlockSize, int ElementsPerThread = bfp::cu::ElementsPerThreadConfig::vectorized_gemv>
+    __global__ void GEMVKernelManualVectorized_case2(std::size_t m, std::size_t n,
+                                                     const float* alpha,
+                                                     const f8* A_elements,
+                                                     const float* A_scales,
+                                                     const float* A_biases, int lda,
+                                                     const __nv_fp8x4_e4m3* x_elements,
+                                                     const float* x_scales,
+                                                     const float* x_biases,
+                                                     const float* beta,
+                                                     float* result)
+    {
+
+        // assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
+        constexpr int tBlocks_per_thread = ElementsPerThread / BlockSize;
+
+        // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
+
+        const std::size_t res_base = blockIdx.y * blockDim.y;
+        float sum = 0.f;
+        for (int tblock = 0; tblock < tBlocks_per_thread; ++tblock)
+        {
+
+            /* Tensor Blocks in Row Major */
+            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread * gridDim.y + tblock * gridDim.y + blockIdx.y;
+
+            /* Tensor Blocks in Col Major */
+            // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
+
+            const std::size_t col_tblock = blockIdx.x * tBlocks_per_thread + tblock; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
+
+            const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize; // index of element[0][0] of TensorBlock inside all of A
+
+            /* read tensor block scale and bias for A and x */
+            const float scaleA = A_scales[A_tblock_index];
+            const float biasA = A_biases[A_tblock_index];
+
+            const float scalex = static_cast<float>(x_scales[col_tblock]);
+            const float biasx = static_cast<float>(x_biases[col_tblock]);
+
+            const std::size_t vec_base = col_tblock * (BlockSize / 4);
+
+            // Assume column major inside tensor blocks.
+            for (std::size_t col = 0; col < BlockSize; col += 4)
+            {
+                const float aVal0 = __fmaf_rn(static_cast<float>(A_elements[A_tblock_base + col * BlockSize + threadIdx.y]), scaleA, biasA);
+                const float aVal1 = __fmaf_rn(static_cast<float>(A_elements[A_tblock_base + (col + 1) * BlockSize + threadIdx.y]), scaleA, biasA);
+                const float aVal2 = __fmaf_rn(static_cast<float>(A_elements[A_tblock_base + (col + 2) * BlockSize + threadIdx.y]), scaleA, biasA);
+                const float aVal3 = __fmaf_rn(static_cast<float>(A_elements[A_tblock_base + (col + 3) * BlockSize + threadIdx.y]), scaleA, biasA);
+
+                const float4 x_raw = static_cast<float4>(x_elements[vec_base + (col / 4)]);
+                const float4 xVal = float4_fma_with_constants(x_raw, scalex, biasx);
+
+                sum += xVal.x * aVal0;
+                sum += xVal.y * aVal1;
+                sum += xVal.z * aVal2;
+                sum += xVal.w * aVal3;
+            }
+        }
+        atomicAdd(&result[res_base + threadIdx.y], sum);
+    }
+
     /**
      * @brief Manual naive matrix-vector multiplication y = Ax.
      *
@@ -45,13 +112,16 @@ namespace bfp::cu::kernel::vec
                                                      const float* alpha,
                                                      const f8* A_elements,
                                                      const float* A_scales,
-                                                     const float* A_biases, int lda,
+                                                     const float* A_biases,
                                                      const __nv_fp8x4_e4m3* x_elements,
                                                      const float* x_scales,
                                                      const float* x_biases,
                                                      const float* beta,
                                                      float* result)
     {
+        (void)m;
+        (void)n;
+        (void)beta;
 
         // assume that ElementsPerThread is smaller than BlockSize
         constexpr int cuBlocks_per_tBlock = BlockSize / ElementsPerThread;
@@ -99,7 +169,7 @@ namespace bfp::cu::kernel::vec
         }
         const std::size_t res_base = (blockIdx.y * blockDim.y + threadIdx.y);
         // Add atomically into the correct output positions for this row-block
-        atomicAdd(&result[res_base], sum);
+            atomicAdd(&result[res_base], (*alpha) * sum);
     }
 
     template<int BlockSize, int ElementsPerThread>
@@ -108,15 +178,28 @@ namespace bfp::cu::kernel::vec
                                     const float* alpha,
                                     const Float8_E4M3* A_elements,
                                     const float* A_scales,
-                                    const float* A_biases, int lda,
+                                    const float* A_biases,
                                     const Float8_E4M3* x_elements,
                                     const float* x_scales,
-                                    const float* x_biases, int incx,
+                                    const float* x_biases,
                                     const float* beta,
-                                    Float8_E4M3* y_elements,
-                                    float* y_scales,
-                                    float* y_biases, int incy)
+                                    float* result)
     {
+        (void)trans;
+
+        // If configured ElementsPerThread exceeds problem width, fall back to BlockSize
+        // to keep the launch configuration valid for small matrices.
+        if constexpr (ElementsPerThread != BlockSize)
+        {
+            if (n < ElementsPerThread)
+            {
+                launchGEMVKernelVectorized<BlockSize, BlockSize>(trans, m, n,
+                                                                 alpha, A_elements, A_scales, A_biases,
+                                                                 x_elements, x_scales, x_biases,
+                                                                 beta, result);
+                return;
+            }
+        }
 
         // Just ignore too small blocksizes
         if constexpr (BlockSize >= 32)
@@ -144,31 +227,26 @@ namespace bfp::cu::kernel::vec
 
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(grid_dim_x, grid_dim_y);
-            // NOTE: stream-aware allocation kept as comment so future work can switch back without retyping everything.
-            // cudaMallocAsync(&y_biases, m / BlockSize * sizeof(float), stream);
-            // cudaMallocAsync(&y_scales, m / BlockSize * sizeof(float), stream);
-            // cudaMallocAsync(&y_elements, m * sizeof(Float8_E4M3), stream);
-            //
-            // cudaMemsetAsync(y_biases, 1, m / BlockSize * sizeof(float), stream);
-            // cudaMemsetAsync(y_scales, 0, m / BlockSize * sizeof(float), stream);
-            // cudaMemsetAsync(y_elements, 0, m * sizeof(Float8_E4M3), stream);
-            float* result = nullptr;
-            // allocate vector to hold result y (length = m, number of rows)
-            BFP_CUDA_CHECK(cudaMalloc(&result, m * sizeof(float)));
-            // initialize to zero so atomicAdds accumulate from 0
-            BFP_CUDA_CHECK(cudaMemset(result, 0, m * sizeof(float)));
 
             // Multiple threads per block
             if constexpr (ElementsPerThread <= BlockSize)
             {
-                const __nv_fp8x4_e4m3* packed_x = detail::toPackedDevicePtr(x_elements);
-
                 static_assert(BlockSize % ElementsPerThread == 0, "BlockSize must be multiple of ElementsPerThread");
                 GEMVKernelManualVectorized_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                     m, n,
                     alpha,
-                    detail::toDevicePtr(A_elements), A_scales, A_biases, lda,
-                    packed_x, x_scales, x_biases,
+                    detail::toDevicePtr(A_elements), A_scales, A_biases,
+                    detail::toPackedDevicePtr(x_elements), x_scales, x_biases,
+                    beta, result);
+            }
+            else
+            {
+                static_assert(ElementsPerThread % BlockSize == 0, "ElementsPerThread must be a multiple of BlockSize");
+                GEMVKernelManualVectorized_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
+                    m, n,
+                    alpha,
+                    detail::toDevicePtr(A_elements), A_scales, A_biases, 0,
+                    detail::toPackedDevicePtr(x_elements), x_scales, x_biases,
                     beta, result);
             }
 
@@ -181,16 +259,6 @@ namespace bfp::cu::kernel::vec
             free(h_result);
 #endif
 
-            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m, result,
-                                                                 y_scales,
-                                                                 y_biases,
-                                                                 detail::toDevicePtr(y_elements));
-
-            BFP_CUDA_CHECK(cudaFree(result));
-
-            BFP_CUDA_CHECK(cudaGetLastError());
-            // TODO: also use alpha and beta
-            // TODO: requantisation of result
         }
         else
         {
@@ -198,17 +266,17 @@ namespace bfp::cu::kernel::vec
         }
     }
 
-#define INSTANTIATE_VECTORIZE(BLOCK_SIZE, EPT) \
-    template void launchGEMVKernelVectorized<BLOCK_SIZE, EPT>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, int, const Float8_E4M3*, const float*, const float*, int, const float*, Float8_E4M3*, float*, float*, int);
+#define INSTANTIATE_VECTORIZE(BLOCK_SIZE) \
+    template void launchGEMVKernelVectorized<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, const float*, float*);
 
-    INSTANTIATE_VECTORIZE(2, 32)
-    INSTANTIATE_VECTORIZE(4, 32)
-    INSTANTIATE_VECTORIZE(8, 32)
-    INSTANTIATE_VECTORIZE(16, 32)
-    INSTANTIATE_VECTORIZE(32, 32)
-    INSTANTIATE_VECTORIZE(64, 32)
-    INSTANTIATE_VECTORIZE(128, 32)
-    INSTANTIATE_VECTORIZE(256, 32)
+    INSTANTIATE_VECTORIZE(2)
+    INSTANTIATE_VECTORIZE(4)
+    INSTANTIATE_VECTORIZE(8)
+    INSTANTIATE_VECTORIZE(16)
+    INSTANTIATE_VECTORIZE(32)
+    INSTANTIATE_VECTORIZE(64)
+    INSTANTIATE_VECTORIZE(128)
+    INSTANTIATE_VECTORIZE(256)
 
-#undef INSTANTIATE_BALANCE
+#undef INSTANTIATE_VECTORIZE
 }
