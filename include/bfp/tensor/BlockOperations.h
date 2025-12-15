@@ -245,6 +245,40 @@ namespace bfp
     }
 
     // ==================== VECTOR OPERATORS ====================
+    // scale x = alpha * x
+    template<int BlockSize>
+    inline void scale(float alpha, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
+    {
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
+        kernel.scale((int)x.size(),
+                     &alpha,
+                     x.elements(), x.scales(), x.biases(), 1);
+    }
+
+    // axpy
+    template<int BlockSize>
+    inline void axpy(const float alpha, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& y) noexcept
+    {
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
+        kernel.axpy((int)x.size(),
+                    &alpha,
+                    x.elements(), x.scales(), x.biases(), 1,
+                    y.elements(), y.scales(), y.biases(), 1);
+    }
+
+    template<int BlockSize>
+
+    // copy
+    inline void copy(BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x, BlockVector<BlockSize, ElementT, ScaleT, BiasT>& y) noexcept
+    {
+        auto memType = x.memType();
+        auto& kernel = makeBlockKernel<BlockSize>(memType);
+        kernel.copy((int)x.size(),
+                    x.elements(), x.scales(), x.biases(), 1,
+                    y.elements(), y.scales(), y.biases(), 1);
+    }
 
     // x = alpha * x
     template<int BlockSize>

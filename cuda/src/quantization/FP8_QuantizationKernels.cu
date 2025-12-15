@@ -10,10 +10,10 @@
 
 namespace bfp::cu::quantization
 {
-    using kernel::detail::warpReduceSum;
+    using kernel::detail::WarpMinMax;
     using kernel::detail::warpReduceMax;
     using kernel::detail::warpReduceMinMax;
-    using kernel::detail::WarpMinMax;
+    using kernel::detail::warpReduceSum;
 
     namespace
     {
@@ -52,7 +52,7 @@ namespace bfp::cu::quantization
             float invScale = 1.0f;
             if (laneId == 0)
             {
-                const float scale = fmaxf(maxAbs, 1e-8f);
+                const float scale = fmaxf(maxAbs * (1.f / 16.f), 1e-8f);
                 outScales[warpId] = scale;
                 invScale = 1.0f / scale;
             }
@@ -109,7 +109,7 @@ namespace bfp::cu::quantization
             float invScale = 1.0f;
             if (laneId == 0)
             {
-                const float scale = fmaxf(maxAbs, 1e-8f);
+                const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
                 invScale = 1.0f / scale;
@@ -120,6 +120,106 @@ namespace bfp::cu::quantization
             {
                 const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
                 outElements[blockStart + i] = static_cast<f8>(elem);
+            }
+        }
+
+        template<int Br, int Bc>
+        __global__ void quantizeMaxAbsBias2D(
+            int rows,
+            int cols,
+            int blocksPerCol,
+            const float* __restrict__ input,
+            float* __restrict__ outScales,
+            float* __restrict__ outBiases,
+            f8* __restrict__ outElements)
+        {
+            const std::size_t warpId =
+                (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
+            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
+
+            const std::size_t blockId = warpId;
+
+            const std::size_t blockRow = blockId / blocksPerCol;
+            const std::size_t blockCol = blockId % blocksPerCol;
+
+            constexpr std::size_t BlockSize = Br * Bc;
+            const unsigned mask =
+                (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
+
+            // ---------- min / max ----------
+            WarpMinMax minMax{FLT_MAX, -FLT_MAX};
+
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            {
+                const std::size_t localRow = i % Br;
+                const std::size_t localCol = i / Br;
+
+                const std::size_t r = blockRow * Br + localRow;
+                const std::size_t c = blockCol * Bc + localCol;
+
+                if (r < rows && c < cols)
+                {
+                    const std::size_t idx = r + c * rows; // column-major
+                    const float val = input[idx];
+                    minMax.min = fminf(minMax.min, val);
+                    minMax.max = fmaxf(minMax.max, val);
+                }
+            }
+
+            minMax = warpReduceMinMax(minMax, mask);
+
+            // ---------- bias ----------
+            float bias = 0.0f;
+            if (laneId == 0)
+            {
+                bias = 0.5f * (minMax.min + minMax.max);
+                outBiases[blockId] = bias;
+            }
+            bias = __shfl_sync(mask, bias, 0);
+
+            // ---------- max abs ----------
+            float maxAbs = 0.0f;
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            {
+                const std::size_t localRow = i % Br;
+                const std::size_t localCol = i / Br;
+
+                const std::size_t r = blockRow * Br + localRow;
+                const std::size_t c = blockCol * Bc + localCol;
+
+                if (r < rows && c < cols)
+                {
+                    const std::size_t idx = r + c * rows;
+                    maxAbs = fmaxf(maxAbs, fabsf(input[idx] - bias));
+                }
+            }
+
+            maxAbs = warpReduceMax(maxAbs, mask);
+
+            // ---------- scale ----------
+            const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
+            const float invScale = 1.0f / scale;
+            if (laneId == 0)
+            {
+                outScales[blockId] = scale;
+            }
+
+            // ---------- quantize ----------
+            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            {
+                const std::size_t localRow = i % Br;
+                const std::size_t localCol = i / Br;
+
+                const std::size_t r = blockRow * Br + localRow;
+                const std::size_t c = blockCol * Bc + localCol;
+
+                if (r < rows && c < cols)
+                {
+                    const std::size_t idx = r + c * rows;
+                    const float q =
+                        nearbyintf((input[idx] - bias) * invScale);
+                    outElements[idx] = static_cast<f8>(q);
+                }
             }
         }
 
@@ -382,10 +482,64 @@ namespace bfp::cu::quantization
         const std::size_t nBlocks = (n + BlockSize - 1) / BlockSize; // ceil division
         quantizeMaxAbsBiasKernel<BlockSize><<<blocks, cu::THREADS_PER_BLOCK>>>(
             nBlocks, in, scales, biases, elements);
-    }   
-#define INSTANTIATE_FP8_QUANT(BLOCK_SIZE)                                                                 \
-    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*); \
-    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*);
+    }
+
+    // BFP float 8 version
+    template<int BlockSize>
+    void launchEncodeKernel(std::size_t n,
+                            const float* in,
+                            float* scales,
+                            float* biases,
+                            bfp::Float8_E4M3* elements)
+    {
+        launchEncodeKernel<BlockSize>(n,
+                                      in,
+                                      scales,
+                                      biases,
+                                      reinterpret_cast<f8*>(elements));
+    }
+
+    template<int BlockSize>
+    void launchEncode2D(
+        std::size_t rows,
+        std::size_t cols,
+        const float* input,
+        float* outScales,
+        float* outBiases,
+        bfp::Float8_E4M3* outElements)
+    {
+        if (rows == 0 || cols == 0)
+            return;
+
+        const int blocksPerRow = (rows + BlockSize - 1) / BlockSize;
+        const int blocksPerCol = (cols + BlockSize - 1) / BlockSize;
+        const int numBlocks = blocksPerRow * blocksPerCol;
+
+        // One warp per tensor block
+        constexpr int warpsPerBlock = 4; // tunable
+        constexpr int threadsPerBlock = warpsPerBlock * 32;
+
+        const int gridBlocks =
+            (numBlocks + warpsPerBlock - 1) / warpsPerBlock;
+
+        quantizeMaxAbsBias2D<BlockSize, BlockSize>
+            <<<gridBlocks, threadsPerBlock>>>(
+                rows,
+                cols,
+                blocksPerCol,
+                input,
+                outScales,
+                outBiases,
+                reinterpret_cast<f8*>(outElements));
+
+        BFP_CUDA_CHECK(cudaGetLastError());
+    }
+
+#define INSTANTIATE_FP8_QUANT(BLOCK_SIZE)                                                                       \
+    template void launchDecodeKernel<BLOCK_SIZE>(std::size_t, const f8*, const float*, const float*, float*);   \
+    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, f8*);               \
+    template void launchEncodeKernel<BLOCK_SIZE>(std::size_t, const float*, float*, float*, bfp::Float8_E4M3*); \
+    template void launchEncode2D<BLOCK_SIZE>(std::size_t, std::size_t, const float*, float*, float*, bfp::Float8_E4M3*);
 
     INSTANTIATE_FP8_QUANT(2)
     INSTANTIATE_FP8_QUANT(4)

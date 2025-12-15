@@ -4,6 +4,11 @@
 
 #include "bfp/Memory.h"
 #include "bfp/tensor/BasicMatrix.h"
+
+#if BFP_CUDA_ENABLED
+#include "bfp/cu/quantization/FP8_QuantizationKernels.h"
+#endif
+
 namespace bfp
 {
     // Important: Matrix is composed of blocks. The memory of each block is contiguous in memory.
@@ -55,7 +60,7 @@ namespace bfp
         }
     };
 
-    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T, typename BlockLayout = BlockRowMajor, typename ElemLayout = ElemRowMajor>
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T, typename BlockLayout = BlockRowMajor, typename ElemLayout = ElemColMajor>
     class BlockMatrix
     {
         static_assert(BlockSize > 0, "BlockSize must be > 0");
@@ -90,6 +95,9 @@ namespace bfp
         // Move semantics, transfer ownership
         constexpr BlockMatrix(BlockMatrix&& other) noexcept;
         constexpr BlockMatrix& operator=(BlockMatrix&& other) noexcept;
+
+        // Quantization
+        constexpr BlockMatrix& operator=(const Matrix<float>& src);
 
         ~BlockMatrix();
 
@@ -242,6 +250,20 @@ namespace bfp
             other.m_blockCols = 0;
         }
         return *this;
+    }
+
+    template<int BlockSize, typename Element_T, typename Scale_T, typename Bias_T, typename BlockLayout, typename ElemLayout>
+    constexpr BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T, BlockLayout, ElemLayout>&
+    BlockMatrix<BlockSize, Element_T, Scale_T, Bias_T, BlockLayout, ElemLayout>::operator=(
+        const Matrix<float>& src)
+    {
+#if BFP_CUDA_ENABLED
+        if (memType() == bfp::MemoryType::DEVICE)
+        {
+            bfp::cu::quantization::launchEncode2D<BlockSize>(m_rows, m_cols, src.data(), scales(), biases(), elements());
+        }
+#endif // BFP_CUDA_ENABLED
+	return *this;
     }
 
     // ===== Destructor =====
