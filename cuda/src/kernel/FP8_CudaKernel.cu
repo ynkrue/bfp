@@ -59,10 +59,14 @@ namespace bfp::cu::kernel::l1
                 const float scale_y = y_scales[tensorBlock];
                 const float bias_y = y_biases[tensorBlock];
 
+                const float new_scale = (*alpha) * scale_x + scale_y;
+                const float inv_scale = 1.f / new_scale;
                 const float new_bias = bias_y + (*alpha) * bias_x;
+                const float scale_x_alpha = scale_x * (*alpha);
                 if (lane == 0)
                 {
                     y_biases[tensorBlock] = new_bias;
+                    y_scales[tensorBlock] = new_scale;
                 }
 
                 for (std::size_t local = lane; local < BlockSize; local += WARP_SIZE)
@@ -70,11 +74,9 @@ namespace bfp::cu::kernel::l1
                     const std::size_t idx = blockStart + local;
                     if (idx < n)
                     {
-                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
-                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
-                        const float updated = y_val + (*alpha) * x_val;
-                        const float normalized = (updated - new_bias) / scale_y;
-                        y_elements[idx] = static_cast<f8>(normalized);
+                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x_alpha;
+                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y;
+                        y_elements[idx] = static_cast<f8>((x_val + y_val) * inv_scale);
                     }
                 }
             }
@@ -212,7 +214,6 @@ namespace bfp::cu::kernel::l1
         const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
-
         axpyKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
@@ -284,11 +285,11 @@ namespace bfp::cu::kernel::l1
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-#define INSTANTIATE_L1(BLOCK_SIZE)                                                                                                             \
-    template void launchScaleKernel<BLOCK_SIZE>(std::size_t, float*, float*, const float*);                                                    \
+#define INSTANTIATE_L1(BLOCK_SIZE)                                                                                                                       \
+    template void launchScaleKernel<BLOCK_SIZE>(std::size_t, float*, float*, const float*);                                                              \
     template void launchAxpyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*); \
-    template void launchCopyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*);     \
-    template void launchSwapKernel<BLOCK_SIZE>(std::size_t, Float8_E4M3*, float*, float*, Float8_E4M3*, float*, float*);                       \
+    template void launchCopyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*);               \
+    template void launchSwapKernel<BLOCK_SIZE>(std::size_t, Float8_E4M3*, float*, float*, Float8_E4M3*, float*, float*);
 
     INSTANTIATE_L1(2)
     INSTANTIATE_L1(4)
@@ -319,6 +320,15 @@ namespace bfp::cu::kernel::vec
                            __fmaf_rn(raw.w, scale, bias));
     }
 
+    __device__ inline float4 decode_scale_fp8x4(const __nv_fp8x4_e4m3& pack, float scale)
+    {
+        const float4 raw = static_cast<float4>(pack);
+        return make_float4(raw.x * scale,
+                           raw.y * scale,
+                           raw.z * scale,
+                           raw.w * scale);
+    }
+
     template<int BlockSize>
     __global__ void axpyKernelVec(std::size_t tensorBlockCount,
                                   std::size_t n,
@@ -328,6 +338,7 @@ namespace bfp::cu::kernel::vec
                                   f8* __restrict__ y_elements,
                                   float* __restrict__ y_scales,
                                   float* __restrict__ y_biases,
+                                  float* __restrict__ result,
                                   const float* __restrict__ alpha)
     {
         const std::size_t warpsPerCudaBlock = blockDim.x / WARP_SIZE;
@@ -341,20 +352,13 @@ namespace bfp::cu::kernel::vec
         {
             const std::size_t blockStart = tensorBlock * BlockSize;
 
-            const float scale_x = x_scales[tensorBlock];
-            const float bias_x = x_biases[tensorBlock];
+            const float scale_x = x_scales[tensorBlock] * (*alpha);
+            const float bias_x = x_biases[tensorBlock] * (*alpha);
             const float scale_y = y_scales[tensorBlock];
             const float bias_y = y_biases[tensorBlock];
 
-            const float new_bias = bias_y + (*alpha) * bias_x;
-            if (lane == 0)
-            {
-                y_biases[tensorBlock] = new_bias;
-            }
-
             const __nv_fp8x4_e4m3* x_vec = reinterpret_cast<const __nv_fp8x4_e4m3*>(x_elements);
             const __nv_fp8x4_e4m3* y_vec = reinterpret_cast<const __nv_fp8x4_e4m3*>(y_elements);
-            f8* y_scalar = y_elements;
 
             if constexpr (BlockSize % 4 == 0)
             {
@@ -369,19 +373,15 @@ namespace bfp::cu::kernel::vec
                     const float4 x_dec = decode_fp8x4(x_vec[vec_idx], scale_x, bias_x);
                     const float4 y_dec = decode_fp8x4(y_vec[vec_idx], scale_y, bias_y);
 
-                    const float4 updated = make_float4(y_dec.x + (*alpha) * x_dec.x,
-                                                       y_dec.y + (*alpha) * x_dec.y,
-                                                       y_dec.z + (*alpha) * x_dec.z,
-                                                       y_dec.w + (*alpha) * x_dec.w);
-                    const float4 normalized = make_float4((updated.x - new_bias) / scale_y,
-                                                          (updated.y - new_bias) / scale_y,
-                                                          (updated.z - new_bias) / scale_y,
-                                                          (updated.w - new_bias) / scale_y);
+                    const float4 sum = make_float4(y_dec.x + x_dec.x,
+                                                   y_dec.y + x_dec.y,
+                                                   y_dec.z + x_dec.z,
+                                                   y_dec.w + x_dec.w);
 
-                    if (elem_base + 0 < n) y_scalar[elem_base + 0] = static_cast<f8>(normalized.x);
-                    if (elem_base + 1 < n) y_scalar[elem_base + 1] = static_cast<f8>(normalized.y);
-                    if (elem_base + 2 < n) y_scalar[elem_base + 2] = static_cast<f8>(normalized.z);
-                    if (elem_base + 3 < n) y_scalar[elem_base + 3] = static_cast<f8>(normalized.w);
+                    result[elem_base + 0] = sum.x;
+                    result[elem_base + 1] = sum.y;
+                    result[elem_base + 2] = sum.z;
+                    result[elem_base + 3] = sum.w;
                 }
             }
             else
@@ -391,11 +391,9 @@ namespace bfp::cu::kernel::vec
                     const std::size_t idx = blockStart + local;
                     if (idx < n)
                     {
-                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
-                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
-                        const float updated = y_val + (*alpha) * x_val;
-                        const float normalized = (updated - new_bias) / scale_y;
-                        y_scalar[idx] = static_cast<f8>(normalized);
+                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x;
+                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y;
+                        result[idx] = (x_val + y_val);
                     }
                 }
             }
@@ -411,6 +409,7 @@ namespace bfp::cu::kernel::vec
                              Float8_E4M3* y_elements,
                              float* y_scales,
                              float* y_biases,
+                             float* result,
                              const float* alpha)
     {
         (void)ElementsPerThread; // symmetry with GEMV signature
@@ -430,13 +429,14 @@ namespace bfp::cu::kernel::vec
             toDevicePtr(y_elements),
             y_scales,
             y_biases,
+            result,
             alpha);
 
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
 #define INSTANTIATE_VECTORIZED_AXPY(BLOCK_SIZE) \
-    template void launchAxpyKernelVec<BLOCK_SIZE, bfp::cu::ElementsPerThreadConfig::vectorized_gemv>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*);
+    template void launchAxpyKernelVec<BLOCK_SIZE, bfp::cu::ElementsPerThreadConfig::vectorized_gemv>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, float*, const float*);
 
     INSTANTIATE_VECTORIZED_AXPY(2)
     INSTANTIATE_VECTORIZED_AXPY(4)

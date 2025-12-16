@@ -53,6 +53,7 @@ namespace bfp::cu::kernel::vec
 
         // assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
         constexpr int tBlocks_per_thread = ElementsPerThread / BlockSize;
+        const std::size_t tBlocks_dim_n = n / BlockSize;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
 
@@ -62,10 +63,7 @@ namespace bfp::cu::kernel::vec
         {
 
             /* Tensor Blocks in Row Major */
-            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread * gridDim.y + tblock * gridDim.y + blockIdx.y;
-
-            /* Tensor Blocks in Col Major */
-            // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
+            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread + tblock + blockIdx.y*tBlocks_dim_n;
 
             const std::size_t col_tblock = blockIdx.x * tBlocks_per_thread + tblock; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
 
@@ -129,10 +127,7 @@ namespace bfp::cu::kernel::vec
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
 
         /* Tensor Blocks in Row Major */
-        const std::size_t A_tblock_index = (blockIdx.x / cuBlocks_per_tBlock) * gridDim.y + blockIdx.y;
-
-        /* Tensor Blocks in Col Major */
-        // const std::size_t A_tblock_index = bc * gridDim.y + br;
+        const std::size_t A_tblock_index = (blockIdx.x / cuBlocks_per_tBlock) + gridDim.x * blockIdx.y;
 
         const std::size_t col_tblock = blockIdx.x / cuBlocks_per_tBlock; // The column of tensor block in A, also the index of the tensorblock in x
 
@@ -169,7 +164,7 @@ namespace bfp::cu::kernel::vec
         }
         const std::size_t res_base = (blockIdx.y * blockDim.y + threadIdx.y);
         // Add atomically into the correct output positions for this row-block
-            atomicAdd(&result[res_base], (*alpha) * sum);
+        atomicAdd(&result[res_base], (*alpha) * sum);
     }
 
     template<int BlockSize, int ElementsPerThread>
@@ -258,7 +253,6 @@ namespace bfp::cu::kernel::vec
             cudaMemcpy(h_result, result, m * sizeof(float), cudaMemcpyDeviceToHost);
             free(h_result);
 #endif
-
         }
         else
         {

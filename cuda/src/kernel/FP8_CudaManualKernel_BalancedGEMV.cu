@@ -18,10 +18,10 @@ namespace bfp::cu::kernel::balance
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
      *  which work off the complete Block.
      */
-    
-     //ATENTION: This is barely ever used, case 1 is more common
-     
-    template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread>  //TODO wichtig, this template stuff is sketchy!
+
+    // ATENTION: This is barely ever used, case 1 is more common
+
+    template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread> // TODO wichtig, this template stuff is sketchy!
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,
@@ -37,20 +37,19 @@ namespace bfp::cu::kernel::balance
         (void)n;
         (void)beta;
 
-        //assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
+        // assume that ElementsPerThread is smaller than BlockSize (one thread does multiple tensor blocks)
         constexpr int tBlocks_per_thread = ElementsPerThread / BlockSize;
+        const std::size_t tBlocks_dim_n = n / BlockSize;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
-        
+
         const std::size_t res_base = blockIdx.y * blockDim.y;
         float sum = 0.f;
-        for(int tblock = 0; tblock < tBlocks_per_thread; ++tblock) {
+        for (int tblock = 0; tblock < tBlocks_per_thread; ++tblock)
+        {
 
             /* Tensor Blocks in Row Major */
-            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread * gridDim.y + tblock * gridDim.y + blockIdx.y;
-
-            /* Tensor Blocks in Col Major */
-            // const unsigend A_tblock_index = blockIdx.y * gridDim.x + blockIdx.x;
+            const std::size_t A_tblock_index = blockIdx.x * tBlocks_per_thread + tblock + blockIdx.y * tBlocks_dim_n;
 
             const std::size_t col_tblock = blockIdx.x * tBlocks_per_thread + tblock; // The collum of tensor block in A the collum which is being worked at is is, also the index of the tensorblock in x
 
@@ -78,7 +77,6 @@ namespace bfp::cu::kernel::balance
         atomicAdd(&result[res_base + threadIdx.y], (*alpha) * sum);
     }
 
-
     /**
      * @brief Manual naive matrix-vector multiplication y = Ax.
      *
@@ -102,13 +100,13 @@ namespace bfp::cu::kernel::balance
         (void)n;
         (void)beta;
 
-        //assume that ElementsPerThread is smaller than BlockSize
+        // assume that ElementsPerThread is smaller than BlockSize
         constexpr int cuBlocks_per_tBlock = BlockSize / ElementsPerThread;
 
         // Calculate Tensor Block Index. If Tensor bocks are not the same as GPU Blocks, this calucaltion is more complicated
-        
+
         /* Tensor Blocks in Row Major */
-        const std::size_t A_tblock_index = (blockIdx.x / cuBlocks_per_tBlock) * gridDim.y + blockIdx.y;
+        const std::size_t A_tblock_index = (blockIdx.x / cuBlocks_per_tBlock) + gridDim.x * blockIdx.y;
 
         /* Tensor Blocks in Col Major */
         // const std::size_t A_tblock_index = bc * gridDim.y + br;
@@ -142,16 +140,16 @@ namespace bfp::cu::kernel::balance
 
     template<int BlockSize, int ElementsPerThread>
     void launchGEMVKernelBalanced(bfp::kernel::KernelMatOp trans,
-                                std::size_t m, std::size_t n,
-                                const float* alpha,
-                                const Float8_E4M3* A_elements,
-                                const float* A_scales,
-                                const float* A_biases,
-                                const Float8_E4M3* x_elements,
-                                const float* x_scales,
-                                const float* x_biases,
-                                const float* beta,
-                                float* result)
+                                  std::size_t m, std::size_t n,
+                                  const float* alpha,
+                                  const Float8_E4M3* A_elements,
+                                  const float* A_scales,
+                                  const float* A_biases,
+                                  const Float8_E4M3* x_elements,
+                                  const float* x_scales,
+                                  const float* x_biases,
+                                  const float* beta,
+                                  float* result)
     {
         (void)trans;
 
@@ -169,7 +167,7 @@ namespace bfp::cu::kernel::balance
             }
         }
 
-      // Just ignore too small blocksizes
+        // Just ignore too small blocksizes
         if constexpr (BlockSize >= 16)
         {
 
@@ -179,17 +177,17 @@ namespace bfp::cu::kernel::balance
             // x dimension: blocks along n (columns)
             // y dimension: blocks along m (rows)
 
-            // Split work like that: create a grid that exactly matches the tensor blocks in 
+            // Split work like that: create a grid that exactly matches the tensor blocks in
             // one dimension and divides the matrix into size / ElementsPerThread blocks in the other dimension.
             // Inside each cuda block work on all elements in one dimension at the same time
 
-            // Elements per thread must be a multiple of BlockSize, so a thread works on 
+            // Elements per thread must be a multiple of BlockSize, so a thread works on
             // one, a half, a quarter, ..., two, four, eight, ... TensorBlocks
 
             // Eg: for a 1024x1024 Matrix with 128x128 Tensor Blocks and ElementsPerThread = 64
             // create a grid of 8x16 gpu-blocks, and inside each block work with 128 threads
 
-            //threads go along the rows of the matrix
+            // threads go along the rows of the matrix
 
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(grid_dim_x, grid_dim_y);
@@ -202,8 +200,9 @@ namespace bfp::cu::kernel::balance
             // cudaMemsetAsync(y_scales, 0, m / BlockSize * sizeof(float), stream);
             // cudaMemsetAsync(y_elements, 0, m * sizeof(Float8_E4M3), stream);
 
-            //Multiple threads per block
-            if constexpr (ElementsPerThread <= BlockSize) {
+            // Multiple threads per block
+            if constexpr (ElementsPerThread <= BlockSize)
+            {
                 static_assert(BlockSize % ElementsPerThread == 0, "BlockSize must be multiple of ElementsPerThread");
                 GEMVKernelManualBalanced_case1<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                     m, n,
@@ -212,7 +211,9 @@ namespace bfp::cu::kernel::balance
                     detail::toDevicePtr(x_elements), x_scales, x_biases,
                     beta,
                     result);
-            } else {
+            }
+            else
+            {
                 static_assert(ElementsPerThread % BlockSize == 0, "ElementsPerThread must be a multiple of BlockSize");
                 GEMVKernelManualBalanced_case2<BlockSize, ElementsPerThread><<<gridDim, blockDim>>>(
                     m, n,
@@ -224,14 +225,15 @@ namespace bfp::cu::kernel::balance
             }
 
             BFP_CUDA_CHECK(cudaGetLastError());
-
-        } else {
+        }
+        else
+        {
             assert(false && "BlockSize too small for GEMV kernel!");
         }
     }
 
-#define INSTANTIATE_BALANCED_GEMV(BLOCK_SIZE)                                                                                                             \
-    template void launchGEMVKernelBalanced<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, const float*, float*); \
+#define INSTANTIATE_BALANCED_GEMV(BLOCK_SIZE) \
+    template void launchGEMVKernelBalanced<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, const float*, float*);
 
     INSTANTIATE_BALANCED_GEMV(2)
     INSTANTIATE_BALANCED_GEMV(4)

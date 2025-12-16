@@ -44,6 +44,7 @@ namespace bfp::cu::kernel
                                  Float8_E4M3* y_elements,
                                  float* y_scales,
                                  float* y_biases,
+                                 float* result,
                                  const float* alpha);
 
         template<int BlockSize, int ElementsPerThread = vec::kGemvElementsPerThread>
@@ -171,16 +172,16 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaMemset(d_result_gemv_, 0, m * sizeof(float)));
 
             vec::launchGEMVKernelVectorized<BlockSize, ElementsPerThread>(trans,
-                                                            m, n,
-                                                            alpha,
-                                                            A_elements,
-                                                            A_scales,
-                                                            A_biases,
-                                                            x_elements,
-                                                            x_scales,
-                                                            x_biases,
-                                                            beta,
-                                                            d_result_gemv_);
+                                                                          m, n,
+                                                                          alpha,
+                                                                          A_elements,
+                                                                          A_scales,
+                                                                          A_biases,
+                                                                          x_elements,
+                                                                          x_scales,
+                                                                          x_biases,
+                                                                          beta,
+                                                                          d_result_gemv_);
 
             bfp::cu::quantization::launchEncodeKernel<BlockSize>(m,
                                                                  d_result_gemv_,
@@ -202,6 +203,10 @@ namespace bfp::cu::kernel
         {
             (void)incx;
             (void)incy;
+
+            ensureGemvScratch(n);
+            BFP_CUDA_CHECK(cudaMemset(d_result_gemv_, 0, n * sizeof(float)));
+
             vec::launchAxpyKernelVec<BlockSize, ElementsPerThread>(
                 n,
                 x_elements,
@@ -210,7 +215,15 @@ namespace bfp::cu::kernel
                 y_elements,
                 y_scales,
                 y_biases,
+                d_result_gemv_,
                 alpha);
+
+            bfp::cu::quantization::launchEncodeKernel<BlockSize>(
+                n,
+                d_result_gemv_,
+                y_scales,
+                y_biases,
+                detail::toDevicePtr(y_elements));
         }
 
         void axpy2D(std::size_t m, std::size_t n,
@@ -224,20 +237,24 @@ namespace bfp::cu::kernel
         {
             (void)lda; // contiguous assumption
             (void)ldy;
-            const std::size_t total = m * n;
-            if (total == 0)
-            {
-                return;
-            }
-            vec::launchAxpyKernelVec<BlockSize, ElementsPerThread>(
-                total,
-                x_elements,
-                x_scales,
-                x_biases,
-                y_elements,
-                y_scales,
-                y_biases,
-                alpha);
+
+	    // Needs a specialised launch axpy2D
+	    
+            // const std::size_t total = m * n;
+            // if (total == 0)
+            // {
+            //     return;
+            // }
+            // vec::launchAxpyKernelVec<BlockSize, ElementsPerThread>(
+            //     total,
+            //     x_elements,
+            //     x_scales,
+            //     x_biases,
+            //     y_elements,
+            //     y_scales,
+            //     y_biases,
+            //     result,
+            //     alpha);
         }
 
     private:

@@ -4,6 +4,9 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
+#include <cuda_fp8.h>     // FP8 types and conversion functions
+#include <cuda_runtime.h> // Standard CUDA runtime
+
 #include <algorithm>
 #include <float.h>
 #include <math.h>
@@ -62,7 +65,7 @@ namespace bfp::cu::quantization
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf(input[blockStart + i] * invScale);
-                outElements[blockStart + i] = static_cast<f8>(elem);
+                outElements[blockStart + i] = __nv_fp8_e4m3(elem);
             }
         }
 
@@ -109,17 +112,18 @@ namespace bfp::cu::quantization
             float invScale = 1.0f;
             if (laneId == 0)
             {
-                const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
+                const float scale = maxAbs * (1.f / 8.f);
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
-                invScale = 1.0f / scale;
+                if (scale > 1e-6f)
+                    invScale = 1.0f / scale;
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
-                outElements[blockStart + i] = static_cast<f8>(elem);
+                const float elem = (input[blockStart + i] - bias) * invScale;
+                outElements[blockStart + i] = __nv_fp8_e4m3(elem);
             }
         }
 
@@ -133,34 +137,38 @@ namespace bfp::cu::quantization
             float* __restrict__ outBiases,
             f8* __restrict__ outElements)
         {
-            const std::size_t warpId =
-                (blockIdx.x * blockDim.x + threadIdx.x) / cu::WARP_SIZE;
-            const std::size_t laneId = threadIdx.x % cu::WARP_SIZE;
+            constexpr int BlockSize = Br * Bc;
+            constexpr int warpSize = 32;
 
-            const std::size_t blockId = warpId;
+            // --- identify warp and lane ---
+            const int warpIdGlobal = (blockIdx.x * blockDim.x + threadIdx.x) / warpSize;
+            const int laneId = threadIdx.x % warpSize;
 
-            const std::size_t blockRow = blockId / blocksPerCol;
-            const std::size_t blockCol = blockId % blocksPerCol;
+            const int blockId = warpIdGlobal;
+            const int blockRow = blockId / blocksPerCol;
+            const int blockCol = blockId % blocksPerCol;
 
-            constexpr std::size_t BlockSize = Br * Bc;
-            const unsigned mask =
-                (BlockSize < cu::WARP_SIZE) ? ((1U << BlockSize) - 1) : 0xffffffff;
+            // Skip blocks outside matrix bounds
+            if (blockRow * Br >= rows || blockCol * Bc >= cols)
+                return;
+
+            const unsigned mask = 0xffffffff; // all 32 lanes active for warp shuffle
 
             // ---------- min / max ----------
             WarpMinMax minMax{FLT_MAX, -FLT_MAX};
 
-            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (int i = laneId; i < BlockSize; i += warpSize)
             {
-                const std::size_t localRow = i % Br;
-                const std::size_t localCol = i / Br;
+                int localRow = i % Br;
+                int localCol = i / Br;
 
-                const std::size_t r = blockRow * Br + localRow;
-                const std::size_t c = blockCol * Bc + localCol;
+                int r = blockRow * Br + localRow;
+                int c = blockCol * Bc + localCol;
 
                 if (r < rows && c < cols)
                 {
-                    const std::size_t idx = r + c * rows; // column-major
-                    const float val = input[idx];
+                    int idx = r + c * rows; // input is column-major
+                    float val = input[idx];
                     minMax.min = fminf(minMax.min, val);
                     minMax.max = fmaxf(minMax.max, val);
                 }
@@ -179,17 +187,17 @@ namespace bfp::cu::quantization
 
             // ---------- max abs ----------
             float maxAbs = 0.0f;
-            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            for (int i = laneId; i < BlockSize; i += warpSize)
             {
-                const std::size_t localRow = i % Br;
-                const std::size_t localCol = i / Br;
+                int localRow = i % Br;
+                int localCol = i / Br;
 
-                const std::size_t r = blockRow * Br + localRow;
-                const std::size_t c = blockCol * Bc + localCol;
+                int r = blockRow * Br + localRow;
+                int c = blockCol * Bc + localCol;
 
                 if (r < rows && c < cols)
                 {
-                    const std::size_t idx = r + c * rows;
+                    int idx = r + c * rows;
                     maxAbs = fmaxf(maxAbs, fabsf(input[idx] - bias));
                 }
             }
@@ -197,28 +205,36 @@ namespace bfp::cu::quantization
             maxAbs = warpReduceMax(maxAbs, mask);
 
             // ---------- scale ----------
-            const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
-            const float invScale = 1.0f / scale;
+
+            float invScale = 1.f;
             if (laneId == 0)
             {
+                float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
                 outScales[blockId] = scale;
+                if (scale > 1e-6f)
+                    invScale = 1.0f / scale;
             }
+            invScale = __shfl_sync(mask, invScale, 0);
 
-            // ---------- quantize ----------
-            for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
+            // ---------- quantize to packed block layout ----------
+            for (int i = laneId; i < BlockSize; i += warpSize)
             {
-                const std::size_t localRow = i % Br;
-                const std::size_t localCol = i / Br;
+                int localRow = i % Br;
+                int localCol = i / Br;
 
-                const std::size_t r = blockRow * Br + localRow;
-                const std::size_t c = blockCol * Bc + localCol;
+                int r = blockRow * Br + localRow;
+                int c = blockCol * Bc + localCol;
 
                 if (r < rows && c < cols)
                 {
-                    const std::size_t idx = r + c * rows;
-                    const float q =
-                        nearbyintf((input[idx] - bias) * invScale);
-                    outElements[idx] = static_cast<f8>(q);
+                    // Read column-major from input
+                    float val = input[r + c * rows];
+
+                    // Quantize
+                    float q = nearbyintf((val - bias) * invScale);
+
+                    // Write to packed block layout
+                    outElements[blockId * BlockSize + i] = __nv_fp8_e4m3(q);
                 }
             }
         }
@@ -309,7 +325,7 @@ namespace bfp::cu::quantization
             if (laneId == 0)
             {
                 const float s = sqrtf(sumSq / static_cast<float>(BlockSize));
-                const float scale = fmaxf(s, 1e-8f);
+                const float scale = fmaxf(s, 1e-6f);
                 invScale = 1.0f / scale;
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
