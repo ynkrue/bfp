@@ -114,7 +114,7 @@ namespace
         for (std::size_t i = 0; i < n; ++i)
         {
             // Expected y = 1.0 + 2.0 * 0.5 = 2.0 (quantized to FP8)
-	  EXPECT_NEAR(static_cast<float>(h_y[i])*h_scales[i/blocks]+h_biases[i/blocks], 2.0f, 1e-2f);
+	  EXPECT_NEAR(static_cast<float>(h_y[i])*h_scales[i/kBlockSize]+h_biases[i/kBlockSize], 2.0f, 1e-2f);
         }
 
         BFP_CUDA_CHECK(cudaFree(d_x));

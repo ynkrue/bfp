@@ -24,11 +24,11 @@ namespace
     using FloatVec = bfp::Vector<float>;
     using FloatMat = bfp::Matrix<float>;
 
-  static std::mt19937 gen(21330324);
+    static std::mt19937 gen(21330324);
     static std::uniform_real_distribution<float> distrib(-0.5f, 0.5f);
 
     constexpr int kCGRangeMin = 512;
-    constexpr int kCGRangeMax = 4096/2;
+    constexpr int kCGRangeMax = 4096 / 2;
 
     void ApplyCGSizes(benchmark::internal::Benchmark* bench)
     {
@@ -137,14 +137,12 @@ namespace
     void fillMatrixFloat(FloatMat& A)
     {
         const size_t N = A.rows();
-
         FloatMat L(N, N);
-        // Create a random lower-triangular matrix L
         for (size_t i = 0; i < N; ++i)
             for (size_t j = 0; j <= i; ++j)
-                L(i, j) = distrib(gen);
+                L(i, j) = distrib(gen) / sqrt(float(N)); // scale down
 
-        // Symmetrize: A = L*L^T + N*I (add diagonal for stability)
+        // Form A = L*L^T + I
         for (size_t i = 0; i < N; ++i)
         {
             for (size_t j = i; j < N; ++j)
@@ -153,9 +151,9 @@ namespace
                 for (size_t k = 0; k <= std::min(i, j); ++k)
                     sum += L(i, k) * L(j, k);
                 A(i, j) = sum;
-                A(j, i) = sum; // symmetry
+                A(j, i) = sum;
             }
-            A(i, i) += float(N); // ensure positive definiteness
+            A(i, i) += 1.0f; // small diagonal for PD
         }
     }
 
@@ -171,6 +169,7 @@ namespace
     {
         const size_t N = state.range(0);
         const int maxIters = 25;
+        float tol = 5.e-3f;
 
         // --- Create FP32 reference solution ---
         FloatMat A_fp32_host(N, N);
@@ -214,21 +213,28 @@ namespace
         for (auto _ : state)
         {
             bfp::scale(0.f, x_block); // x = 0
-            bfp::copy(b_block, r);
+            bfp::copy(b_block, r);    // r = b
             bfp::copy(r, p);
 
             float rsold = r.dot(r);
-
+            if (!(rsold > 1e-3f))
+                break;
             for (int iter = 0; iter < maxIters; ++iter)
             {
                 Ap = A_block * p;
-                float alpha = rsold / p.dot(Ap);
+                float denom = p.dot(Ap);
+
+                // SAFETY: avoid NaNs
+                if (!(denom > 1e-3f))
+                    break;
+
+                float alpha = rsold / denom;
 
                 bfp::axpy(alpha, p, x_block);
                 bfp::axpy(-alpha, Ap, r);
 
                 float rsnew = r.dot(r);
-                if (sqrt(rsnew) < tol)
+                if (!(rsnew > tol * tol))
                     break;
 
                 float beta = rsnew / rsold;
@@ -304,7 +310,13 @@ namespace
             for (int it = 0; it < maxIters; ++it)
             {
                 Ap = A * p;
-                float alpha = rsold / p.dot(Ap);
+                float denom = p.dot(Ap);
+
+                // SAFETY: avoid NaNs
+                if (denom <= 1e-12f)
+                    break;
+
+                float alpha = rsold / denom;
 
                 bfp::axpy(alpha, p, x);
                 bfp::axpy(-alpha, Ap, r);

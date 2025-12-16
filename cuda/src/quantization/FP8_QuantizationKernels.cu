@@ -4,6 +4,9 @@
 #include "bfp/cu/cuda_utils.cuh"
 #include "bfp/utils.h"
 
+#include <cuda_fp8.h>     // FP8 types and conversion functions
+#include <cuda_runtime.h> // Standard CUDA runtime
+
 #include <algorithm>
 #include <float.h>
 #include <math.h>
@@ -62,7 +65,7 @@ namespace bfp::cu::quantization
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
                 const float elem = nearbyintf(input[blockStart + i] * invScale);
-                outElements[blockStart + i] = static_cast<f8>(elem);
+                outElements[blockStart + i] = __nv_fp8_e4m3(elem);
             }
         }
 
@@ -109,17 +112,18 @@ namespace bfp::cu::quantization
             float invScale = 1.0f;
             if (laneId == 0)
             {
-                const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
+                const float scale = maxAbs * (1.f / 8.f);
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
-                invScale = 1.0f / scale;
+                if (scale > 1e-6f)
+                    invScale = 1.0f / scale;
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
-                outElements[blockStart + i] = static_cast<f8>(elem);
+                const float elem = (input[blockStart + i] - bias) * invScale;
+                outElements[blockStart + i] = __nv_fp8_e4m3(elem);
             }
         }
 
@@ -201,11 +205,14 @@ namespace bfp::cu::quantization
             maxAbs = warpReduceMax(maxAbs, mask);
 
             // ---------- scale ----------
-            float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
-            float invScale = 1.f / scale;
+
+            float invScale = 1.f;
             if (laneId == 0)
             {
+                float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
                 outScales[blockId] = scale;
+                if (scale > 1e-6f)
+                    invScale = 1.0f / scale;
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
@@ -227,7 +234,7 @@ namespace bfp::cu::quantization
                     float q = nearbyintf((val - bias) * invScale);
 
                     // Write to packed block layout
-                    outElements[blockId * BlockSize + i] = static_cast<f8>(q);
+                    outElements[blockId * BlockSize + i] = __nv_fp8_e4m3(q);
                 }
             }
         }
@@ -318,7 +325,7 @@ namespace bfp::cu::quantization
             if (laneId == 0)
             {
                 const float s = sqrtf(sumSq / static_cast<float>(BlockSize));
-                const float scale = fmaxf(s, 1e-8f);
+                const float scale = fmaxf(s, 1e-6f);
                 invScale = 1.0f / scale;
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
