@@ -134,27 +134,64 @@ namespace
     static std::mt19937 gen(21330324);
     static std::uniform_real_distribution<float> distrib(-0.5f, 0.5f);
 
-    void fillMatrixFloat(FloatMat& A)
+    void randomOrthonormal(FloatMat& Q)
     {
-        const size_t N = A.rows();
-        FloatMat L(N, N);
-        for (size_t i = 0; i < N; ++i)
-            for (size_t j = 0; j <= i; ++j)
-                L(i, j) = distrib(gen); // scale down
+        const size_t N = Q.rows();
+        std::normal_distribution<float> normal(0.f, 1.f);
 
-        // Form A = L*L^T + I
+        // Fill with Gaussian noise
+        for (size_t i = 0; i < N; ++i)
+            for (size_t j = 0; j < N; ++j)
+                Q(i, j) = normal(gen);
+
+        // Gram–Schmidt (simple but OK for testing)
         for (size_t i = 0; i < N; ++i)
         {
-            for (size_t j = i; j < N; ++j)
+            for (size_t j = 0; j < i; ++j)
             {
-                float sum = 0.0f;
-                for (size_t k = 0; k <= std::min(i, j); ++k)
-                    sum += L(i, k) * L(j, k);
-                A(i, j) = 50.f;
-                A(j, i) = 50.f;
+                float dot = 0.f;
+                for (size_t k = 0; k < N; ++k)
+                    dot += Q(k, i) * Q(k, j);
+                for (size_t k = 0; k < N; ++k)
+                    Q(k, i) -= dot * Q(k, j);
             }
-            A(i, i) += 1.0f; // small diagonal for PD
+
+            float norm = 0.f;
+            for (size_t k = 0; k < N; ++k)
+                norm += Q(k, i) * Q(k, i);
+            norm = std::sqrt(norm);
+
+            for (size_t k = 0; k < N; ++k)
+                Q(k, i) /= norm;
         }
+    }
+
+    void fillSPDWithConditionNumber(FloatMat& A, float kappa)
+    {
+        const size_t N = A.rows();
+        FloatMat Q(N, N);
+        randomOrthonormal(Q);
+
+        std::vector<float> lambda(N);
+        float lambda_min = 1.0f;
+        float lambda_max = kappa * lambda_min;
+
+        for (size_t i = 0; i < N; ++i)
+        {
+            float t = float(i) / float(N - 1);
+            // log spacing of EigenValues
+            lambda[i] = lambda_min * std::pow(lambda_max / lambda_min, t);
+        }
+
+        // A = Q Λ Qᵀ
+        for (size_t i = 0; i < N; ++i)
+            for (size_t j = 0; j < N; ++j)
+            {
+                float sum = 0.f;
+                for (size_t k = 0; k < N; ++k)
+                    sum += Q(i, k) * lambda[k] * Q(j, k);
+                A(i, j) = sum;
+            }
     }
 
     void fillVectorFloat(FloatVec& v)
@@ -174,8 +211,9 @@ namespace
         // --- Create FP32 reference solution ---
         FloatMat A_fp32_host(N, N);
         FloatVec x_ref_host(N);
-        fillMatrixFloat(A_fp32_host); // fill A with SPD or general matrix
-        fillVectorFloat(x_ref_host);  // fill x_ref with some values
+        fillSPDWithConditionNumber(A_fp32_host, 3.f); // fill A with SPD matrix with condition number
+
+        fillVectorFloat(x_ref_host); // fill x_ref with some values
 
         FloatMat A_fp32(N, N, bfp::MemoryType::DEVICE);
         FloatVec x_ref(N, bfp::MemoryType::DEVICE);
@@ -286,7 +324,7 @@ namespace
 
         FloatMat hostA(N, N);
         FloatVec hostX_ref(N);
-        fillMatrixFloat(hostA);
+        fillSPDWithConditionNumber(hostA, 1e2); // fill A with SPD matrix with condition number
         fillVectorFloat(hostX_ref);
 
         FloatMat A(N, N, bfp::MemoryType::DEVICE);
