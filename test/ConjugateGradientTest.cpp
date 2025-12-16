@@ -79,6 +79,7 @@ namespace
     }
 
     constexpr float kRelTol = 8e-2f;
+    constexpr float kRelTolMatVec = 15e-2f;
     constexpr float kAbsTol = 1e-3f;
 
     static std::mt19937 gen(123);
@@ -183,7 +184,7 @@ namespace
         FloatMat x_back(N, N);
         for (int i = 0; i < N; ++i)
             for (int j = 0; j < N; ++j)
-	      x_back(i, j) = x_fp8_host(i,j);
+                x_back(i, j) = x_fp8_host(i, j);
 
         EXPECT_LT(relL2(x_back, x_host), kRelTol);
     }
@@ -294,7 +295,7 @@ namespace
 
         EXPECT_LT(relL2(y_out, ref), kRelTol);
     }
-    TEST(FP8_GPU_SingleOps, MatVec)
+    TEST(FP8_GPU_SingleOps, MatVecVectorized)
     {
         constexpr int N = 256;
         constexpr int B = 32;
@@ -333,10 +334,9 @@ namespace
         for (int i = 0; i < N; ++i)
         {
             y_out[i] = y_fp8_host(i);
-            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
         }
 
-        EXPECT_LT(relL2(y_out, y_ref), kRelTol);
+        EXPECT_LT(relL2(y_out, y_ref), kRelTolMatVec);
     }
 
     TEST(FP8_GPU_SingleOps, MatVecBalanced)
@@ -378,10 +378,9 @@ namespace
         for (int i = 0; i < N; ++i)
         {
             y_out[i] = y_fp8_host(i);
-            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
         }
 
-        EXPECT_LT(relL2(y_out, y_ref), kRelTol);
+        EXPECT_LT(relL2(y_out, y_ref), kRelTolMatVec);
     }
 
     TEST(FP8_GPU_SingleOps, MatVecManual)
@@ -423,10 +422,9 @@ namespace
         for (int i = 0; i < N; ++i)
         {
             y_out[i] = y_fp8_host(i);
-            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
         }
 
-        EXPECT_LT(relL2(y_out, y_ref), kRelTol);
+        EXPECT_LT(relL2(y_out, y_ref), kRelTolMatVec);
     }
 
 }

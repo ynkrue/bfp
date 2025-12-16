@@ -62,7 +62,7 @@ namespace bfp::cu::kernel::l1
                 const float new_scale = (*alpha) * scale_x + scale_y;
                 const float inv_scale = 1.f / new_scale;
                 const float new_bias = bias_y + (*alpha) * bias_x;
-		const float scale_x_alpha = scale_x * (*alpha);
+                const float scale_x_alpha = scale_x * (*alpha);
                 if (lane == 0)
                 {
                     y_biases[tensorBlock] = new_bias;
@@ -320,6 +320,15 @@ namespace bfp::cu::kernel::vec
                            __fmaf_rn(raw.w, scale, bias));
     }
 
+    __device__ inline float4 decode_scale_fp8x4(const __nv_fp8x4_e4m3& pack, float scale)
+    {
+        const float4 raw = static_cast<float4>(pack);
+        return make_float4(raw.x * scale,
+                           raw.y * scale,
+                           raw.z * scale,
+                           raw.w * scale);
+    }
+
     template<int BlockSize>
     __global__ void axpyKernelVec(std::size_t tensorBlockCount,
                                   std::size_t n,
@@ -347,10 +356,14 @@ namespace bfp::cu::kernel::vec
             const float scale_y = y_scales[tensorBlock];
             const float bias_y = y_biases[tensorBlock];
 
+            const float new_scale = (*alpha) * scale_x + scale_y;
+            const float inv_scale = 1.f / new_scale;
             const float new_bias = bias_y + (*alpha) * bias_x;
+            const float scale_x_alpha = scale_x * (*alpha);
             if (lane == 0)
             {
                 y_biases[tensorBlock] = new_bias;
+                y_scales[tensorBlock] = new_scale;
             }
 
             const __nv_fp8x4_e4m3* x_vec = reinterpret_cast<const __nv_fp8x4_e4m3*>(x_elements);
@@ -367,17 +380,17 @@ namespace bfp::cu::kernel::vec
                         continue;
 
                     const std::size_t vec_idx = elem_base / 4;
-                    const float4 x_dec = decode_fp8x4(x_vec[vec_idx], scale_x, bias_x);
-                    const float4 y_dec = decode_fp8x4(y_vec[vec_idx], scale_y, bias_y);
+                    const float4 x_dec = decode_scale_fp8x4(x_vec[vec_idx], scale_x);
+                    const float4 y_dec = decode_scale_fp8x4(y_vec[vec_idx], scale_y);
 
                     const float4 updated = make_float4(y_dec.x + (*alpha) * x_dec.x,
                                                        y_dec.y + (*alpha) * x_dec.y,
                                                        y_dec.z + (*alpha) * x_dec.z,
                                                        y_dec.w + (*alpha) * x_dec.w);
-                    const float4 normalized = make_float4((updated.x - new_bias) / scale_y,
-                                                          (updated.y - new_bias) / scale_y,
-                                                          (updated.z - new_bias) / scale_y,
-                                                          (updated.w - new_bias) / scale_y);
+                    const float4 normalized = make_float4(updated.x * inv_scale,
+                                                          updated.y * inv_scale,
+                                                          updated.z * inv_scale,
+                                                          updated.w * inv_scale);
 
                     if (elem_base + 0 < n)
                         y_scalar[elem_base + 0] = static_cast<f8>(normalized.x);
@@ -396,11 +409,9 @@ namespace bfp::cu::kernel::vec
                     const std::size_t idx = blockStart + local;
                     if (idx < n)
                     {
-                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
-                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
-                        const float updated = y_val + (*alpha) * x_val;
-                        const float normalized = (updated - new_bias) / scale_y;
-                        y_scalar[idx] = static_cast<f8>(normalized);
+                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x_alpha;
+                        const float y_val = static_cast<float>(y_scalar[idx]) * scale_y;
+                        y_scalar[idx] = static_cast<f8>((x_val + y_val) * inv_scale);
                     }
                 }
             }
