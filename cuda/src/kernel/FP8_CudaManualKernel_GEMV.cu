@@ -39,10 +39,10 @@ namespace bfp::cu::kernel::manual
         (void)n;
         (void)beta;
         // Tensor blocks in row-major order
-        const std::size_t A_tblock_index = blockIdx.x * gridDim.y + blockIdx.y;
+        const std::size_t A_tblock_index = blockIdx.x + gridDim.x * blockIdx.y;
         const std::size_t col_tblock = blockIdx.x; // column of tensor block (matches x block)
 
-        const std::size_t x_start = blockIdx.y * blockDim.y;
+        const std::size_t x_start = col_tblock * BlockSize;
         const std::size_t global_row = blockIdx.y * blockDim.y + threadIdx.y;
 
         const std::size_t A_tblock_base = A_tblock_index * BlockSize * BlockSize;
@@ -102,7 +102,7 @@ namespace bfp::cu::kernel::manual
     }
 
     // ====================================================== TEMPLATE ======================================================
-#define INSTANTIATE_MANUAL_GEMV(BLOCK_SIZE)                                                                                                             \
+#define INSTANTIATE_MANUAL_GEMV(BLOCK_SIZE) \
     template void launchGEMVKernelManual<BLOCK_SIZE>(bfp::kernel::KernelMatOp, std::size_t, std::size_t, const float*, const Float8_E4M3*, const float*, const float*, const Float8_E4M3*, const float*, const float*, const float*, float*);
 
     INSTANTIATE_MANUAL_GEMV(2)

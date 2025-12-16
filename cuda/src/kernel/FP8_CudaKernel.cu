@@ -59,10 +59,14 @@ namespace bfp::cu::kernel::l1
                 const float scale_y = y_scales[tensorBlock];
                 const float bias_y = y_biases[tensorBlock];
 
+                const float new_scale = (*alpha) * scale_x + scale_y;
+                const float inv_scale = 1.f / new_scale;
                 const float new_bias = bias_y + (*alpha) * bias_x;
+		const float scale_x_alpha = scale_x * (*alpha);
                 if (lane == 0)
                 {
                     y_biases[tensorBlock] = new_bias;
+                    y_scales[tensorBlock] = new_scale;
                 }
 
                 for (std::size_t local = lane; local < BlockSize; local += WARP_SIZE)
@@ -70,11 +74,9 @@ namespace bfp::cu::kernel::l1
                     const std::size_t idx = blockStart + local;
                     if (idx < n)
                     {
-                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x + bias_x;
-                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y + bias_y;
-                        const float updated = y_val + (*alpha) * x_val;
-                        const float normalized = (updated - new_bias) / scale_y;
-                        y_elements[idx] = static_cast<f8>(normalized);
+                        const float x_val = static_cast<float>(x_elements[idx]) * scale_x_alpha;
+                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y;
+                        y_elements[idx] = static_cast<f8>((x_val + y_val) * inv_scale);
                     }
                 }
             }
@@ -212,7 +214,6 @@ namespace bfp::cu::kernel::l1
         const std::size_t cudaBlocks = (tensorBlocks + warpsPerCudaBlock - 1) / warpsPerCudaBlock;
         const std::size_t sharedBytes = warpsPerCudaBlock * sizeof(float);
 
-
         axpyKernel<BlockSize><<<cudaBlocks, THREADS_PER_BLOCK, sharedBytes>>>(
             tensorBlocks,
             n,
@@ -284,11 +285,11 @@ namespace bfp::cu::kernel::l1
         BFP_CUDA_CHECK(cudaGetLastError());
     }
 
-#define INSTANTIATE_L1(BLOCK_SIZE)                                                                                                             \
-    template void launchScaleKernel<BLOCK_SIZE>(std::size_t, float*, float*, const float*);                                                    \
+#define INSTANTIATE_L1(BLOCK_SIZE)                                                                                                                       \
+    template void launchScaleKernel<BLOCK_SIZE>(std::size_t, float*, float*, const float*);                                                              \
     template void launchAxpyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*, const float*); \
-    template void launchCopyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*);     \
-    template void launchSwapKernel<BLOCK_SIZE>(std::size_t, Float8_E4M3*, float*, float*, Float8_E4M3*, float*, float*);                       \
+    template void launchCopyKernel<BLOCK_SIZE>(std::size_t, const Float8_E4M3*, const float*, const float*, Float8_E4M3*, float*, float*);               \
+    template void launchSwapKernel<BLOCK_SIZE>(std::size_t, Float8_E4M3*, float*, float*, Float8_E4M3*, float*, float*);
 
     INSTANTIATE_L1(2)
     INSTANTIATE_L1(4)
@@ -378,10 +379,14 @@ namespace bfp::cu::kernel::vec
                                                           (updated.z - new_bias) / scale_y,
                                                           (updated.w - new_bias) / scale_y);
 
-                    if (elem_base + 0 < n) y_scalar[elem_base + 0] = static_cast<f8>(normalized.x);
-                    if (elem_base + 1 < n) y_scalar[elem_base + 1] = static_cast<f8>(normalized.y);
-                    if (elem_base + 2 < n) y_scalar[elem_base + 2] = static_cast<f8>(normalized.z);
-                    if (elem_base + 3 < n) y_scalar[elem_base + 3] = static_cast<f8>(normalized.w);
+                    if (elem_base + 0 < n)
+                        y_scalar[elem_base + 0] = static_cast<f8>(normalized.x);
+                    if (elem_base + 1 < n)
+                        y_scalar[elem_base + 1] = static_cast<f8>(normalized.y);
+                    if (elem_base + 2 < n)
+                        y_scalar[elem_base + 2] = static_cast<f8>(normalized.z);
+                    if (elem_base + 3 < n)
+                        y_scalar[elem_base + 3] = static_cast<f8>(normalized.w);
                 }
             }
             else

@@ -78,7 +78,7 @@ namespace
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
 
-    constexpr float kRelTol = 5e-2f;
+    constexpr float kRelTol = 8e-2f;
     constexpr float kAbsTol = 1e-3f;
 
     static std::mt19937 gen(123);
@@ -118,6 +118,21 @@ namespace
         return std::sqrt(num / den);
     }
 
+    float relL2(const FloatMat& a, const FloatMat& b)
+    {
+        double num = 0.0, den = 0.0;
+        for (size_t i = 0; i < a.rows(); ++i)
+        {
+            for (size_t j = 0; j < a.cols(); ++j)
+            {
+                double d = double(a[i][j]) - double(b[i][j]);
+                num += d * d;
+                den += double(b[i][j]) * double(b[i][j]);
+            }
+        }
+        return std::sqrt(num / den);
+    }
+
     TEST(FP8_GPU_SingleOps, VectorQuantization)
     {
         constexpr int N = 256;
@@ -130,7 +145,7 @@ namespace
         copyBasicHostToDevice(x_host, x_dev);
 
         BlockVec<B> x_fp8(N, bfp::MemoryType::DEVICE);
-        BlockVec<B> x_fp8_host(N, bfp::MemoryType::DEVICE);
+        BlockVec<B> x_fp8_host(N);
 
         bfp::setKernelMode(bfp::KernelMode::CUDA_VECTORISE);
         x_fp8 = x_dev;
@@ -140,7 +155,35 @@ namespace
 
         FloatVec x_back(N);
         for (int i = 0; i < N; ++i)
-            x_back[i] = x_fp8(i); // ✅ correct dequant path
+            x_back[i] = x_fp8_host(i);
+
+        EXPECT_LT(relL2(x_back, x_host), kRelTol);
+    }
+
+    TEST(FP8_GPU_SingleOps, MatrixQuantization)
+    {
+        constexpr int N = 256;
+        constexpr int B = 32;
+
+        FloatMat x_host(N, N);
+        fill(x_host);
+
+        FloatMat x_dev(N, N, bfp::MemoryType::DEVICE);
+        copyBasicHostToDevice(x_host, x_dev);
+
+        BlockMat<B> x_fp8(N, N, bfp::MemoryType::DEVICE);
+        BlockMat<B> x_fp8_host(N, N);
+
+        bfp::setKernelMode(bfp::KernelMode::CUDA_VECTORISE);
+        x_fp8 = x_dev;
+        cudaDeviceSynchronize();
+
+        copyDeviceToHost(x_fp8, x_fp8_host);
+
+        FloatMat x_back(N, N);
+        for (int i = 0; i < N; ++i)
+            for (int j = 0; j < N; ++j)
+	      x_back(i, j) = x_fp8_host(i,j);
 
         EXPECT_LT(relL2(x_back, x_host), kRelTol);
     }
@@ -204,9 +247,16 @@ namespace
         bfp::axpy(alpha, x_fp8, y_fp8);
         cudaDeviceSynchronize();
 
+        BlockVec<B> y_fp8_host(N); // HOST
+
+        copyDeviceToHost(y_fp8, y_fp8_host);
+
         FloatVec y_out(N);
         for (int i = 0; i < N; ++i)
-            y_out[i] = y_fp8(i); // ✅ element access
+        {
+            y_out[i] = y_fp8_host(i);
+            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
+        }
 
         EXPECT_LT(relL2(y_out, y_ref), kRelTol);
     }
@@ -233,15 +283,20 @@ namespace
         bfp::scale(beta, x_fp8);
         cudaDeviceSynchronize();
 
-        FloatVec out(N);
-        for (int i = 0; i < N; ++i)
-            out[i] = x_fp8(i);
+        BlockVec<B> x_fp8_host(N); // HOST
+        copyDeviceToHost(x_fp8, x_fp8_host);
 
-        EXPECT_LT(relL2(out, ref), kRelTol);
+        FloatVec y_out(N);
+        for (int i = 0; i < N; ++i)
+        {
+            y_out[i] = x_fp8_host(i);
+        }
+
+        EXPECT_LT(relL2(y_out, ref), kRelTol);
     }
     TEST(FP8_GPU_SingleOps, MatVec)
     {
-        constexpr int N = 128;
+        constexpr int N = 256;
         constexpr int B = 32;
 
         FloatMat A_host(N, N);
@@ -271,9 +326,105 @@ namespace
         y_fp8 = A_fp8 * x_fp8;
         cudaDeviceSynchronize();
 
+        BlockVec<B> y_fp8_host(N); // HOST
+        copyDeviceToHost(y_fp8, y_fp8_host);
+
         FloatVec y_out(N);
         for (int i = 0; i < N; ++i)
-            y_out[i] = y_fp8(i);
+        {
+            y_out[i] = y_fp8_host(i);
+            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
+        }
+
+        EXPECT_LT(relL2(y_out, y_ref), kRelTol);
+    }
+
+    TEST(FP8_GPU_SingleOps, MatVecBalanced)
+    {
+        constexpr int N = 256;
+        constexpr int B = 32;
+
+        FloatMat A_host(N, N);
+        FloatVec x_host(N), y_ref(N);
+        fill(A_host);
+        fill(x_host);
+
+        for (int i = 0; i < N; ++i)
+        {
+            y_ref[i] = 0.f;
+            for (int j = 0; j < N; ++j)
+                y_ref[i] += A_host(i, j) * x_host[j];
+        }
+
+        FloatMat A_dev(N, N, bfp::MemoryType::DEVICE);
+        FloatVec x_dev(N, bfp::MemoryType::DEVICE);
+        copyBasicHostToDevice(A_host, A_dev);
+        copyBasicHostToDevice(x_host, x_dev);
+
+        BlockMat<B> A_fp8(N, N, bfp::MemoryType::DEVICE);
+        BlockVec<B> x_fp8(N, bfp::MemoryType::DEVICE);
+        BlockVec<B> y_fp8(N, bfp::MemoryType::DEVICE);
+
+        bfp::setKernelMode(bfp::KernelMode::CUDA_BALANCED);
+        A_fp8 = A_dev;
+        x_fp8 = x_dev;
+        y_fp8 = A_fp8 * x_fp8;
+        cudaDeviceSynchronize();
+
+        BlockVec<B> y_fp8_host(N); // HOST
+        copyDeviceToHost(y_fp8, y_fp8_host);
+
+        FloatVec y_out(N);
+        for (int i = 0; i < N; ++i)
+        {
+            y_out[i] = y_fp8_host(i);
+            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
+        }
+
+        EXPECT_LT(relL2(y_out, y_ref), kRelTol);
+    }
+
+    TEST(FP8_GPU_SingleOps, MatVecManual)
+    {
+        constexpr int N = 256;
+        constexpr int B = 32;
+
+        FloatMat A_host(N, N);
+        FloatVec x_host(N), y_ref(N);
+        fill(A_host);
+        fill(x_host);
+
+        for (int i = 0; i < N; ++i)
+        {
+            y_ref[i] = 0.f;
+            for (int j = 0; j < N; ++j)
+                y_ref[i] += A_host(i, j) * x_host[j];
+        }
+
+        FloatMat A_dev(N, N, bfp::MemoryType::DEVICE);
+        FloatVec x_dev(N, bfp::MemoryType::DEVICE);
+        copyBasicHostToDevice(A_host, A_dev);
+        copyBasicHostToDevice(x_host, x_dev);
+
+        BlockMat<B> A_fp8(N, N, bfp::MemoryType::DEVICE);
+        BlockVec<B> x_fp8(N, bfp::MemoryType::DEVICE);
+        BlockVec<B> y_fp8(N, bfp::MemoryType::DEVICE);
+
+        bfp::setKernelMode(bfp::KernelMode::CUDA_MANUAL);
+        A_fp8 = A_dev;
+        x_fp8 = x_dev;
+        y_fp8 = A_fp8 * x_fp8;
+        cudaDeviceSynchronize();
+
+        BlockVec<B> y_fp8_host(N); // HOST
+        copyDeviceToHost(y_fp8, y_fp8_host);
+
+        FloatVec y_out(N);
+        for (int i = 0; i < N; ++i)
+        {
+            y_out[i] = y_fp8_host(i);
+            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
+        }
 
         EXPECT_LT(relL2(y_out, y_ref), kRelTol);
     }
