@@ -12,101 +12,11 @@ namespace bfp::cu::kernel::balance
     using bfp::cu::WARP_SIZE;
     using bfp::cu::ElementsPerThreadConfig;
 
-    inline constexpr int kDotElementsPerThread = ElementsPerThreadConfig::balanced_dot;
-
-    // Balanced dot kernel: vectorized per-thread accumulation and warp-level reduction.
-    template<int BlockSize>
-    __global__ void DOTKernelBalanced(std::size_t n,
-                                      const f8* __restrict__ x_elements,
-                                      const float* __restrict__ x_scales,
-                                      const float* __restrict__ x_biases,
-                                      const f8* __restrict__ y_elements,
-                                      const float* __restrict__ y_scales,
-                                      const float* __restrict__ y_biases,
-                                      float* __restrict__ result)
-    {
-        extern __shared__ float cta_sum[];
-
-        std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
-
-        cta_sum[tid] = 0;
-        
-        #pragma unroll
-        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
-            std::size_t idx = i + j * blockDim.x;
-            if (idx < n) {
-                std::size_t tb_id = idx / BlockSize;
-                    float x = static_cast<float>(x_elements[idx]);
-                    float y = static_cast<float>(y_elements[idx]);
-                    cta_sum[tid] += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
-            }
-        }
-        
-        __syncthreads();
-
-        // Do reduction in shared memory
-        // The stride double each iteration (1,2,4,8,...)
-        for (std::size_t s=blockDim.x/2; s > 0; s >>= 1) {
-            if (tid < s) {
-                cta_sum[tid] += cta_sum[tid + s];
-            }
-            __syncthreads();
-        }
-
-        // if (tid == 0) result[blockIdx.x] = cta_sum[0];
-        if (tid == 0) atomicAdd(result, cta_sum[0]);
-    }
-
-    // warp reduction
-    template<int BlockSize>
-    __global__ void dotKernel1(std::size_t n,
-                               const f8* __restrict__ x_elements,
-                               const float* __restrict__ x_scales,
-                               const float* __restrict__ x_biases,
-                               const f8* __restrict__ y_elements,
-                               const float* __restrict__ y_scales,
-                               const float* __restrict__ y_biases,
-                               float* __restrict__ result)
-    {
-        extern __shared__ float cta_sum[];
-
-        std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
-
-        cta_sum[tid] = 0;
-        
-        #pragma unroll
-        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
-            std::size_t idx = i + j * blockDim.x;
-            if (idx < n) {
-                std::size_t tb_id = idx / BlockSize;
-                float x = static_cast<float>(x_elements[idx]);
-                float y = static_cast<float>(y_elements[idx]);
-                cta_sum[tid] += (x_scales[tb_id] * x + x_biases[tb_id]) * (y_scales[tb_id] * y + y_biases[tb_id]);
-            }
-        }
-        
-        __syncthreads();
-
-        // Do reduction in shared memory
-        // The stride double each iteration (1,2,4,8,...)
-        for (std::size_t s=blockDim.x/2; s > 32; s >>= 1) {
-            if (tid < s) {
-                cta_sum[tid] += cta_sum[tid + s];
-            }
-            __syncthreads();
-        }
-
-        if (tid < 32) detail::warpReduceShared(cta_sum, tid);
-
-        // if (tid == 0) result[blockIdx.x] = cta_sum[0];
-        if (tid == 0) atomicAdd(result, cta_sum[0]);
-    }
+    inline constexpr int elements_per_thr = ElementsPerThreadConfig::balanced_dot;
 
     // warp reduction in register
     template<int BlockSize>
-    __global__ void dotKernel2(std::size_t n,
+    __global__ void DOTKernelBalanced(std::size_t n,
                                const f8* __restrict__ x_elements,
                                const float* __restrict__ x_scales,
                                const float* __restrict__ x_biases,
@@ -118,12 +28,12 @@ namespace bfp::cu::kernel::balance
         extern __shared__ float cta_sum[];
 
         std::size_t tid = threadIdx.x;
-        std::size_t i = blockIdx.x * blockDim.x * kDotElementsPerThread + threadIdx.x;
+        std::size_t i = blockIdx.x * blockDim.x * elements_per_thr + threadIdx.x;
 
         float val = 0.0f;
 
 #pragma unroll
-        for (std::size_t j = 0; j < kDotElementsPerThread; ++j) {
+        for (std::size_t j = 0; j < elements_per_thr; ++j) {
             std::size_t idx = i + j * blockDim.x;
             if (idx < n) {
                 std::size_t tb_id = idx / BlockSize;
@@ -159,7 +69,7 @@ namespace bfp::cu::kernel::balance
         if (n == 0) return;
         
         // define gpu layout
-        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * kDotElementsPerThread - 1) / (THREADS_PER_BLOCK * kDotElementsPerThread); // number of cuda thread blocks
+        const std::size_t num_ctas = (n + THREADS_PER_BLOCK * elements_per_thr - 1) / (THREADS_PER_BLOCK * elements_per_thr); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 
         DOTKernelBalanced<BlockSize><<<num_ctas, THREADS_PER_BLOCK, shared_bytes>>>(n,

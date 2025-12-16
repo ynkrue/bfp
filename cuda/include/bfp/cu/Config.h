@@ -12,7 +12,7 @@ namespace bfp::cu
     struct ElementsPerThreadConfig
     {
         static constexpr int balanced_dot = 32;
-        static constexpr int vectorized_dot = 16;
+        static constexpr int vectorized_dot = 32;
         static constexpr int balanced_gemv = 256;
         static constexpr int vectorized_gemv = 256;
     };
