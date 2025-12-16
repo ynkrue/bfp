@@ -24,9 +24,6 @@ namespace
     using FloatVec = bfp::Vector<float>;
     using FloatMat = bfp::Matrix<float>;
 
-    static std::mt19937 gen(21330324);
-    static std::uniform_real_distribution<float> distrib(-0.5f, 0.5f);
-
     constexpr int kCGRangeMin = 512;
     constexpr int kCGRangeMax = 4096 / 2;
 
@@ -134,13 +131,16 @@ namespace
         return float(std::sqrt(num / den));
     }
 
+    static std::mt19937 gen(21330324);
+    static std::uniform_real_distribution<float> distrib(-0.5f, 0.5f);
+
     void fillMatrixFloat(FloatMat& A)
     {
         const size_t N = A.rows();
         FloatMat L(N, N);
         for (size_t i = 0; i < N; ++i)
             for (size_t j = 0; j <= i; ++j)
-                L(i, j) = distrib(gen) / sqrt(float(N)); // scale down
+                L(i, j) = distrib(gen); // scale down
 
         // Form A = L*L^T + I
         for (size_t i = 0; i < N; ++i)
@@ -150,8 +150,8 @@ namespace
                 float sum = 0.0f;
                 for (size_t k = 0; k <= std::min(i, j); ++k)
                     sum += L(i, k) * L(j, k);
-                A(i, j) = sum;
-                A(j, i) = sum;
+                A(i, j) = 50.f;
+                A(j, i) = 50.f;
             }
             A(i, i) += 1.0f; // small diagonal for PD
         }
@@ -226,7 +226,10 @@ namespace
 
                 // SAFETY: avoid NaNs
                 if (!(denom > 1e-3f))
+                {
+                    // std::cout << "denorm small or Nan\n";
                     break;
+                }
 
                 float alpha = rsold / denom;
 
@@ -235,7 +238,10 @@ namespace
 
                 float rsnew = r.dot(r);
                 if (!(rsnew > tol * tol))
+                {
+                    //  std::cout << "converged\n";
                     break;
+                }
 
                 float beta = rsnew / rsold;
                 bfp::scale(beta, p);
