@@ -392,7 +392,7 @@ namespace bfp::cu::kernel::vec
                     if (idx < n)
                     {
                         const float x_val = static_cast<float>(x_elements[idx]) * scale_x;
-                        const float y_val = static_cast<float>(y_scalar[idx]) * scale_y;
+                        const float y_val = static_cast<float>(y_elements[idx]) * scale_y;
                         result[idx] = (x_val + y_val);
                     }
                 }

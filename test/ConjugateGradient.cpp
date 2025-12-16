@@ -24,11 +24,11 @@ namespace
     using FloatVec = bfp::Vector<float>;
     using FloatMat = bfp::Matrix<float>;
 
-    static std::mt19937 gen(42);
+  static std::mt19937 gen(21330324);
     static std::uniform_real_distribution<float> distrib(-0.5f, 0.5f);
 
     constexpr int kCGRangeMin = 512;
-    constexpr int kCGRangeMax = 4096;
+    constexpr int kCGRangeMax = 4096/2;
 
     void ApplyCGSizes(benchmark::internal::Benchmark* bench)
     {
@@ -170,8 +170,7 @@ namespace
     static void BM_tensor_FP8_CG_GPU(benchmark::State& state)
     {
         const size_t N = state.range(0);
-        const int maxIters = 200;
-        const float tol = 1e-5f;
+        const int maxIters = 25;
 
         // --- Create FP32 reference solution ---
         FloatMat A_fp32_host(N, N);
@@ -239,8 +238,8 @@ namespace
                 rsold = rsnew;
             }
 
-            double res_norm = sqrt(r.dot(r));
-            printf("Residual norm = %e\n", res_norm);
+            // double res_norm = sqrt(r.dot(r));
+            // printf("Residual norm = %e\n", res_norm);
 
             cudaDeviceSynchronize();
 
@@ -253,6 +252,12 @@ namespace
 
         BlockVec<BlockSize> x_block_host(N); // solution
         copyDeviceToHost(x_block, x_block_host);
+
+        // for (int i = 0; i < N; ++i)
+        // {
+
+        //     std::cout << "actual result: " << x_ref_host[i] << "estimated_result: " << x_block_host(i) << "\n";
+        // }
 
         // Compute error against FP32 reference
         float err = computeRelativeL2Error<BlockSize>(x_block_host, x_ref_host);
@@ -315,8 +320,8 @@ namespace
                 rsold = rsnew;
             }
 
-            double res_norm = sqrt(r.dot(r));
-            printf("Residual norm = %e\n", res_norm);
+            // double res_norm = sqrt(r.dot(r));
+            // printf("Residual norm = %e\n", res_norm);
 
             cudaDeviceSynchronize();
             benchmark::DoNotOptimize(x);
@@ -326,6 +331,11 @@ namespace
 
         FloatVec x_host(N); // solution
         copyBasicDeviceToHost(x, x_host);
+
+        // for (int i = 0; i < N; ++i)
+        // {
+        //     std::cout << "actual result: " << hostX_ref[i] << "estimated_result: " << x_host[i] << "\n";
+        // }
 
         float err = computeRelativeL2(x_host, hostX_ref);
         state.counters["L2_error"] = err;
