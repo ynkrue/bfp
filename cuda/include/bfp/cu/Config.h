@@ -2,7 +2,7 @@
 
 namespace bfp::cu
 {
-    inline constexpr int THREADS_PER_BLOCK = 512;
+    inline constexpr int THREADS_PER_BLOCK = 256;
     inline constexpr int WARP_SIZE = 32;
 
     /**
