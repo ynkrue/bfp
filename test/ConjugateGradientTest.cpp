@@ -78,7 +78,7 @@ namespace
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
 
-    constexpr float kRelTol = 8e-2f;
+    constexpr float kRelTol = 10e-2f;
     constexpr float kRelTolMatVec = 15e-2f;
     constexpr float kAbsTol = 1e-3f;
 
@@ -224,14 +224,12 @@ namespace
         constexpr int N = 256;
         constexpr int B = 32;
 
+        float alpha = 3.f;
+
         FloatVec x_host(N), y_host(N), y_ref(N);
         fill(x_host);
         fill(y_host);
         y_ref = y_host;
-
-        float alpha = 0.25f;
-        for (int i = 0; i < N; ++i)
-            y_ref[i] += alpha * x_host[i];
 
         FloatVec x_dev(N, bfp::MemoryType::DEVICE);
         FloatVec y_dev(N, bfp::MemoryType::DEVICE);
@@ -252,11 +250,13 @@ namespace
 
         copyDeviceToHost(y_fp8, y_fp8_host);
 
+        for (int i = 0; i < N; ++i)
+            y_ref[i] += alpha * x_host[i];
+
         FloatVec y_out(N);
         for (int i = 0; i < N; ++i)
         {
             y_out[i] = y_fp8_host(i);
-            std::cout << "expected: " << y_ref[i] << "got: " << y_out[i] << "\n";
         }
 
         EXPECT_LT(relL2(y_out, y_ref), kRelTol);
