@@ -72,7 +72,7 @@ block_to_color = {
 
 def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
     plt.figure(figsize=(16, 8))  # larger figure
-    plt.rcParams.update({'font.size': 12})  # increase default font
+    plt.rcParams.update({'font.size': 18})  # increase default font
 
     x_pos = 1
     group_centers = []
@@ -80,10 +80,16 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
 
     all_block_sizes = sorted(data_runtime.keys())
 
-    # collect all implementations
-    all_line_names = sorted(
-        {ln for lines in data_runtime.values() for ln in lines.keys()}
-    )
+    excluded = {"Hybrid_CUDA_Vectorized"}
+
+    all_line_names = sorted(set(
+    ln
+    for lines in data_runtime.values()
+    for ln in lines.keys()
+    if ln not in excluded
+    ))
+
+
 
     for line_name in all_line_names:
         start_x = x_pos
@@ -97,7 +103,7 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
             vp = plt.violinplot(
                 [runtimes],
                 positions=[x_pos],
-                widths=0.7,
+                widths=0.2,
                 showmeans=True,
                 showextrema=False
             )
@@ -111,9 +117,9 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
             if 'cmeans' in vp and vp['cmeans'] is not None:
                 vp['cmeans'].set_color('black')
 
-            x_pos += 0.8
+            x_pos += 0.3
 
-        end_x = x_pos - 1
+        end_x = x_pos - 0.3
         # center of the group for implementation label
         mid_x = (start_x + end_x) / 2
         group_centers.append(mid_x)
@@ -121,9 +127,9 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
 
 
     # X-axis labels for implementation/type
-    plt.xticks(group_centers, group_labels, rotation=0, fontsize=14)
-    plt.ylabel("Runtime per CG solve [ms]", fontsize=14)
-    plt.title("Conjugate Gradient Runtime for Matrix of Size 1024x1024", fontsize=16)
+    plt.xticks(group_centers, group_labels, rotation=0, fontsize=18)
+    plt.ylabel("Runtime per CG solve [ms]", fontsize=18)
+    plt.title("Conjugate Gradient Runtime for Matrix of Size 1024x1024", fontsize=18)
 
     ax = plt.gca()
 
@@ -131,15 +137,13 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
     # Legend for block sizes
     handles = []
     for b, color in block_to_color.items():
-        handles.append(plt.Line2D([0], [0], color=color, lw=6, label=b))
+        label = "No blocks" if b == "B_UNKNOWN" else b
+        handles.append(plt.Line2D([0], [0], color=color, lw=6, label=label))
 
     plt.legend(handles=handles, title="Block Size",
-               bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=12, title_fontsize=13)
+               bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=18, title_fontsize=18)
 
     plt.grid(True, axis="y", linestyle="--", alpha=0.4)
-
-
- 
 
     plt.tight_layout()
     plt.savefig(filename, bbox_inches="tight")

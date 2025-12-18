@@ -310,7 +310,7 @@ float run_Hybrid_CG_once(size_t N, float kappa, int maxIters)
         Ap = bfp::MatVecMult_to_float(A_block,p_block);
 
         float denom = p.dot(Ap);
-        if (!(denom > 1e-6f))
+        if (denom < 1e-12f)
             break;
 
         float alpha = rsold / denom;
@@ -318,7 +318,7 @@ float run_Hybrid_CG_once(size_t N, float kappa, int maxIters)
         bfp::axpy(-alpha, Ap, r);
 
         float rsnew = r.dot(r);
-        if (rsnew < 1e-5f)
+        if (std::sqrt(rsnew) < 1e-7f)
             break;
 
         float beta = rsnew / rsold;
@@ -396,11 +396,11 @@ int main()
 {
     size_t trials = 100;
     size_t N = 512;
-    int maxIters = 100;
+    int maxIters = 200;
 
     std::cout << "BlockSize,Kappa,Trial,Error" << std::endl;
 
-    for (float kappa = 1.f; kappa < 260.1f; kappa *= 4.f)
+    for (float kappa = 1.f; kappa < 17.f; kappa *= 2.f)
     {
         for (int blockSize : {32, 128})
         {
@@ -417,7 +417,7 @@ int main()
         }
     }
     // refrence for fp32
-    for (float kappa = 1.f; kappa < 260.1f; kappa *= 4.f)
+    for (float kappa = 1.f; kappa < 17.f; kappa *= 2.f)
     {
         int blockSize = 0; // Sentinel value for FP32
 
@@ -429,16 +429,16 @@ int main()
     }
 
     // refrence for mixed
-    for (float kappa = 1.f; kappa < 260.1f; kappa *= 4.f)
-    {
-        int blockSize = 32;
+    // for (float kappa = 1.f; kappa < 35.f; kappa *= 2.f)
+    // {
+    //     int blockSize = -1;
 
-        for (size_t i = 0; i < trials; ++i)
-        {
-            float error = run_Hybrid_CG_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
-            std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
-        }
-    }
+    //     for (size_t i = 0; i < trials; ++i)
+    //     {
+    //         float error = run_Hybrid_CG_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
+    //         std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
+    //     }
+    // }
 }
 
 #endif // BFP_CUDA_ENABLED

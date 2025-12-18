@@ -5,7 +5,7 @@ import numpy as np
 # -------------------------------
 # Configuration
 # -------------------------------
-CSV_PATH = "output/CGerrors.csv"
+CSV_PATH = "output/outConjGradErr.csv"
 SUCCESS_THRESH = 1.0   # convergence definition
 YMIN = 1e-6             # small positive number for log scale
 YMAX = SUCCESS_THRESH
@@ -24,6 +24,7 @@ YMAX_FP8 = 1.0
 # Load data
 # -------------------------------
 df = pd.read_csv(CSV_PATH)
+df = df[df.Kappa < 32]
 
 # Treat BlockSize=0 as FP32
 block_sizes = sorted(df.BlockSize.unique())
@@ -75,25 +76,16 @@ for i, kappa in enumerate(kappas):
 
     success_text_y = YMIN_FP32 / 1.8 # slightly below the lowest log-scale value
 
-    ax_fp32.text(
-        x_pos,
-        success_text_y,
-        f"Success: {int(success_rate * 100)}%",
-        ha="center",
-        va="top",
-        fontsize=9
-    )
-
 ax_fp32.set_title("FP32", fontsize=12)
 ax_fp32.set_xticks(range(1, len(kappas) + 1))
 ax_fp32.set_xticklabels([f"κ={k}" for k in kappas])
 ax_fp32.set_yscale("log")
 ax_fp32.set_ylim(YMIN_FP32, YMAX_FP32)
-ax_fp32.set_ylabel("Relative L2 Error (successful runs only)")
+ax_fp32.set_ylabel("Relative L2 Error")
 ax_fp32.grid(True, ls="--", alpha=0.4)
 
 # Save FP32 figure as a separate PNG
-fig_fp32.savefig("FP32_CGerrors.png", dpi=300)
+fig_fp32.savefig("FP32_CGerrors.svg")
 
 # -------------------------------
 # Plot other BlockSizes in main figure
@@ -148,10 +140,9 @@ for ax, kappa in zip(axes, kappas):
         ax.text(
             x_pos,
             success_text_y,
-            f"Success: {int(success_rate * 100)}%",
+            f"{int(success_rate * 100)}%",
             ha="center",
             va="top",
-            fontsize=9
     )
 
 
@@ -189,7 +180,7 @@ fig.suptitle(
 
 fig.text(
     0.5, 0.92,
-    f"Success = Relative L2 Error < {SUCCESS_THRESH}",
+    f"with percentage of runs that did not diverge (Relative L2 Error < {SUCCESS_THRESH})",
     ha="center",
     fontsize=10
 )
@@ -203,6 +194,6 @@ fig.subplots_adjust(
 )
 
 # Save main figure as PNG
-fig.savefig("FP8_CGerrors.png", dpi=300)
+fig.savefig("FP8_CGerrors.svg", dpi=300)
 
 plt.show()
