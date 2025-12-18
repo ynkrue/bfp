@@ -32,9 +32,9 @@ namespace
     constexpr std::array<int, 1> kDotBlockSizes{32};
     // constexpr std::array<int, 2> kMatVecBlockSizes{32, 64};
     constexpr std::array<int, 1> kMatVecBlockSizes{32};
-    constexpr int kMatVecRangeMin = int64_t{1} << 11;
+    constexpr int kMatVecRangeMin = int64_t{1} << 8;
     constexpr int kMatVecRangeMax = int64_t{1} << 17;
-    constexpr int kMatVecRangeMaxReduced = int64_t{1} << 15;
+    constexpr int kMatVecRangeMaxReduced = int64_t{1} << 16;
     constexpr int64_t kDotRangeMin = int64_t{1} << 24;
     constexpr int64_t kDotRangeMax = int64_t{1} << 30;
 
@@ -311,16 +311,19 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
         ->Apply(ApplyMatVecSizesReduced)
 
 #define REGISTER_DOT_MODE(MODE, LABEL)       \
+    REGISTER_FP8_DOT_BENCH(16, MODE, LABEL); \
     REGISTER_FP8_DOT_BENCH(32, MODE, LABEL); \
-    // REGISTER_FP8_DOT_BENCH(64, MODE, LABEL)
+    REGISTER_FP8_DOT_BENCH(64, MODE, LABEL)
 
 #define REGISTER_MATVEC_MODE(MODE, LABEL)       \
     REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL); \
-    // REGISTER_FP8_MATVEC_BENCH(128, MODE, LABEL)
+    REGISTER_FP8_MATVEC_BENCH(64, MODE, LABEL); \
+    REGISTER_FP8_MATVEC_BENCH(128, MODE, LABEL)
 
 #define REGISTER_MATVEC_MODE_REDUCED(MODE, LABEL)       \
     REGISTER_FP8_MATVEC_BENCH_REDUCED(32, MODE, LABEL); \
-    // REGISTER_FP8_MATVEC_BENCH_REDUCED(128, MODE, LABEL)
+    REGISTER_FP8_MATVEC_BENCH_REDUCED(64, MODE, LABEL); \
+    REGISTER_FP8_MATVEC_BENCH_REDUCED(128, MODE, LABEL)
 // ================================================ CUDA Kernels =================================================
 
 BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
@@ -334,16 +337,16 @@ REGISTER_DOT_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
 REGISTER_DOT_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
 
-BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
-    ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
-    ->ArgNames({"N"})
-    ->Apply(ApplyMatVecSizes);
 
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
 // REGISTER_MATVEC_MODE_REDUCED(bfp::KernelMode::CUBLAS, "CUDA_DecodeEncode");
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
+BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
+    ->Name("Tensor/CUDA/Matrix_Vector/FP32/CuBlas")
+    ->ArgNames({"N"})
+    ->Apply(ApplyMatVecSizes);
 
 #else
 static void BM_CudaBench_NotAvailable(benchmark::State& state)
