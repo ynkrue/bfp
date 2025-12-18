@@ -116,3 +116,19 @@ include(GoogleTest)
 gtest_discover_tests("bfp-test")
 
 enable_testing()
+
+add_executable(bfp-exp-cg
+    ConjugateGradientError.cpp
+)
+
+target_link_libraries(bfp-exp-cg PRIVATE
+    bfp
+)
+
+if (BFP_USE_CUDA)
+    target_include_directories(bfp-exp-cg PRIVATE
+        "${PROJECT_SOURCE_DIR}/cuda/include"
+    )
+    target_compile_definitions(bfp-exp-cg PRIVATE BFP_CUDA_ENABLED=1)
+endif()
+

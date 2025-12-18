@@ -211,7 +211,7 @@ namespace
         // --- Create FP32 reference solution ---
         FloatMat A_fp32_host(N, N);
         FloatVec x_ref_host(N);
-        fillSPDWithConditionNumber(A_fp32_host, 3.f); // fill A with SPD matrix with condition number
+        fillSPDWithConditionNumber(A_fp32_host, 2.f); // fill A with SPD matrix with condition number
 
         fillVectorFloat(x_ref_host); // fill x_ref with some values
 
