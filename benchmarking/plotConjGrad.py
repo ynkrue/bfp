@@ -81,6 +81,8 @@ for col, kappa in enumerate(kappas):
     ax.set_title(f"κ = {kappa}", fontsize=11)
     if col == 0:
         ax.set_ylabel("Relative L2 Error (FP8)")
+    else:
+        ax.set_yticklabels([])  # hide y-axis numbers
 
 # -------------------------------
 # Plot FP32 (bottom row)
@@ -113,6 +115,8 @@ for col, kappa in enumerate(kappas):
     ax.grid(True, which="both", ls="--", alpha=0.4)
     if col == 0:
         ax.set_ylabel("Relative L2 Error (FP32)")
+    else:
+        ax.set_yticklabels([])  # hide y-axis numbers
 
 # -------------------------------
 # Legend
