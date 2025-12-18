@@ -192,43 +192,6 @@ namespace bfp::cu::kernel
             BFP_CUDA_CHECK(cudaGetLastError());
         }
 
-        // ----------------------
-        // GEMV
-        // ----------------------
-        void gemvFloat(bfp::kernel::KernelMatOp trans,
-                  std::size_t m, std::size_t n,
-                  const float* alpha,
-                  const Float8_E4M3* A_elements,
-                  const float* A_scales,
-                  const float* A_biases, int lda,
-                  const Float8_E4M3* x_elements,
-                  const float* x_scales,
-                  const float* x_biases, int incx,
-                  const float* beta,
-                  float* y, int incy)        {
-            // Plain matvec: alpha applied in kernel; beta/y accumulation handled on host side.
-            (void)lda;
-            (void)incx;
-            (void)incy;
-
-            ensureGemvScratch(m);
-            BFP_CUDA_CHECK(cudaMemset(d_result_gemv_, 0, m * sizeof(float)));
-
-            vec::launchGEMVKernelVectorized<BlockSize, ElementsPerThread>(trans,
-                                                                          m, n,
-                                                                          alpha,
-                                                                          A_elements,
-                                                                          A_scales,
-                                                                          A_biases,
-                                                                          x_elements,
-                                                                          x_scales,
-                                                                          x_biases,
-                                                                          beta,
-                                                                          y);
-
-            BFP_CUDA_CHECK(cudaGetLastError());
-        }
-
         void axpy(std::size_t n,
                   const float* alpha,
                   const Float8_E4M3* x_elements,

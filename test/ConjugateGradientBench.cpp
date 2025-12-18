@@ -276,98 +276,6 @@ namespace
         state.SetItemsProcessed(state.iterations() * N * N * 2);
     }
 
-    template<size_t BlockSize, bfp::KernelMode Mode>
-    static void BM_tensor_Hybrid_CG_GPU_perf(benchmark::State& state)
-    {
-        const size_t N = state.range(0);
-        const int maxIters = 10;
-        const float tol2 = 5e-3f * 5e-3f;
-
-        // -----------------------------
-        // Problem setup (outside timing)
-        // -----------------------------
-        FloatMat A_fp32_host(N, N);
-        FloatVec x_ref_host(N);
-        fillSPDWithConditionNumber(A_fp32_host, 2.f);
-        fillVectorFloat(x_ref_host);
-
-        FloatMat A_fp32(N, N, bfp::MemoryType::DEVICE);
-        FloatVec x_ref(N, bfp::MemoryType::DEVICE);
-        FloatVec b(N, bfp::MemoryType::DEVICE);
-
-        copyBasicHostToDevice(A_fp32_host, A_fp32);
-        copyBasicHostToDevice(x_ref_host, x_ref);
-
-        bfp::setKernelMode(bfp::KernelMode::CUBLAS);
-        b = A_fp32 * x_ref;
-
-        // -----------------------------
-        // Hybrid data structures
-        // -----------------------------
-        BlockMat<BlockSize> A_block(N, N, bfp::MemoryType::DEVICE);
-
-        FloatVec x(N, bfp::MemoryType::DEVICE);
-        FloatVec r(N, bfp::MemoryType::DEVICE);
-        FloatVec p(N, bfp::MemoryType::DEVICE);
-        FloatVec Ap(N, bfp::MemoryType::DEVICE);
-
-        BlockVec<BlockSize> p_block(N, bfp::MemoryType::DEVICE);
-        BlockVec<BlockSize> Ap_block(N, bfp::MemoryType::DEVICE);
-
-        A_block = A_fp32;
-
-        bfp::setKernelMode(Mode);
-
-        // -----------------------------
-        // Benchmark loop
-        // -----------------------------
-        for (auto _ : state)
-        {
-            bfp::scale(0.f, x);
-            bfp::copy(b, r);
-            bfp::copy(r, p);
-
-            float rsold = r.dot(r);
-            if (!(rsold > 1e-3f))
-                break;
-
-            for (int iter = 0; iter < maxIters; ++iter)
-            {
-                // FP32 → FP8
-                p_block = p;
-
-                // FP8 matvec
-                Ap = bfp::MatVecMult_to_float(A_block, p_block);
-
-                float denom = p.dot(Ap);
-                if (!(denom > 1e-3f))
-                    break;
-
-                float alpha = rsold / denom;
-                bfp::axpy(alpha, p, x);
-                bfp::axpy(-alpha, Ap, r);
-
-                float rsnew = r.dot(r);
-                if (!(rsnew > tol2))
-                    break;
-
-                float beta = rsnew / rsold;
-                bfp::scale(beta, p);
-                bfp::axpy(1.0f, r, p);
-
-                rsold = rsnew;
-            }
-
-            cudaDeviceSynchronize();
-            benchmark::DoNotOptimize(x);
-            benchmark::DoNotOptimize(r);
-            benchmark::DoNotOptimize(p);
-        }
-
-        // Rough work estimate (matvec-dominated)
-        state.SetItemsProcessed(state.iterations() * N * N * 2);
-    }
-
     static void BM_tensor_FP32_CG_perf(benchmark::State& state)
     {
         const size_t N = state.range(0);
@@ -438,16 +346,6 @@ namespace
 
     REGISTER_FP8_CG_PERF(32, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
     REGISTER_FP8_CG_PERF(128, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
-
-#define REGISTER_HYBRID_CG_PERF(BLOCK, MODE, LABEL)                       \
-    BENCHMARK_TEMPLATE(BM_tensor_Hybrid_CG_GPU_perf, BLOCK, MODE)         \
-        ->Name("Tensor/CUDA/ConjugateGradient/Hybrid/" LABEL "/B" #BLOCK) \
-        ->ArgNames({"N"})                                                 \
-        ->Iterations(50)                                                  \
-        ->Apply(ApplyCGSizes)
-
-    REGISTER_HYBRID_CG_PERF(32, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
-    REGISTER_HYBRID_CG_PERF(128, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
     // FP32 reference
     BENCHMARK(BM_tensor_FP32_CG_perf)
