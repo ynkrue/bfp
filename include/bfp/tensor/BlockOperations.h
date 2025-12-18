@@ -6,6 +6,7 @@
 #include <optional>
 #include <unordered_map>
 #include "bfp/tensor/BlockVector.h"
+#include "bfp/tensor/BasicVector.h"
 #include "bfp/tensor/BlockMatrix.h"
 #include "bfp/kernel/FP8_CBlasKernel.h"
 #include "bfp/kernel/FP8_ManualKernel.h"
@@ -514,6 +515,31 @@ namespace bfp
                     x.elements(), x.scales(), x.biases(), 1,
                     &beta,
                     y.elements(), y.scales(), y.biases(), 1);
+
+        return std::move(y);
+    }
+
+    // return value float vector
+    template<int BlockSize>
+    inline Vector<float>
+    MatVecMult_to_float(const BlockMatrix<BlockSize, ElementT, ScaleT, BiasT>& A,
+                        const BlockVector<BlockSize, ElementT, ScaleT, BiasT>& x) noexcept
+    {
+        assert(A.cols() == x.size());
+        assert(A.memType() == x.memType());
+        auto memType = A.memType();
+        Vector<float> y(A.rows(), memType);
+
+        const ScaleT alpha = 1.0f;
+        const ScaleT beta = 0.0f;
+
+        std::make_unique<cu::kernel::CudaManualKernelFloat8_Vectorized<BlockSize>>()->gemvFloat(kernel::KernelMatOp::N,
+                                                                                                (int)A.rows(), (int)A.cols(),
+                                                                                                &alpha,
+                                                                                                A.elements(), A.scales(), A.biases(), (int)A.rows(),
+                                                                                                x.elements(), x.scales(), x.biases(), 1,
+                                                                                                &beta,
+                                                                                                y.data(), 1);
 
         return std::move(y);
     }

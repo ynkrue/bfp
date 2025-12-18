@@ -66,7 +66,13 @@ if(NOT TARGET rapidcheck)
 endif()
 
 # Gather all test and benchmark sources. Interface target shares them with the executables.
-file(GLOB_RECURSE TEST_CPP_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/**.cpp")
+# Gather all test and benchmark sources
+file(GLOB_RECURSE TEST_CPP_SRC CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/**.cpp")
+
+# Exclude CG error easssurement
+list(FILTER TEST_CPP_SRC EXCLUDE REGEX "ConjugateGradientError\\.cpp$")
+
 set(TEST_SRC ${TEST_CPP_SRC})
 
 if (BFP_USE_CUDA)

@@ -265,6 +265,76 @@ float run_FP8_CG_once(size_t N, float kappa, int maxIters)
     return computeRelativeL2Error<BlockSize>(x_block_host, x_ref_host);
 }
 
+template<size_t BlockSize, bfp::KernelMode Mode>
+float run_Hybrid_CG_once(size_t N, float kappa, int maxIters)
+{
+    // --- Generate problem ---
+    FloatMat A_fp32_host(N, N);
+    FloatVec x_ref_host(N);
+    fillSPDWithConditionNumber(A_fp32_host, kappa);
+    fillVectorFloat(x_ref_host);
+
+    FloatMat A_fp32(N, N, bfp::MemoryType::DEVICE);
+    FloatVec x_ref(N, bfp::MemoryType::DEVICE);
+    FloatVec b(N, bfp::MemoryType::DEVICE);
+
+    copyBasicHostToDevice(A_fp32_host, A_fp32);
+    copyBasicHostToDevice(x_ref_host, x_ref);
+
+    bfp::setKernelMode(bfp::KernelMode::CUBLAS);
+    b = A_fp32 * x_ref;
+
+    // --- FP8 tensors ---
+    BlockMat<BlockSize> A_block(N, N, bfp::MemoryType::DEVICE);
+    FloatVec x(N, bfp::MemoryType::DEVICE);
+    FloatVec r(N, bfp::MemoryType::DEVICE);
+    FloatVec p(N, bfp::MemoryType::DEVICE);
+    BlockVec<BlockSize> p_block(N, bfp::MemoryType::DEVICE);
+    BlockVec<BlockSize> Ap_block(N, bfp::MemoryType::DEVICE);
+    FloatVec Ap(N, bfp::MemoryType::DEVICE);
+
+    A_block = A_fp32;
+
+    bfp::setKernelMode(Mode);
+
+    // --- CG ---
+    bfp::scale(0.f, x);
+    bfp::copy(b, r);
+    bfp::copy(r, p);
+
+    float rsold = r.dot(r);
+    for (int iter = 0; iter < maxIters; ++iter)
+    {
+        // Do mat vec mult in FP8
+        p_block = p;
+        Ap = bfp::MatVecMult_to_float(A_block,p_block);
+
+        float denom = p.dot(Ap);
+        if (!(denom > 1e-6f))
+            break;
+
+        float alpha = rsold / denom;
+        bfp::axpy(alpha, p, x);
+        bfp::axpy(-alpha, Ap, r);
+
+        float rsnew = r.dot(r);
+        if (rsnew < 1e-5f)
+            break;
+
+        float beta = rsnew / rsold;
+        bfp::scale(beta, p);
+        bfp::axpy(1.f, r, p);
+
+        rsold = rsnew;
+    }
+
+    // --- Measure error ---
+    FloatVec x_host(N);
+    copyBasicDeviceToHost(x, x_host);
+
+    return computeRelativeL2(x_host, x_ref_host);
+}
+
 float run_FP32_CG_once(size_t N, float kappa, int maxIters, float tol = 1e-7f)
 {
     // --- Generate problem ---
@@ -326,9 +396,9 @@ int main()
 {
     size_t trials = 100;
     size_t N = 512;
-    int maxIters = 500;
+    int maxIters = 100;
 
-    std::cout << "BlockSize,Kappa,Trial,Error\n";
+    std::cout << "BlockSize,Kappa,Trial,Error" << std::endl;
 
     for (float kappa = 1.f; kappa < 260.1f; kappa *= 4.f)
     {
@@ -342,7 +412,7 @@ int main()
                 else
                     error = run_FP8_CG_once<128, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
 
-                std::cout << blockSize << "," << kappa << "," << i << "," << error << "\n";
+                std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
             }
         }
     }
@@ -354,7 +424,19 @@ int main()
         for (size_t i = 0; i < trials; ++i)
         {
             float error = run_FP32_CG_once(N, kappa, maxIters);
-            std::cout << blockSize << "," << kappa << "," << i << "," << error << "\n";
+            std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
+        }
+    }
+
+    // refrence for mixed
+    for (float kappa = 1.f; kappa < 260.1f; kappa *= 4.f)
+    {
+        int blockSize = 32;
+
+        for (size_t i = 0; i < trials; ++i)
+        {
+            float error = run_Hybrid_CG_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
+            std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
         }
     }
 }
