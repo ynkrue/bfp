@@ -78,8 +78,8 @@ namespace
         BFP_CUDA_CHECK(cudaDeviceSynchronize());
     }
 
-    constexpr float kRelTol = 10e-2f;
-    constexpr float kRelTolMatVec = 15e-2f;
+    constexpr float kRelTol = 5e-2f;
+    constexpr float kRelTolMatVec = 8e-2f;
     constexpr float kAbsTol = 1e-3f;
 
     static std::mt19937 gen(123);

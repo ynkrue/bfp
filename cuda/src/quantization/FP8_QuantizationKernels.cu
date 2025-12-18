@@ -112,11 +112,10 @@ namespace bfp::cu::quantization
             float invScale = 1.0f;
             if (laneId == 0)
             {
-                const float scale = maxAbs * (1.f / 8.f);
+                const float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-4f);
                 outScales[warpId] = scale;
                 outBiases[warpId] = bias;
-                if (scale > 1e-6f)
-                    invScale = 1.0f / scale;
+                invScale = 1.0f / scale;
             }
             invScale = __shfl_sync(mask, invScale, 0);
 
@@ -209,7 +208,7 @@ namespace bfp::cu::quantization
             float invScale = 1.f;
             if (laneId == 0)
             {
-                float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-8f);
+                float scale = fmaxf(maxAbs * (1.f / 8.f), 1e-4f);
                 outScales[blockId] = scale;
                 if (scale > 1e-6f)
                     invScale = 1.0f / scale;
