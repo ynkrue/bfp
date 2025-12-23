@@ -17,7 +17,7 @@
 
 % Title.
 % ------
-\title{A libary for block floating point numbers in C++}
+\title{A block floating point library in C++ / CUDA}
 %
 % Single address.
 % ---------------
@@ -49,168 +49,94 @@
 %
 \maketitle
 %
-
 \begin{abstract}
-Describe in concise words what you do, why you do it (not necessarily
-in this order), and the main result.  The abstract has to be
-self-contained and readable for a person in the general area. You
-should write the abstract last.
+\textbf{Abstract Notes.} Describe in concise words what you do, why you do it (not necessarily in this order), and the main result. The abstract has to be self-contained and readable for a person in the general area. You should write the abstract last.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
+Modern computing architectures increasingly pair multi-core CPUs with accelerators
+and deep memory hierarchies, and the shared processor to memory interface
+creates a bandwidth bottleneck and elevated energy cost for data transfers
+that can stall execution and reduce throughput~\cite{V2026108460}.
+Against this backdrop, reducing the data footprint of dense linear algebra
+becomes a first-order objective for bandwidth-bound kernels.
 
-Do not start the introduction with the abstract or a slightly modified
-version. It follows a possible structure of the introduction. 
-Note that the structure can be modified, but the
-content should be the same. Introduction and abstract should fill at most the first page, better less.
+\mypar{Motivation}
+Modern graphics processing units (GPUs) expose multiple floating-point formats
+with increasing peak throughput at lower precision~\cite{Cao2023MixedPrecision},
+reflecting a shift toward mixed-precision execution in performance-critical workloads.
+Lower-precision storage reduces memory traffic, which is decisive for bandwidth-bound
+BLAS-like kernels, but it can also degrade numerical accuracy. Mixed-precision methods
+therefore balance throughput gains against accuracy loss~\cite{OCPMX}.
 
-\mypar{Motivation} The first task is to motivate what you do.  You can
-start general and zoom in one the specific problem you consider.  In
-the process you should have explained to the reader: what you are doing,
-why you are doing, why it is important (order is usually reversed).
+\mypar{Problem statement and scope}
+Building on this motivation, we  implement and evaluate a C++/CUDA block floating point (BFP)
+library for block-aligned dense vectors and matrices using FP8 E4M3 storage.
+The study focuses on vector dot (DOT) and matrix-vector multiplication (GEMV) on CPU and
+GPU backends. These kernels are building blocks for the conjugate gradient (CG) solver,
+allowing us to assess both kernel-level performance and ent-to-end accuracy/runtime.
 
-For example, if my result is the fastest sorting implementation ever, one
-could roughly go as follows. First explain why sorting is important
-(used everywhere with a few examples) and why performance matters (large datasets,
-realtime). Then explain that fast implementations are very hard and
-expensive to get (memory hierarchy, vector, parallel). 
+\mypar{Related work}
+Block-scaled low-precision formats are standardized by the OCP MX specification,
+which defines the block-level scaling model and support FP8 formats~\cite{OCPMX}.
+NVIDIA CUDA documentation exposes FP8 datatypes and library support for
+low-precision execution~\cite{CUDA,CUDAMathAPI}.
+Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
+quantifying the accuracy/performance trade-offs across GPU generations~\cite{Cao2023MixedPrecision}.
+In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant analysis tied
+to an iterative solver.
 
-Now you state what you do in this paper. In our example: 
-presenting a sorting implementation that is
-faster for some sizes as all the other ones.
-
-\mypar{Related work} Next, you have to give a brief overview of
-related work. For a report like this, anywhere between 2 and 8
-references. Briefly explain what they do. In the end contrast to what
-you do to make now precisely clear what your contribution is.
-
-\section{Background: Whatever the Background is}\label{sec:background}
-
-Give a short, self-contained summary of necessary
-background information. For example, assume you present an
-implementation of sorting algorithms. You could organize into sorting
-definition, algorithms considered, and asymptotic runtime statements. The goal of the
-background section is to make the paper self-contained for an audience
-as large as possible. As in every section
-you start with a very brief overview of the section. Here it could be as follows: In this section 
-we formally define the sorting problem we consider and introduce the algorithms we use
-including a cost analysis.
-
-\mypar{Sorting}
-Precisely define sorting problem you consider.
-
-\mypar{Sorting algorithms}
-Explain the algorithm you use including their costs.
-
-As an aside, don't talk about "the complexity of the algorithm.'' It's incorrect,
-problems have a complexity, not algorithms.
-
-
-\section{Your Proposed Method}\label{sec:yourmethod}
-
-Now comes the ``beef'' of the report, where you explain what you
-did. Again, organize it in paragraphs with titles. As in every section
-you start with a very brief overview of the section.
-
-In this section, structure is very important so one can follow the technical content.
-
-Mention and cite any external resources that you used including libraries or other code.
-
-\section{Experimental Results}\label{sec:exp}
-
-Here you evaluate your work using experiments. You start again with a
-very short summary of the section. The typical structure follows.
-
-\mypar{Experimental setup} Specify the platform (processor, frequency, maybe OS, maybe cache sizes)
-as well as the compiler, version, and flags used. If your work is about performance, 
-I strongly recommend that you play with optimization flags and consider also icc for additional potential speedup.
-
-Then explain what kind of benchmarks you ran. The idea is to give enough information so the experiments are reproducible by somebody else on his or her code.
-For sorting you would talk about the input sizes. For a tool that performs NUMA optimization, you would specify the programs you ran.
-
-\mypar{Results}
-Next divide the experiments into classes, one paragraph for each. In each class of experiments you typically pursue one questions that then is answered by a suitable plot or plots. For example, first you may want to investigate the performance behavior with changing input size, then how your code compares to external benchmarks.
-
-For some tips on benchmarking including how to create a decent viewgraph see pages 22--27 in \cite{Pueschel:10}.
-
-{\bf Comments:}
+\section{Background / Model}\label{sec:background}
 \begin{itemize}
-\item Create very readable, attractive plots (do 1 column, not 2 column plots
-for this report) with readable font size. However, the font size should also not be too large; typically it is smaller than the text font size.
-An example is in Fig.~\ref{fftperf} (of course you can have a different style).
-\item Every plot answers a question. You state this question and extract the
-answer from the plot in its discussion.
-\item Every plot should be referenced and discussed.
+\item \textbf{P1 Overview.} Explanation: Briefly list what the section defines. Example: ``We define the BFP model, FP8 E4M3 format, quantization policies, and block layout constraints used in the implementation.''
+\item \textbf{P2 BFP model.} Explanation: Formalize per-block scale and bias with an equation. Example: ``For each block, FP32 values $X$ are approximated as $X_i \approx s \cdot Y_i + t$, where $Y_i$ is FP8 and $(s,t)$ are per-block scale and bias.'''
+\item \textbf{P3 FP8 E4M3 format.} Explanation: Define the bit layout and conversion behavior that matters to kernels. Example: ``We use FP8 E4M3 (1 sign, 4 exponent, 3 mantissa bits) with explicit handling of NaN and denormals via conversion helpers.''
+\item \textbf{P4 Quantization policies.} Explanation: Describe MaxAbs, L2, Pow2MaxAbs, and bias usage; specify rounding (nearest) without over-detailing constants. Example: ``MaxAbs sets $s=\max |X-t|$ and quantizes $Y_i=\mathrm{round}((X_i-t)/s)$; L2 uses $s=\sqrt{\frac{1}{n}\sum X_i^2}$.''
+\item \textbf{P5 Layout and constraints.} Explanation: State block-major layout, element ordering, and size constraints; list block sizes used in experiments. Example: ``Blocks are stored contiguously with row-major elements inside each block; experiments use $B \in \{16,32,64\}$ for DOT, $B=32$ for GEMV, and $B \in \{32,128\}$ for CG.''
 \end{itemize}
 
-\begin{figure}\centering
-  \includegraphics[scale=0.33]{dft-performance.eps}
-  \caption{Performance of four single precision implementations of the
-  discrete Fourier transform. The operations count is roughly the
-  same. The labels in this plot are maybe a little bit too small.\label{fftperf}}
-\end{figure}
 
-\section{Conclusions}
-
-Here you need to summarize what you did and why this is
-important. {\em Do not take the abstract} and put it in the past
-tense. Remember, now the reader has (hopefully) read the report, so it
-is a very different situation from the abstract. Try to highlight
-important results and say the things you really want to get across
-such as high-level statements (e.g., we believe that .... is the right
-approach to .... Even though we only considered x, the
-.... technique should be applicable ....) You can also formulate next
-steps if you want. Be brief. After the conclusions there are only the references.
-
-\section{Further comments}
-
-Here we provide some further tips.
-
-\mypar{Further general guidelines}
-
+\section{Method / Implementation}\label{sec:yourmethod}
 \begin{itemize}
-\item For short papers, to save space, I use paragraph titles instead of
-subsections, as shown in the introduction.
-
-\item It is generally a good idea to break sections into such smaller
-units for readability and since it helps you to (visually) structure the story.
-
-\item The above section titles should be adapted to more precisely
-reflect what you do.
-
-\item Each section should be started with a very
-short summary of what the reader can expect in this section. Nothing
-more awkward as when the story starts and one does not know what the
-direction is or the goal.
-
-\item Make sure you define every acronym you use, no matter how
-convinced you are the reader knows it.
-
-\item Always spell-check before you submit (to us in this case).
-
-\item Be picky. When writing a paper you should always strive for very
-high quality. Many people may read it and the quality makes a big difference.
-In this class, the quality is part of the grade.
-
-\item Books helping you to write better: \cite{Higham:98} and \cite{Strunk:00}.
-
-\item Conversion to pdf (latex users only): 
-
-dvips -o conference.ps -t letter -Ppdf -G0 conference.dvi
-
-and then
-
-ps2pdf conference.ps
+\item \textbf{P1 Overview.} Explanation: Summarize the architecture and what is fixed vs varied in experiments. Example: ``We describe the tensor abstraction, quantization path, and three CUDA kernel variants; block size and kernel variant are experimental factors.''
+\item \textbf{P2 Architecture layering.} Explanation: Scalar -> quantization -> storage/tensor -> kernels; mention Memory<T> ownership and host/device types. Example: ``\texttt{Float8\_E4M3} feeds quantization; \texttt{BlockVector/BlockMatrix} store elements, scales, and biases via \texttt{Memory<T>} with explicit ownership; kernels provide BLAS-like operations.''
+\item \textbf{P3 Kernel families.} Explanation: CPU (BLAS baseline + manual/accumulate/vectorized AVX2) and CUDA (cuBLAS decode/encode baseline + manual/balanced/vectorized); mention vectorized fp8x4 loads and balanced elements-per-thread. Example: ``The vectorized CUDA DOT kernel loads fp8x4 packs and accumulates in FP32; the balanced kernel increases elements per thread to overlap memory latency.''
+\item \textbf{P4 Quantization path.} Explanation: CPU quantizers (MaxAbs/L2/Pow2, optional bias) and GPU encode/decode kernels (MaxAbs with bias in current GPU path). Example: ``Device-side encode computes per-block min/max, sets bias to the midpoint, and applies max-abs scaling before storing FP8 values.''
+\item \textbf{P5 External libraries and build flags.} Explanation: List compilers, BLAS, OpenMP, CUDA, cuBLAS, Google Benchmark, and C++ standard. Example: ``C++23, BLAS, OpenMP, CUDA 12.x/cuBLAS, and Google Benchmark; CUDA target set to \texttt{sm\_90} for CC 9.0 hardware.''
 \end{itemize}
 
-\mypar{Graphics} For plots that are not images {\em never} generate the bitmap formats
-jpeg, gif, bmp, tif. Use eps, which means encapsulate postscript. It is
-scalable since it is a vector graphic description of your graph. E.g.,
-from Matlab, you can export to eps.
+\section{Experimental Setup}\label{sec:exp}
+\begin{itemize}
+\item \textbf{P1 Overview.} Explanation: Briefly state that this section fixes hardware, software, workloads, and measurement protocol; no results here. Example: ``We specify the platforms, toolchain, workloads, and timing methodology used for DOT, GEMV, and CG.''
+\item \textbf{P2 Hardware.} Explanation: List CPU model/cores/cache and GPU model/VRAM/SMs/clock; note missing details in current JSON and fill later. Example: ``Host CPU: [model], [cores], caches; GPU: [model], [VRAM], [SM count], clocks fixed to [policy].''
+\item \textbf{P3 Software/toolchain.} Explanation: OS, compiler versions, CUDA/cuBLAS, BLAS vendor, build type; note that CG runtime JSON reports Debug. Example: ``OS [version], compiler [version], CUDA 12.8 with cuBLAS, BLAS [vendor], build type Release for DOT/GEMV and Debug for CG runtime.''
+\item \textbf{P4 Workloads and inputs.} Explanation: Provide sizes and input generation. Example: ``DOT uses $N \in \{2^{17},\dots,2^{30}\}$ and $B \in \{16,32,64\}$; GEMV uses $N \in \{2^{11},\dots,2^{17}\}$ with $B=32$; CG uses $N=1024$ with SPD matrices from orthonormal $Q$ and log-spaced eigenvalues; RNG seeds are fixed (note different seeds across benchmarks).''
+\item \textbf{P5 Measurement methodology.} Explanation: Google Benchmark repetitions, synchronization, and timing; state determinism. Example: ``DOT uses 50 repetitions, GEMV uses 1, CG runtime uses 30; each iteration synchronizes the device; timing is nondeterministic and reported with distributions when repetitions exist.''
+\end{itemize}
 
-The format pdf is also fine for plots (you need pdflatex then), but only if the plot was never before in the format 
-jpeg, gif, bmp, tif.
+\section{Results}\label{sec:results}
+\begin{itemize}
+\item \textbf{P1 Vector DOT.} Explanation: Report absolute time and bandwidth for FP8 kernels vs FP32 cuBLAS across N and block sizes; use distributions from 50 reps. Example: ``Figure~X shows runtime and bandwidth for CUDA Manual/Balanced/Vectorized DOT and FP32 cuBLAS for $B \in \{16,32,64\}$ with medians and variability.''
+\item \textbf{P2 GEMV.} Explanation: Report absolute time and bandwidth for B=32, explicitly noting single repetition and no variability. Example: ``Figure~Y reports GEMV runtime for $B=32$; results are single-run measurements and interpreted conservatively.''
+\item \textbf{P3 CG runtime.} Explanation: Compare FP8 vectorized (B32/B128) vs FP32 reference at $N=1024$ with 30 reps. Example: ``Figure~Z shows CG solve time distributions for FP8 vectorized kernels and FP32 reference.''
+\item \textbf{P4 CG accuracy.} Explanation: Report relative L2 error vs $\kappa$ and success rate threshold. Example: ``Figure~W shows relative L2 error for $B \in \{32,128\}$ and FP32 baseline across $\kappa \in \{1,2,4,8,16,32,64,128\}$, with success rate for error < 1.0.''
+\end{itemize}
 
+\section{Discussion}\label{sec:discussion}
+\begin{itemize}
+\item \textbf{P1 Kernel trends.} Explanation: Interpret DOT/GEMV results in terms of memory traffic, fp8x4 loads, and elements-per-thread. Example: ``Vectorized DOT improves throughput by reducing conversion overhead and improving memory coalescing; balanced kernels trade occupancy for latency hiding.''
+\item \textbf{P2 Block-size effects.} Explanation: Discuss metadata overhead vs quantization adaptivity. Example: ``Larger blocks reduce scale/bias traffic but can amplify quantization error on heterogeneous data.''
+\item \textbf{P3 CG accuracy trends.} Explanation: Relate error growth to conditioning and block size. Example: ``Relative L2 error grows with $\kappa$, with smaller blocks retaining better accuracy at higher conditioning.''
+\item \textbf{P4 Limitations.} Explanation: Explicitly list methodological caveats. Example: ``(i) GEMV has a single repetition, so no variability; (ii) FP32 dot baseline includes per-call cuBLAS handle creation; (iii) FP8 microbench input uses random FP8 elements with random scales/biases rather than quantized FP32; (iv) CG runtime uses Debug build; (v) CG benchmark uses different conditioning for FP8 vs FP32; (vi) some GPU hardware details are pending.''
+\end{itemize}
+
+\section{Conclusion}\label{sec:conclusion}
+\begin{itemize}
+\item \textbf{P1 Findings summary.} Explanation: Restate validated contributions and measured outcomes; no abstract repetition. Example: ``We delivered a BFP tensor library with FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy across block sizes.''
+\item \textbf{P2 Scope limits.} Explanation: Clarify applicability and constraints. Example: ``Results apply to dense, block-aligned tensors on CC>=9.0 GPUs with the specified toolchain.''
+\end{itemize}
+
+\noindent \textbf{References note.} Explanation: Cite all nontrivial claims and tools: OCP MX spec, NVIDIA cuBLAS FP8 docs, Hoefler benchmarking rules, BLAS, Google Benchmark, and BFP/FP8 literature. Example: ``Use \texttt{IEEEbib.bst} with \texttt{bibl\_conf.bib}; include OCP MX v1.0, cuBLAS narrow-precision docs, Hoefler and Belli (SC'15), BLAS, Google Benchmark, and selected low-precision/BFP papers.''
 
 % References should be produced using the bibtex program from suitable
 % BiBTeX files (here: bibl_conf). The IEEEbib.bst bibliography
