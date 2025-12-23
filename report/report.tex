@@ -80,23 +80,60 @@ allowing us to assess both kernel-level performance and ent-to-end accuracy/runt
 Block-scaled low-precision formats are standardized by the OCP MX specification,
 which defines the block-level scaling model and support FP8 formats~\cite{OCPMX}.
 NVIDIA CUDA documentation exposes FP8 datatypes and library support for
-low-precision execution~\cite{CUDA,CUDAMathAPI}.
+low-precision execution~\cite{CUDA},\cite{CUDAMathAPI}.
 Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
 quantifying the accuracy/performance trade-offs across GPU generations~\cite{Cao2023MixedPrecision}.
 In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant analysis tied
 to an iterative solver.
 
-\section{Background / Model}\label{sec:background}
+\section{Background}\label{sec:background}
+This section defines the BFP representation used in this work. The FP8 E4M3 element format,
+the quantization policies implemented in the library, and the block layout assumptions used
+by our kernels.
+
+\mypar{Block floating point model}
+We partition a tensor into blocks of size $B$. For block $b$ and element index $i$,
+the full-precision value $x_{b,i}$ is represented as
+\[
+\hat{x}_{b,i} = s_b\,y_{b,i} + t_b,
+\]
+where $y_{b,i}$ is stored in FP8, $s_b$ is per-block scale, and $t_b$ is an per-block
+bias~\cite{OCPMX}.
+
+\mypar{FP8 E4M3 format}
+Elements $y_{b,i}$ use FP8 E4M3 (1 sign bit, 4 exponent bits, 3 mantissa bits)~\cite{OCPMX}.
+The implementation provides FP32$\leftrightarrow$FP8 conversion with round-to-nearest
+in the scaled domain and explicit handling of NaN and denormals (implementation detail~\cite{CUDAMathAPI}).
+
+\mypar{Quantization policies}
+Given a block and bias $t_b$, quantization uses
+\[
+y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
+\]
+We implement three scale policies:
 \begin{itemize}
-\item \textbf{P1 Overview.} Explanation: Briefly list what the section defines. Example: ``We define the BFP model, FP8 E4M3 format, quantization policies, and block layout constraints used in the implementation.''
-\item \textbf{P2 BFP model.} Explanation: Formalize per-block scale and bias with an equation. Example: ``For each block, FP32 values $X$ are approximated as $X_i \approx s \cdot Y_i + t$, where $Y_i$ is FP8 and $(s,t)$ are per-block scale and bias.'''
-\item \textbf{P3 FP8 E4M3 format.} Explanation: Define the bit layout and conversion behavior that matters to kernels. Example: ``We use FP8 E4M3 (1 sign, 4 exponent, 3 mantissa bits) with explicit handling of NaN and denormals via conversion helpers.''
-\item \textbf{P4 Quantization policies.} Explanation: Describe MaxAbs, L2, Pow2MaxAbs, and bias usage; specify rounding (nearest) without over-detailing constants. Example: ``MaxAbs sets $s=\max |X-t|$ and quantizes $Y_i=\mathrm{round}((X_i-t)/s)$; L2 uses $s=\sqrt{\frac{1}{n}\sum X_i^2}$.''
-\item \textbf{P5 Layout and constraints.} Explanation: State block-major layout, element ordering, and size constraints; list block sizes used in experiments. Example: ``Blocks are stored contiguously with row-major elements inside each block; experiments use $B \in \{16,32,64\}$ for DOT, $B=32$ for GEMV, and $B \in \{32,128\}$ for CG.''
+\item MaxAbs: $s_b = \max_i |x_{b,i}-t_b$,
+\item L2Norm: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i}-t_b)^2}$,
+\item Pow2MaxAbs: $s_b = \frac{2^{\lfloor \log_2(\max_i |x_i - t_b|)\rfloor}}{128}$.
 \end{itemize}
+Bias is computed as the midpoint of the block's min and max values: $t_b = \frac{1}{2}(\min_i x_{b,i} + \max_i x_{b,i})$.
 
+\mypar{Layout and constraints}
+BlockVector stores fp8 elements contiguously in memory. Scales and biases are stored in fp32 in separate memory.
+BlockMatrix stores 2D-blocks of block size $B \times B$ contiguously in row-major order.
+The elements of each block are stored in col-major order, while both can be configured over template parameters.
+The current implementation assumes that vector/matrix sizes are multiples of the block size $B$ and the current
+implementation supports block sizes $B \in \{2,4,8,16,32,64,128,256\}$.
 
-\section{Method / Implementation}\label{sec:yourmethod}
+\mypar{Storage footprint}
+Let $B$ denote the number of elements per block. FP32 storage uses
+4 bytes per element. BFP with FP8 elements and FP32 scale/bias stores
+1 byte per element plus 8 bytes per block, i.e.,
+$1 + 8/B$ bytes per element.
+This defines the ideal data-movement reduction upper bound; conversion
+and kernel overheads are addressed in later sections.
+
+\section{Implementation}\label{sec:yourmethod}
 \begin{itemize}
 \item \textbf{P1 Overview.} Explanation: Summarize the architecture and what is fixed vs varied in experiments. Example: ``We describe the tensor abstraction, quantization path, and three CUDA kernel variants; block size and kernel variant are experimental factors.''
 \item \textbf{P2 Architecture layering.} Explanation: Scalar -> quantization -> storage/tensor -> kernels; mention Memory<T> ownership and host/device types. Example: ``\texttt{Float8\_E4M3} feeds quantization; \texttt{BlockVector/BlockMatrix} store elements, scales, and biases via \texttt{Memory<T>} with explicit ownership; kernels provide BLAS-like operations.''
