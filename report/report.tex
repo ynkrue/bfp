@@ -67,20 +67,20 @@ with increasing peak throughput at lower precision~\cite{Cao2023MixedPrecision},
 reflecting a shift toward mixed-precision execution in performance-critical workloads.
 Lower-precision storage reduces memory traffic, which is decisive for bandwidth-bound
 BLAS-like kernels, but it can also degrade numerical accuracy. Mixed-precision methods
-therefore balance throughput gains against accuracy loss~\cite{OCPMX}.
+therefore balance throughput gains against accuracy loss~\cite{Cao2023MixedPrecision}.
 
 \mypar{Problem statement and scope}
-Building on this motivation, we  implement and evaluate a C++/CUDA block floating point (BFP)
+Building on this motivation, we implement and evaluate a C++/CUDA block floating point (BFP)
 library for block-aligned dense vectors and matrices using FP8 E4M3 storage.
 The study focuses on vector dot (DOT) and matrix-vector multiplication (GEMV) on CPU and
 GPU backends. These kernels are building blocks for the conjugate gradient (CG) solver,
-allowing us to assess both kernel-level performance and ent-to-end accuracy/runtime.
+allowing us to assess both kernel-level performance and end-to-end accuracy/runtime.
 
 \mypar{Related work}
 Block-scaled low-precision formats are standardized by the OCP MX specification,
-which defines the block-level scaling model and support FP8 formats~\cite{OCPMX}.
-NVIDIA CUDA documentation exposes FP8 datatypes and library support for
-low-precision execution~\cite{CUDA},\cite{CUDAMathAPI}.
+which defines the block-level scaling model and supports FP8 formats~\cite{OCPMX}.
+NVIDIA’s CUDA Math API specifies FP8 datatypes and conversion intrinsics
+used in device code~\cite{CUDAMathAPI}.
 Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
 quantifying the accuracy/performance trade-offs across GPU generations~\cite{Cao2023MixedPrecision}.
 In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant analysis tied
@@ -97,7 +97,7 @@ the full-precision value $x_{b,i}$ is represented as
 \[
 \hat{x}_{b,i} = s_b\,y_{b,i} + t_b,
 \]
-where $y_{b,i}$ is stored in FP8, $s_b$ is per-block scale, and $t_b$ is an per-block
+where $y_{b,i}$ is stored in FP8, $s_b$ is per-block scale, and $t_b$ is a per-block
 bias~\cite{OCPMX}.
 
 \mypar{FP8 E4M3 format}
@@ -110,16 +110,19 @@ Given a block and bias $t_b$, quantization uses
 \[
 y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
 \]
+Bias is computed as the midpoint of the block's min and max values:
+\[
+t_b = \frac{1}{2}(\min_i x_{b,i} + \max_i x_{b,i}).
+\]
 We implement three scale policies:
 \begin{itemize}
-\item MaxAbs: $s_b = \max_i |x_{b,i}-t_b$,
+\item MaxAbs: $s_b = \max_i |x_{b,i}-t_b|$,
 \item L2Norm: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i}-t_b)^2}$,
-\item Pow2MaxAbs: $s_b = \frac{2^{\lfloor \log_2(\max_i |x_i - t_b|)\rfloor}}{128}$.
+\item Pow2MaxAbs: $s_b = \frac{2^{\lfloor \log_2(\max_i |x_{b,i} - t_b|)\rfloor}}{128}$.
 \end{itemize}
-Bias is computed as the midpoint of the block's min and max values: $t_b = \frac{1}{2}(\min_i x_{b,i} + \max_i x_{b,i})$.
 
 \mypar{Layout and constraints}
-BlockVector stores fp8 elements contiguously in memory. Scales and biases are stored in fp32 in separate memory.
+BlockVector stores FP8 elements contiguously in memory. Scales and biases are stored in FP32 in separate memory.
 BlockMatrix stores 2D-blocks of block size $B \times B$ contiguously in row-major order.
 The elements of each block are stored in col-major order, while both can be configured over template parameters.
 The current implementation assumes that vector/matrix sizes are multiples of the block size $B$ and the current
@@ -134,13 +137,63 @@ This defines the ideal data-movement reduction upper bound; conversion
 and kernel overheads are addressed in later sections.
 
 \section{Implementation}\label{sec:yourmethod}
-\begin{itemize}
-\item \textbf{P1 Overview.} Explanation: Summarize the architecture and what is fixed vs varied in experiments. Example: ``We describe the tensor abstraction, quantization path, and three CUDA kernel variants; block size and kernel variant are experimental factors.''
-\item \textbf{P2 Architecture layering.} Explanation: Scalar -> quantization -> storage/tensor -> kernels; mention Memory<T> ownership and host/device types. Example: ``\texttt{Float8\_E4M3} feeds quantization; \texttt{BlockVector/BlockMatrix} store elements, scales, and biases via \texttt{Memory<T>} with explicit ownership; kernels provide BLAS-like operations.''
-\item \textbf{P3 Kernel families.} Explanation: CPU (BLAS baseline + manual/accumulate/vectorized AVX2) and CUDA (cuBLAS decode/encode baseline + manual/balanced/vectorized); mention vectorized fp8x4 loads and balanced elements-per-thread. Example: ``The vectorized CUDA DOT kernel loads fp8x4 packs and accumulates in FP32; the balanced kernel increases elements per thread to overlap memory latency.''
-\item \textbf{P4 Quantization path.} Explanation: CPU quantizers (MaxAbs/L2/Pow2, optional bias) and GPU encode/decode kernels (MaxAbs with bias in current GPU path). Example: ``Device-side encode computes per-block min/max, sets bias to the midpoint, and applies max-abs scaling before storing FP8 values.''
-\item \textbf{P5 External libraries and build flags.} Explanation: List compilers, BLAS, OpenMP, CUDA, cuBLAS, Google Benchmark, and C++ standard. Example: ``C++23, BLAS, OpenMP, CUDA 12.x/cuBLAS, and Google Benchmark; CUDA target set to \texttt{sm\_90} for CC 9.0 hardware.''
-\end{itemize}
+This section describes the BFP tensor implementation, the quantization path, 
+and the CPU/CUDA kernel variants used in the study. It also states which parameters
+are fixed and which varied in the experiments.
+We fix the element format (FP8 E4M3), store scale/bias in FP32, and accumulate in FP32.
+We vary block size $B$, kernel variant, and quantization policy across
+experiments, where policies include MaxAbs, L2Norm, and Pow2MaxAbs.
+
+\mypar{Architecture layering}
+The implementation follows a scalar-to-kernel stack with explicit data representation
+boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
+and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \texttt{PackedE4M3}.
+On the CUDA path, the device kernels cast to \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for native operations.
+The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
+and produces FP8 elements.
+
+The storage layer separates payload and metadata.\linebreak
+\texttt{BlockVector} and \texttt{BlockMatrix}
+own three contiguous arrays-elements, scales and biases, through \texttt{Memory<T>}, which handles
+allocation, ownership, aliasing and host/device placement explicitly. For matrices, block ordering
+and in-block element ordering are template parameters, so layout choices are part of the type and
+can be fixed at compile time.
+
+Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by
+\texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS baselines),
+while the device path selects CUDA implementations or cuBLAS baselines, allowing identical
+tensor abstractions to be evaluated across backends.
+
+\mypar{Kernel Types}
+We provide multiple kernel families for DOT and GEMV to isolate algorithmic and
+implementation effects. On CPU, the baseline uses C BLAS (e.g. \texttt{cblas\_sdot})
+in FP32. The FP8 manual kernel decodes elements on the fly and accumulates in FP32.
+The Accumulate variant expands the scale/bias algebra at block level
+(sums of elements and element products) to reduce per-element overhead.
+The vectorized variant uses AVX2 with \texttt{PackedE4M3} to decode FP8 blocks
+in SIMD batches.
+
+On GPU, we use cuBLAS as a FP32 baseline and provide three custom CUDA variants:
+manual assigns one element per thread with straightforward loads and conversions.
+The balanced kernel increases the number of elements per thread to hide global-memory
+latency, by interleaving loads and arithmetic operations. Vectorized loads FP8 in packs
+\texttt{\_\_nv\_fp8$\times$4\_e4m3}\cite{CUDAMathAPI} to reduce conversion overhead and improve memory coalescing and performs
+warp-level reductions while accumulating in FP32. DOT and GEMV kernels use persistent
+scratch buffers to avoid per-call device allocations.
+
+\mypar{Quantization}
+On CPU, quantization is implemented in \texttt{Quantizer<Policy>} templates
+specialized by policy and block size. The code walks blocks, computes block statistics
+(min/max or sums), derives scale/bias, then writes FP8 elements via \texttt{nearbyint}.
+AVX2 specializations load 8 floats per vector register, perform vectorized reductions
+(min/max or sum-of-squares), and use \texttt{\_mm256\_round\_ps} with FMA to apply scale/bias
+efficiently. OpenMP parallelizes over blocks.
+
+On GPU, encode/decode is handled by specialized CUDA kernels.
+Each warp processes one block, uses warp-level reductions to compute statistics, writes a
+single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_nv\_fp8\_e4m3}
+\cite{CUDAMathAPI} using the computed scale/bias. Decoding is fused into DOT/GEMV kernels
+to avoid intermediate allocations, or in a standalone decode kernel for FP32 results.
 
 \section{Experimental Setup}\label{sec:exp}
 \begin{itemize}

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2023.9.29)  23 DEC 2025 16:45
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2023.9.29)  23 DEC 2025 20:03
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -180,11 +180,16 @@ Overfull \hbox (0.6774pt too wide) in paragraph at lines 64--71
  []
 
 
+Overfull \hbox (7.66722pt too wide) in paragraph at lines 79--88
+\OT1/ptm/m/n/10 con-ver-sion in-trin-sics used in de-vice code [[]]. Mixed-precision
+ []
+
+
 Overfull \hbox (4.12637pt too wide) in paragraph at lines 90--93
 \OT1/ptm/m/n/10 This sec-tion de-fines the BFP rep-re-sen-ta-tion used in this work.
  []
 
-LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 115.
+LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 119.
 (/usr/local/texlive/2023/texmf-dist/tex/latex/psnfss/ts1ptm.fd
 File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 ) [1{/usr/local/texlive/2023/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/usr/local/texlive/2023/texmf-dist/fonts/enc/dvips/base/8r.enc}
@@ -192,108 +197,125 @@ File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 
 
 ]
-LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 139.
+LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 149.
  (/usr/local/texlive/2023/texmf-dist/tex/latex/psnfss/ot1pcr.fd
 File: ot1pcr.fd 2001/06/04 font definitions for OT1/pcr.
 )
-Overfull \hbox (8.87688pt too wide) in paragraph at lines 139--140
-\OT1/ptm/m/n/10 quan-ti-za-tion -> stor-age/tensor -> ker-nels; men-tion Mem-
+Overfull \hbox (6.08675pt too wide) in paragraph at lines 147--154
+\OT1/ptm/m/n/10 scalar-to-kernel stack with ex-plicit data rep-re-sen-ta-tion bound-
  []
 
 
-Overfull \hbox (72.67856pt too wide) in paragraph at lines 139--140
-\OT1/ptm/m/n/10 ``\OT1/pcr/m/n/10 Float8[]E4M3 \OT1/ptm/m/n/10 feeds quan-ti-za-tion; \OT1/pcr/m/n/10 BlockVector/BlockMatrix
+Overfull \hbox (21.46559pt too wide) in paragraph at lines 147--154
+\OT1/ptm/m/n/10 clud-ing vec-tor-ized AVX2 FP8$\OMS/cmsy/m/n/10 ^^B$\OT1/ptm/m/n/10 4 loads/stores via \OT1/pcr/m/n/10 PackedE4M3\OT1/ptm/m/n/10 .
  []
 
 
-Overfull \hbox (10.60744pt too wide) in paragraph at lines 140--141
-\OT1/ptm/m/n/10 line + man-ual/accumulate/vectorized AVX2) and CUDA
+Overfull \hbox (21.96735pt too wide) in paragraph at lines 147--154
+\OT1/ptm/m/n/10 On the CUDA path, the de-vice ker-nels cast to [][]\OT1/pcr/m/n/10 nv[]fp8[]e4m3\OT1/ptm/m/n/10 [[]]
  []
 
 
-Overfull \hbox (49.32623pt too wide) in paragraph at lines 140--141
-\OT1/ptm/m/n/10 (cuBLAS de-code/encode base-line + man-ual/balanced/vectorized);
+Underfull \hbox (badness 1418) in paragraph at lines 155--161
+[]\OT1/ptm/m/n/10 The stor-age layer sep-a-rates pay-load and meta-data.
  []
 
 
-Overfull \hbox (6.39752pt too wide) in paragraph at lines 140--141
-\OT1/ptm/m/n/10 men-tion vec-tor-ized fp8x4 loads and bal-anced elements-
+Overfull \hbox (5.74693pt too wide) in paragraph at lines 155--161
+\OT1/ptm/m/n/10 which han-dles al-lo-ca-tion, own-er-ship, alias-ing and host/device
  []
 
 
-Overfull \hbox (20.86746pt too wide) in paragraph at lines 142--143
-\OT1/ptm/m/n/10 Google Bench-mark, and C++ stan-dard. Ex-am-ple: ``C++23,
+Overfull \hbox (0.14784pt too wide) in paragraph at lines 162--166
+[]\OT1/ptm/m/n/10 Finally, high-level op-er-a-tions dis-patch to \OT1/pcr/m/n/10 KernelBase
  []
 
 
-Overfull \hbox (16.5167pt too wide) in paragraph at lines 148--149
+Overfull \hbox (17.72644pt too wide) in paragraph at lines 167--175
+\OT1/ptm/m/n/10 ef-fects. On CPU, the base-line uses C BLAS (e.g. \OT1/pcr/m/n/10 cblas[]sdot\OT1/ptm/m/n/10 )
+ []
+
+
+Overfull \hbox (5.5478pt too wide) in paragraph at lines 192--197
+[]\OT1/ptm/m/n/10 On GPU, en-code/decode is han-dled by spe-cial-ized CUDA
+ []
+
+
+Overfull \hbox (7.49785pt too wide) in paragraph at lines 192--197
+\OT1/ptm/m/n/10 block from lane 0, and quan-tizes el-e-ments to [][]\OT1/pcr/m/n/10 nv[]fp8[]e4m3
+ []
+
+
+Overfull \hbox (16.5167pt too wide) in paragraph at lines 201--202
 []\OT1/ptm/b/n/10 P2 Hard-ware. \OT1/ptm/m/n/10 Ex-pla-na-tion: List CPU model/cores/cache
  []
 
 
-Overfull \hbox (11.55728pt too wide) in paragraph at lines 148--149
+Overfull \hbox (11.55728pt too wide) in paragraph at lines 201--202
 \OT1/ptm/m/n/10 CPU: [model], [cores], caches; GPU: [model], [VRAM],
  []
 
 
-Overfull \hbox (0.47647pt too wide) in paragraph at lines 150--151
+Overfull \hbox (0.47647pt too wide) in paragraph at lines 203--204
 \OT1/ptm/m/n/10 sizes and in-put gen-er-a-tion. Ex-am-ple: ``DOT uses $\OML/cmm/m/it/10 N \OMS/cmsy/m/n/10 2
  []
 
-
-Overfull \hbox (4.0679pt too wide) in paragraph at lines 151--152
+[2]
+Overfull \hbox (4.0679pt too wide) in paragraph at lines 204--205
 []\OT1/ptm/b/n/10 P5 Mea-sure-ment method-ol-ogy. \OT1/ptm/m/n/10 Ex-pla-na-tion: Google
  []
 
 
-Overfull \hbox (5.83733pt too wide) in paragraph at lines 156--157
+Overfull \hbox (5.83733pt too wide) in paragraph at lines 209--210
 \OT1/ptm/m/n/10 and band-width for FP8 ker-nels vs FP32 cuBLAS across
  []
 
-[2]
-Overfull \hbox (6.41757pt too wide) in paragraph at lines 164--165
+
+Overfull \hbox (6.41757pt too wide) in paragraph at lines 217--218
 []\OT1/ptm/b/n/10 P1 Ker-nel trends. \OT1/ptm/m/n/10 Ex-pla-na-tion: In-ter-pret DOT/GEMV
  []
 
 
-Overfull \hbox (0.89746pt too wide) in paragraph at lines 167--168
+Overfull \hbox (0.89746pt too wide) in paragraph at lines 220--221
 \OT1/ptm/m/n/10 uses dif-fer-ent con-di-tion-ing for FP8 vs FP32; (vi) some
  []
 
 
-Overfull \hbox (3.84785pt too wide) in paragraph at lines 172--173
+Overfull \hbox (3.84785pt too wide) in paragraph at lines 225--226
 \OT1/ptm/m/n/10 sor li-brary with FP8 E4M3 ker-nels and mea-sured DOT,
  []
 
 
-Overfull \hbox (7.2575pt too wide) in paragraph at lines 172--173
+Overfull \hbox (7.2575pt too wide) in paragraph at lines 225--226
 \OT1/ptm/m/n/10 GEMV, and CG per-for-mance and ac-cu-racy across block
  []
 
 
-Overfull \hbox (4.9475pt too wide) in paragraph at lines 173--174
+Overfull \hbox (4.9475pt too wide) in paragraph at lines 226--227
 \OT1/ptm/m/n/10 block-aligned ten-sors on CC>=9.0 GPUs with the spec-
  []
 
 
-Overfull \hbox (4.37654pt too wide) in paragraph at lines 176--177
+Overfull \hbox (4.37654pt too wide) in paragraph at lines 229--230
 \OT1/ptm/m/n/10 Google Bench-mark, and se-lected low-precision/BFP pa-pers.'' 
  []
 
-(./report.bbl) [3] (./report.aux) ) 
+(./report.bbl [3]) [4
+
+] (./report.aux) ) 
 Here is how much of TeX's memory you used:
  2724 strings out of 476025
  40227 string characters out of 5790017
- 1866388 words of memory out of 5000000
+ 1867388 words of memory out of 5000000
  23150 multiletter control sequences out of 15000+600000
  529250 words of font info for 73 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  57i,9n,62p,559b,269s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>
-Output written on report.pdf (3 pages, 163883 bytes).
+Output written on report.pdf (4 pages, 167610 bytes).
 PDF statistics:
- 80 PDF objects out of 1000 (max. 8388607)
- 48 compressed objects within 1 object stream
+ 83 PDF objects out of 1000 (max. 8388607)
+ 50 compressed objects within 1 object stream
  0 named destinations out of 1000 (max. 500000)
  1 words of extra memory for PDF output out of 10000 (max. 10000000)
 
