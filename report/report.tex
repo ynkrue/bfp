@@ -14,6 +14,8 @@
 
 % bold paragraph titles
 \newcommand{\mypar}[1]{{\bf #1.}}
+\newcommand{\subpar}[1]{#1.}
+
 
 % Title.
 % ------
@@ -235,33 +237,79 @@ OS: Rocky Linux 9.6.
 Compiler: GCC 11.5.0, CUDA Toolkit: 12.8.0, nvcc 12.8.61, cuBLAS 12.8.3.14.
 CPU BLAS: OpenBLAS 0.3.23; GPU BLAS: cuBLAS
 
-\mypar{Workloads and inputs} TBD
-Provide sizes and input generation details.
+\mypar{Workloads and inputs} \\
+TBD: Provide sizes and input generation details.
 
-\mypar{Measurement methodology} TODO
-Google Benchmark repetitions, synchronization, and timing; state determinism
+\mypar{Measurement methodology} \\
+TODO: Google Benchmark repetitions, synchronization, and timing; state determinism
 
 \section{Results}\label{sec:results}
-\begin{itemize}
-\item \textbf{P1 Vector DOT.} Explanation: Report absolute time and bandwidth for FP8 kernels vs FP32 cuBLAS across N and block sizes; use distributions from 50 reps. Example: ``Figure~X shows runtime and bandwidth for CUDA Manual/Balanced/Vectorized DOT and FP32 cuBLAS for $B \in \{16,32,64\}$ with medians and variability.''
-\item \textbf{P2 GEMV.} Explanation: Report absolute time and bandwidth for B=32, explicitly noting single repetition and no variability. Example: ``Figure~Y reports GEMV runtime for $B=32$; results are single-run measurements and interpreted conservatively.''
-\item \textbf{P3 CG runtime.} Explanation: Compare FP8 vectorized (B32/B128) vs FP32 reference at $N=1024$ with 30 reps. Example: ``Figure~Z shows CG solve time distributions for FP8 vectorized kernels and FP32 reference.''
-\item \textbf{P4 CG accuracy.} Explanation: Report relative L2 error vs $\kappa$ and success rate threshold. Example: ``Figure~W shows relative L2 error for $B \in \{32,128\}$ and FP32 baseline across $\kappa \in \{1,2,4,8,16,32,64,128\}$, with success rate for error < 1.0.''
-\end{itemize}
+This section reports DOT, GEMV, and CG performance and accuracy using the 
+protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
+by the accuracy case study.
 
-\section{Discussion}\label{sec:discussion}
-\begin{itemize}
-\item \textbf{P1 Kernel trends.} Explanation: Interpret DOT/GEMV results in terms of memory traffic, fp8x4 loads, and elements-per-thread. Example: ``Vectorized DOT improves throughput by reducing conversion overhead and improving memory coalescing; balanced kernels trade occupancy for latency hiding.''
-\item \textbf{P2 Block-size effects.} Explanation: Discuss metadata overhead vs quantization adaptivity. Example: ``Larger blocks reduce scale/bias traffic but can amplify quantization error on heterogeneous data.''
-\item \textbf{P3 CG accuracy trends.} Explanation: Relate error growth to conditioning and block size. Example: ``Relative L2 error grows with $\kappa$, with smaller blocks retaining better accuracy at higher conditioning.''
-\item \textbf{P4 Limitations.} Explanation: Explicitly list methodological caveats. Example: ``(i) GEMV has a single repetition, so no variability; (ii) FP32 dot baseline includes per-call cuBLAS handle creation; (iii) FP8 microbench input uses random FP8 elements with random scales/biases rather than quantized FP32; (iv) CG runtime uses Debug build; (v) CG benchmark uses different conditioning for FP8 vs FP32; (vi) some GPU hardware details are pending.''
-\end{itemize}
+\mypar{Performance}
+We report absolute time and effective bandwidth. Each figure shows violin distributions
+and summarizes them by median and interqartile range (IQR). The effective bandwidth is
+computed as the total data movement (payload + metadata) divided by the median runtime.
+
+\subpar{DOT}
+Figures~\ref{fig:dot-runtime} and \ref{fig:dot-bandwidth} report all implemented DOT
+kernels across vector sizes $N$ and block sizes $B$. The comparison isolates how kernel
+design and scale/bias traffic shape troughput. \\
+TODO: summarize restults and key observations here.
+
+\subpar{GEMV}
+Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report GEMV runtime and bandwidth
+for blocksizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
+set as DOT. \\
+TODO: summarize restults and key observations here.
+
+\subpar{CG}
+We compare the FP8 BFP implementation against the FP32 cuBLAS baseline. We report per-iteration
+time and iteration counts to separate kernel performance from convergence behavior, which will
+be analyzed in the accuracy section. Figures~\ref{fig:cg-runtime} and and \ref{fig:cg-iterations}
+... \\
+TODO: summarize restults and key observations here.
+
+\mypar{Accuracy}
+For the accuracy case study, we first quantify pure quantization distortion
+(FP32 $\rightarrow$ FP8 $\rightarrow$ FP32), then report operator-level errors
+for DOT and GEMV, and finally solver-level accuracy for CG.
+Accuracy is reported as relative error with respect to FP32 baselines.
+
+\subpar{Quantization}
+Figures~\ref{fig:q-err} and \ref{fig:q-dist} show reconstruction error
+after FP32$\rightarrow$FP8$\rightarrow$FP32 across block size $B$,
+quantization policy, and input distribution (median/IQR).  \\
+TODO: summarize restults and key observations here.
+
+\subpar{DOT and GEMV}
+Figures~\ref{fig:dot-acc} and \ref{fig:gemv-acc} report relative error
+against FP32, separating input-quantization distortion from the extra
+error introduced by the low-precision operator. \\
+TODO: summarize restults and key observations here.
+
+\subpar{CG}
+\subpar{CG}
+Figures~\ref{fig:cg-acc} and \ref{fig:cg-res} report final relative error
+and residual behavior versus the FP32 baseline; iteration counts are
+shown to capture convergence changes. \\
+TODO: summarize restults and key observations here.
+
 
 \section{Conclusion}\label{sec:conclusion}
-\begin{itemize}
-\item \textbf{P1 Findings summary.} Explanation: Restate validated contributions and measured outcomes; no abstract repetition. Example: ``We delivered a BFP tensor library with FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy across block sizes.''
-\item \textbf{P2 Scope limits.} Explanation: Clarify applicability and constraints. Example: ``Results apply to dense, block-aligned tensors on CC>=9.0 GPUs with the specified toolchain.''
-\end{itemize}
+This section summarizes validated contributions, measured outcomes,
+and scope limits.
+
+\mypar{Findings} Restate validated contributions and measured outcomes;
+no abstract repetition. Example: We delivered a BFP tensor library with
+FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy
+across block sizes.
+
+\mypar{Scope limits} Clarify applicability and constraints. Example: Results
+apply to dense, block-aligned tensors on CC>=9.0 GPUs with the specified toolchain.
+
 
 % References should be produced using the bibtex program from suitable
 % BiBTeX files (here: bibl_conf). The IEEEbib.bst bibliography
