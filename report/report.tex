@@ -50,7 +50,29 @@
 \maketitle
 %
 \begin{abstract}
-\textbf{Abstract Notes.} Describe in concise words what you do, why you do it (not necessarily in this order), and the main result. The abstract has to be self-contained and readable for a person in the general area. You should write the abstract last.
+\mypar{Notes}
+Describe in concise words what you do, why you do it (not necessarily in this order),
+and the main result. The abstract has to be self-contained and readable for a person
+in the general area. You should write the abstract last.
+
+\mypar{some placeholder}
+"Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor
+incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud
+exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute
+irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla
+pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia
+deserunt mollit anim id est laborum."
+"Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque
+laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi
+architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas
+sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione
+voluptatem sequi nesciunt. Neque porro quisquam est, qui dolorem ipsum quia dolor sit
+amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut
+labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis
+nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea
+commodi consequatur? Quis autem vel eum iure reprehenderit qui in ea voluptate velit
+esse quam nihil molestiae consequatur, vel illum qui dolorem eum fugiat quo voluptas
+nulla pariatur?"
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
@@ -147,7 +169,8 @@ experiments, where policies include MaxAbs, L2Norm, and Pow2MaxAbs.
 \mypar{Architecture layering}
 The implementation follows a scalar-to-kernel stack with explicit data representation
 boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
-and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \texttt{PackedE4M3}.
+and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \linebreak
+\texttt{PackedE4M3}.
 On the CUDA path, the device kernels cast to \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for native operations.
 The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
 and produces FP8 elements.
@@ -166,7 +189,8 @@ tensor abstractions to be evaluated across backends.
 
 \mypar{Kernel Types}
 We provide multiple kernel families for DOT and GEMV to isolate algorithmic and
-implementation effects. On CPU, the baseline uses C BLAS (e.g. \texttt{cblas\_sdot})
+implementation effects. On CPU, the baseline uses C BLAS \linebreak
+(e.g. \texttt{cblas\_sdot})
 in FP32. The FP8 manual kernel decodes elements on the fly and accumulates in FP32.
 The Accumulate variant expands the scale/bias algebra at block level
 (sums of elements and element products) to reduce per-element overhead.
@@ -196,13 +220,26 @@ single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_n
 to avoid intermediate allocations, or in a standalone decode kernel for FP32 results.
 
 \section{Experimental Setup}\label{sec:exp}
-\begin{itemize}
-\item \textbf{P1 Overview.} Explanation: Briefly state that this section fixes hardware, software, workloads, and measurement protocol; no results here. Example: ``We specify the platforms, toolchain, workloads, and timing methodology used for DOT, GEMV, and CG.''
-\item \textbf{P2 Hardware.} Explanation: List CPU model/cores/cache and GPU model/VRAM/SMs/clock; note missing details in current JSON and fill later. Example: ``Host CPU: [model], [cores], caches; GPU: [model], [VRAM], [SM count], clocks fixed to [policy].''
-\item \textbf{P3 Software/toolchain.} Explanation: OS, compiler versions, CUDA/cuBLAS, BLAS vendor, build type; note that CG runtime JSON reports Debug. Example: ``OS [version], compiler [version], CUDA 12.8 with cuBLAS, BLAS [vendor], build type Release for DOT/GEMV and Debug for CG runtime.''
-\item \textbf{P4 Workloads and inputs.} Explanation: Provide sizes and input generation. Example: ``DOT uses $N \in \{2^{17},\dots,2^{30}\}$ and $B \in \{16,32,64\}$; GEMV uses $N \in \{2^{11},\dots,2^{17}\}$ with $B=32$; CG uses $N=1024$ with SPD matrices from orthonormal $Q$ and log-spaced eigenvalues; RNG seeds are fixed (note different seeds across benchmarks).''
-\item \textbf{P5 Measurement methodology.} Explanation: Google Benchmark repetitions, synchronization, and timing; state determinism. Example: ``DOT uses 50 repetitions, GEMV uses 1, CG runtime uses 30; each iteration synchronizes the device; timing is nondeterministic and reported with distributions when repetitions exist.''
-\end{itemize}
+This section specifies the hardware platform, software stack and measurements protocol
+used in the experiments. It also describes the workloads and input generation.
+
+\mypar{Hardware}
+CPU: 1$\times$ ARM Neoverse-V2 socket with 72 cores, max frequency 3.483 GHz;
+caches: L1d 4.5 MiB, L1i 4.5 MiB, L2 72 MiB, L3 114\ MiB.
+System memory: 565 GiB RAM, 15 GiB swap.
+GPU: NVIDIA GH200 480 GB (compute capability 9.0, driver 590.95.05) with
+96 GB device memory and 4 TB/s memory bandwidth.
+
+\mypar{Software}
+OS: Rocky Linux 9.6.
+Compiler: GCC 11.5.0, CUDA Toolkit: 12.8.0, nvcc 12.8.61, cuBLAS 12.8.3.14.
+CPU BLAS: OpenBLAS 0.3.23; GPU BLAS: cuBLAS
+
+\mypar{Workloads and inputs} TBD
+Provide sizes and input generation details.
+
+\mypar{Measurement methodology} TODO
+Google Benchmark repetitions, synchronization, and timing; state determinism
 
 \section{Results}\label{sec:results}
 \begin{itemize}
@@ -225,8 +262,6 @@ to avoid intermediate allocations, or in a standalone decode kernel for FP32 res
 \item \textbf{P1 Findings summary.} Explanation: Restate validated contributions and measured outcomes; no abstract repetition. Example: ``We delivered a BFP tensor library with FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy across block sizes.''
 \item \textbf{P2 Scope limits.} Explanation: Clarify applicability and constraints. Example: ``Results apply to dense, block-aligned tensors on CC>=9.0 GPUs with the specified toolchain.''
 \end{itemize}
-
-\noindent \textbf{References note.} Explanation: Cite all nontrivial claims and tools: OCP MX spec, NVIDIA cuBLAS FP8 docs, Hoefler benchmarking rules, BLAS, Google Benchmark, and BFP/FP8 literature. Example: ``Use \texttt{IEEEbib.bst} with \texttt{bibl\_conf.bib}; include OCP MX v1.0, cuBLAS narrow-precision docs, Hoefler and Belli (SC'15), BLAS, Google Benchmark, and selected low-precision/BFP papers.''
 
 % References should be produced using the bibtex program from suitable
 % BiBTeX files (here: bibl_conf). The IEEEbib.bst bibliography
