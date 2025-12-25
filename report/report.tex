@@ -19,7 +19,7 @@
 
 % Title.
 % ------
-\title{A block floating point library in C++ / CUDA}
+\title{Implementation of a block floating point library in C++ / CUDA}
 %
 % Single address.
 % ---------------
@@ -79,16 +79,16 @@ nulla pariatur?"
 
 \section{Introduction}\label{sec:intro}
 Modern computing architectures increasingly pair multi-core CPUs with accelerators
-and deep memory hierarchies, and the shared processor to memory interface
+and deep memory hierarchies, and the shared processor-to-memory interface
 creates a bandwidth bottleneck and elevated energy cost for data transfers
 that can stall execution and reduce throughput~\cite{V2026108460}.
 Against this backdrop, reducing the data footprint of dense linear algebra
-becomes a first-order objective for bandwidth-bound kernels.
+becomes one major objective for bandwidth-bound kernels.
 
 \mypar{Motivation}
 Modern graphics processing units (GPUs) expose multiple floating-point formats
-with increasing peak throughput at lower precision~\cite{Cao2023MixedPrecision},
-reflecting a shift toward mixed-precision execution in performance-critical workloads.
+with increasing peak throughput at lower precision, reflecting a shift toward
+mixed-precision execution in performance-critical workloads.
 Lower-precision storage reduces memory traffic, which is decisive for bandwidth-bound
 BLAS-like kernels, but it can also degrade numerical accuracy. Mixed-precision methods
 therefore balance throughput gains against accuracy loss~\cite{Cao2023MixedPrecision}.
@@ -111,9 +111,9 @@ In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-va
 to an iterative solver.
 
 \section{Background}\label{sec:background}
-This section defines the BFP representation used in this work. The FP8 E4M3 element format,
-the quantization policies implemented in the library, and the block layout assumptions used
-by our kernels.
+This section defines the BFP representation used in this work and summarizes the FP8 E4M3
+format, the quantization policies implemented in the library, and the block-layout
+assumptions used by our kernels.
 
 \mypar{Block floating point model}
 We partition a tensor into blocks of size $B$. For block $b$ and element index $i$,
@@ -148,7 +148,7 @@ We implement three scale policies:
 \mypar{Layout and constraints}
 BlockVector stores FP8 elements contiguously in memory. Scales and biases are stored in FP32 in separate memory.
 BlockMatrix stores 2D-blocks of block size $B \times B$ contiguously in row-major order.
-The elements of each block are stored in col-major order, while both can be configured over template parameters.
+The elements of each block are stored in column-major order, while both can be configured over template parameters.
 The current implementation assumes that vector/matrix sizes are multiples of the block size $B$ and the current
 implementation supports block sizes $B \in \{2,4,8,16,32,64,128,256\}$.
 
@@ -179,7 +179,7 @@ and produces FP8 elements.
 
 The storage layer separates payload and metadata.\linebreak
 \texttt{BlockVector} and \texttt{BlockMatrix}
-own three contiguous arrays-elements, scales and biases, through \texttt{Memory<T>}, which handles
+own three contiguous arrays: elements, scales and biases, through \texttt{Memory<T>}, which handles
 allocation, ownership, aliasing and host/device placement explicitly. For matrices, block ordering
 and in-block element ordering are template parameters, so layout choices are part of the type and
 can be fixed at compile time.
@@ -202,8 +202,9 @@ in SIMD batches.
 On GPU, we use cuBLAS as a FP32 baseline and provide three custom CUDA variants:
 manual assigns one element per thread with straightforward loads and conversions.
 The balanced kernel increases the number of elements per thread to hide global-memory
-latency, by interleaving loads and arithmetic operations. Vectorized loads FP8 in packs
-\texttt{\_\_nv\_fp8$\times$4\_e4m3}\cite{CUDAMathAPI} to reduce conversion overhead and improve memory coalescing and performs
+latency, by interleaving loads and arithmetic operations. The vectorized kernel loads
+FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to reduce
+conversion overhead and improve memory coalescing and performs
 warp-level reductions while accumulating in FP32. DOT and GEMV kernels use persistent
 scratch buffers to avoid per-call device allocations.
 
@@ -222,15 +223,16 @@ single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_n
 to avoid intermediate allocations, or in a standalone decode kernel for FP32 results.
 
 \section{Experimental Setup}\label{sec:exp}
-This section specifies the hardware platform, software stack and measurements protocol
+This section specifies the hardware platform, software stack and measurement protocol
 used in the experiments. It also describes the workloads and input generation.
 
 \mypar{Hardware}
 CPU: 1$\times$ ARM Neoverse-V2 socket with 72 cores, max frequency 3.483 GHz;
-caches: L1d 4.5 MiB, L1i 4.5 MiB, L2 72 MiB, L3 114\ MiB.
+caches (aggregate): L1d 4.5 MiB (72$\times$64 KiB), L1i 4.5 MiB  (72$\times$64 KiB),
+L2 72 MiB (72$\times$1 MiB), L3 114\ MiB (shared).
 System memory: 565 GiB RAM, 15 GiB swap.
 GPU: NVIDIA GH200 480 GB (compute capability 9.0, driver 590.95.05) with
-96 GB device memory and 4 TB/s memory bandwidth.
+96 GB device memory and 4 TB/s memory bandwidth~\cite{GH200_Datasheet}.
 
 \mypar{Software}
 OS: Rocky Linux 9.6.
@@ -250,7 +252,7 @@ by the accuracy case study.
 
 \mypar{Performance}
 We report absolute time and effective bandwidth. Each figure shows violin distributions
-and summarizes them by median and interqartile range (IQR). The effective bandwidth is
+and summarizes them by median and interquartile range (IQR). The effective bandwidth is
 computed as the total data movement (payload + metadata) divided by the median runtime.
 
 \subpar{DOT}
@@ -261,7 +263,7 @@ TODO: summarize restults and key observations here.
 
 \subpar{GEMV}
 Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report GEMV runtime and bandwidth
-for blocksizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
+for block sizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
 set as DOT. \\
 TODO: summarize restults and key observations here.
 
@@ -291,12 +293,10 @@ error introduced by the low-precision operator. \\
 TODO: summarize restults and key observations here.
 
 \subpar{CG}
-\subpar{CG}
 Figures~\ref{fig:cg-acc} and \ref{fig:cg-res} report final relative error
 and residual behavior versus the FP32 baseline; iteration counts are
 shown to capture convergence changes. \\
 TODO: summarize restults and key observations here.
-
 
 \section{Conclusion}\label{sec:conclusion}
 This section summarizes validated contributions, measured outcomes,
@@ -308,7 +308,7 @@ FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy
 across block sizes.
 
 \mypar{Scope limits} Clarify applicability and constraints. Example: Results
-apply to dense, block-aligned tensors on CC>=9.0 GPUs with the specified toolchain.
+apply to dense, block-aligned tensors on CC $ \geq 9.0$ GPUs with the specified toolchain.
 
 
 % References should be produced using the bibtex program from suitable

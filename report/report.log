@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2023.9.29)  25 DEC 2025 18:08
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2023.9.29)  25 DEC 2025 19:50
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -175,13 +175,13 @@ Overfull \hbox (3.53671pt too wide) in paragraph at lines 81--87
  []
 
 
-Overfull \hbox (6.90707pt too wide) in paragraph at lines 88--95
-\OT1/ptm/m/n/10 mixed-precision ex-e-cu-tion in performance-critical work-loads.
+Overfull \hbox (6.11716pt too wide) in paragraph at lines 88--95
+\OT1/ptm/m/n/10 through-put at lower pre-ci-sion, re-flect-ing a shift to-ward mixed-
  []
 
 
-Overfull \hbox (0.6774pt too wide) in paragraph at lines 88--95
-\OT1/ptm/m/n/10 there-fore bal-ance through-put gains against ac-cu-racy loss [[]]. 
+Overfull \hbox (10.60715pt too wide) in paragraph at lines 88--95
+\OT1/ptm/m/n/10 precision ex-e-cu-tion in performance-critical work-loads. Lower-
  []
 
 
@@ -190,8 +190,8 @@ Overfull \hbox (7.66722pt too wide) in paragraph at lines 103--112
  []
 
 
-Overfull \hbox (4.12637pt too wide) in paragraph at lines 114--117
-\OT1/ptm/m/n/10 This sec-tion de-fines the BFP rep-re-sen-ta-tion used in this work.
+Overfull \hbox (1.62637pt too wide) in paragraph at lines 114--117
+\OT1/ptm/m/n/10 This sec-tion de-fines the BFP rep-re-sen-ta-tion used in this work
  []
 
 [1{/usr/local/texlive/2023/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/usr/local/texlive/2023/texmf-dist/fonts/enc/dvips/base/8r.enc}
@@ -237,12 +237,12 @@ Underfull \hbox (badness 10000) in paragraph at lines 192--201
  []
 
 
-Overfull \hbox (5.5478pt too wide) in paragraph at lines 218--223
+Overfull \hbox (5.5478pt too wide) in paragraph at lines 219--224
 []\OT1/ptm/m/n/10 On GPU, en-code/decode is han-dled by spe-cial-ized CUDA
  []
 
 
-Overfull \hbox (7.49785pt too wide) in paragraph at lines 218--223
+Overfull \hbox (7.49785pt too wide) in paragraph at lines 219--224
 \OT1/ptm/m/n/10 block from lane 0, and quan-tizes el-e-ments to [][]\OT1/pcr/m/n/10 nv[]fp8[]e4m3
  []
 
@@ -250,55 +250,55 @@ Overfull \hbox (7.49785pt too wide) in paragraph at lines 218--223
 Underfull \vbox (badness 4303) has occurred while \output is active []
 
  [2]
-Overfull \hbox (3.28758pt too wide) in paragraph at lines 235--239
+Overfull \hbox (3.28758pt too wide) in paragraph at lines 237--241
 []\OT1/ptm/b/n/10 Software. \OT1/ptm/m/n/10 OS: Rocky Linux 9.6. Com-piler: GCC 11.5.0,
  []
 
 
-Overfull \hbox (3.60745pt too wide) in paragraph at lines 243--245
+Overfull \hbox (3.60745pt too wide) in paragraph at lines 245--247
 \OT1/ptm/m/n/10 TODO: Google Bench-mark rep-e-ti-tions, syn-chro-niza-tion, and
  []
 
 
-LaTeX Warning: Reference `fig:dot-runtime' on page 3 undefined on input line 257.
+LaTeX Warning: Reference `fig:dot-runtime' on page 3 undefined on input line 259.
 
 
-LaTeX Warning: Reference `fig:dot-bandwidth' on page 3 undefined on input line 257.
+LaTeX Warning: Reference `fig:dot-bandwidth' on page 3 undefined on input line 259.
 
 
-Overfull \hbox (4.74672pt too wide) in paragraph at lines 256--261
+Overfull \hbox (4.74672pt too wide) in paragraph at lines 258--263
 \OT1/ptm/m/n/10 par-i-son iso-lates how ker-nel de-sign and scale/bias traf-fic shape
  []
 
 
-LaTeX Warning: Reference `fig:gemv-runtime' on page 3 undefined on input line 263.
+LaTeX Warning: Reference `fig:gemv-runtime' on page 3 undefined on input line 265.
 
 
-LaTeX Warning: Reference `fig:gemv-bandwidth' on page 3 undefined on input line 263.
+LaTeX Warning: Reference `fig:gemv-bandwidth' on page 3 undefined on input line 265.
 
 
-LaTeX Warning: Reference `fig:cg-runtime' on page 3 undefined on input line 271.
+LaTeX Warning: Reference `fig:cg-runtime' on page 3 undefined on input line 273.
 
 
-LaTeX Warning: Reference `fig:cg-iterations' on page 3 undefined on input line 271.
+LaTeX Warning: Reference `fig:cg-iterations' on page 3 undefined on input line 273.
 
 
-LaTeX Warning: Reference `fig:q-err' on page 3 undefined on input line 282.
+LaTeX Warning: Reference `fig:q-err' on page 3 undefined on input line 284.
 
 
-LaTeX Warning: Reference `fig:q-dist' on page 3 undefined on input line 282.
+LaTeX Warning: Reference `fig:q-dist' on page 3 undefined on input line 284.
 
 
-LaTeX Warning: Reference `fig:dot-acc' on page 3 undefined on input line 288.
+LaTeX Warning: Reference `fig:dot-acc' on page 3 undefined on input line 290.
 
 
-LaTeX Warning: Reference `fig:gemv-acc' on page 3 undefined on input line 288.
+LaTeX Warning: Reference `fig:gemv-acc' on page 3 undefined on input line 290.
 
 
-LaTeX Warning: Reference `fig:cg-acc' on page 3 undefined on input line 295.
+LaTeX Warning: Reference `fig:cg-acc' on page 3 undefined on input line 296.
 
 
-LaTeX Warning: Reference `fig:cg-res' on page 3 undefined on input line 295.
+LaTeX Warning: Reference `fig:cg-res' on page 3 undefined on input line 296.
 
 
 Overfull \hbox (6.0675pt too wide) in paragraph at lines 305--309
@@ -312,14 +312,14 @@ LaTeX Warning: There were undefined references.
  ) 
 Here is how much of TeX's memory you used:
  2736 strings out of 476025
- 40400 string characters out of 5790017
+ 40411 string characters out of 5790017
  1868388 words of memory out of 5000000
  23162 multiletter control sequences out of 15000+600000
  529250 words of font info for 73 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  57i,9n,62p,260b,269s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/local/texlive/2023/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>
-Output written on report.pdf (3 pages, 166259 bytes).
+Output written on report.pdf (3 pages, 167879 bytes).
 PDF statistics:
  80 PDF objects out of 1000 (max. 8388607)
  48 compressed objects within 1 object stream
