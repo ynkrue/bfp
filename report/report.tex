@@ -78,27 +78,17 @@ nulla pariatur?"
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
-Modern computing architectures increasingly pair multi-core CPUs with accelerators
-and deep memory hierarchies, and the shared processor-to-memory interface
-creates a bandwidth bottleneck and elevated energy cost for data transfers
-that can stall execution and reduce throughput~\cite{V2026108460}.
-Against this backdrop, reducing the data footprint of dense linear algebra
-becomes one major objective for bandwidth-bound kernels.
+The growing volume of data in many computational tasks causes significant cost to memory-bandwidth bound tasks. To reduce the the time required for loading data, modern computing architectures increasingly pair multi-core CPUs with accelerators and deep memory hierarchies.
+While this reduces the stalling of execution, the bandwidth bottleneck still puts a tight limit to the maximal speed of the comuptation, reducing throughput.
 
-\mypar{Motivation}
-Modern graphics processing units (GPUs) expose multiple floating-point formats
-with increasing peak throughput at lower precision, reflecting a shift toward
-mixed-precision execution in performance-critical workloads.
-Lower-precision storage reduces memory traffic, which is decisive for bandwidth-bound
-BLAS-like kernels, but it can also degrade numerical accuracy. Mixed-precision methods
-therefore balance throughput gains against accuracy loss~\cite{Cao2023MixedPrecision}.
+One method to reduce the bandwith footprint of data is to use lower-precision formats such as FP16, Bfloat16 or FP8. Lower-precision storage reduces memory traffic, but also degrades numerical accuracy. Using a mix between multiple differend precisions allow more flexibility in balancing throughput gains against accuracy loss. To extend the range of representable values and increase the precision, a block of multiple values can be normalized by a shared scale and bias.
 
 \mypar{Problem statement and scope}
-Building on this motivation, we implement and evaluate a C++/CUDA block floating point (BFP)
-library for block-aligned dense vectors and matrices using FP8 E4M3 storage.
-The study focuses on vector dot (DOT) and matrix-vector multiplication (GEMV) on CPU and
-GPU backends. These kernels are building blocks for the conjugate gradient (CG) solver,
-allowing us to assess both kernel-level performance and end-to-end accuracy/runtime.
+We implement and evaluate a C++/CUDA block floating point (BFP)
+library for block-aligned dense vectors and matrices using FP8 E4M3 for storage.
+The study focuses on vector dot (DOT) and matrix-vector multiplication (GEMV) with a GPU backend.
+These kernels are building blocks for the conjugate gradient (CG) solver,
+allowing us to assess both kernel-level performance and end-to-end accuracy/runtime of task combing multiple operations.
 
 \mypar{Related work}
 Block-scaled low-precision formats are standardized by the OCP MX specification,
@@ -107,50 +97,54 @@ NVIDIA’s CUDA Math API specifies FP8 datatypes and conversion intrinsics
 used in device code~\cite{CUDAMathAPI}.
 Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
 quantifying the accuracy/performance trade-offs across GPU generations~\cite{Cao2023MixedPrecision}.
-In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant analysis tied
-to an iterative solver.
+In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant error and speed analysis tied to an iterative solver.
 
 \section{Background}\label{sec:background}
-This section defines the BFP representation used in this work and summarizes the FP8 E4M3
-format, the quantization policies implemented in the library, and the block-layout
-assumptions used by our kernels.
+This section defines the BFP representation used in this work, gives an overview of the support form low-precision formats on modern GPU, and gives the definition of the relevant statistical meassures used.
+
+\mypar{Floating point numbers}
+A floating point number represents a real value using a sign, an exponent, and a mantissa.
+For a given floating point format with $e$ exponent bits and $m$ mantissa bits, a
+normalised value is computed as
+\[
+x = (-1)^s \cdot 2^{E - \text{bias}} \cdot \left(1 + \sum_{k=1}^{m} b_k 2^{-k}\right),
+\]
+where $s$ is the sign bit, $E$ is the encoded exponent, $\text{bias} = 2^{e-1}-1$ is the
+exponent bias, and $b_k$ are the mantissa bits. Small values, when the encoded exponent is zero, are represented using subnormal numbers. In this case, the leading mantissa bit is not implicit and the value is computed as
+\[
+x = (-1)^s \cdot 2^{1-\text{bias}} \cdot \left(\sum_{k=1}^{m} b_k 2^{-k}\right),
+\]
+allowing the representation of smaller values. The IEEE~754 \cite{IEEE754} specifies technical details on rounding, exception handling and the specific length of exponent and mantissa for different lengths. If the number of bits in the mantissa and exponent is not specifically stated, the standard from the IEEE~754 is assumed.
+
+In this work we use the FP8 E4M3 format, which represents a value using 8 bits: 1 sign bit, 4 exponent bits, and 3 mantissa bits. FP8 E4M3 is not specified by the IEEE~754. It supports both normalised and subnormal values. Because of the limited number of representable values, exceptions are handled different than in IEEE~754. In FP8, only the value (\texttt{0bS111 1111}) represents $\pm NaN$ (Not a Number). When casting to FP8, every overflow or infinity is mapped to $NaN$. The largest values representable in FP8 E4M3 is $\pm 448$, while the one closest to Zero are $\pm 2^{-9}$. \\
 
 \mypar{Block floating point model}
-We partition a tensor into blocks of size $B$. For block $b$ and element index $i$,
+A tensor is partitioned into blocks of size $B$. For block $b$ and element index $i$,
 the full-precision value $x_{b,i}$ is represented as
 \[
 \hat{x}_{b,i} = s_b\,y_{b,i} + t_b,
 \]
-where $y_{b,i}$ is stored in FP8, $s_b$ is per-block scale, and $t_b$ is a per-block
-bias~\cite{OCPMX}.
-
-\mypar{FP8 E4M3 format}
-Elements $y_{b,i}$ use FP8 E4M3 (1 sign bit, 4 exponent bits, 3 mantissa bits)~\cite{OCPMX}.
-The implementation provides FP32$\leftrightarrow$FP8 conversion with round-to-nearest
-in the scaled domain and explicit handling of NaN and denormals (implementation detail~\cite{CUDAMathAPI}).
+where $y_{b,i}$ denotes the i-th element in block b that stored in FP8, $s_b$ is per-block scale, and $t_b$ is a per-block bias~\cite{OCPMX}. \\
 
 \mypar{Quantization policies}
-Given a block and bias $t_b$, quantization uses
-\[
-y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
-\]
-Bias is computed as the midpoint of the block's min and max values:
+The encoding of a Tensor of FP32 values as block flaoting point is called quantization. For a given block $b$ the bias $t_b$ is calcualted as the midpoint of the block's min and max values:
 \[
 t_b = \frac{1}{2}(\min_i x_{b,i} + \max_i x_{b,i}).
 \]
-We implement three scale policies:
+The scale $s_b$ is then calculated using one of three policies:
 \begin{itemize}
 \item MaxAbs: $s_b = \max_i |x_{b,i}-t_b|$,
 \item L2Norm: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i}-t_b)^2}$,
 \item Pow2MaxAbs: $s_b = \frac{2^{\lfloor \log_2(\max_i |x_{b,i} - t_b|)\rfloor}}{128}$.
 \end{itemize}
+Finally the value $y_{b,i}$ is calculated using the scale and bias:
+\[
+y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
+\]
 
-\mypar{Layout and constraints}
-BlockVector stores FP8 elements contiguously in memory. Scales and biases are stored in FP32 in separate memory.
-BlockMatrix stores 2D-blocks of block size $B \times B$ contiguously in row-major order.
-The elements of each block are stored in column-major order, while both can be configured over template parameters.
-The current implementation assumes that vector/matrix sizes are multiples of the block size $B$ and the current
-implementation supports block sizes $B \in \{2,4,8,16,32,64,128,256\}$.
+
+\mypar{Statistical meassures}
+TODO
 
 \mypar{Storage footprint}
 Let $B$ denote the number of elements per block. FP32 storage uses
@@ -160,34 +154,38 @@ $1 + 8/B$ bytes per element.
 This defines the ideal data-movement reduction upper bound; conversion
 and kernel overheads are addressed in later sections.
 
+
+
+\mypar{FP8 support on modern GPU}
+Newer generations of GPUs include native support for reduced precison formats. GPUs with the Hopper or Blackwell architectures natively support storage and casting of FP8 data, but are only able to perform claculation in specialised Tensor Cores. In the Hopper architecture blocks have a size of 128, while the Blackwell architecture also allows blocks of size 32 in accordance with the OCP MX specification. Neither hardware supports block-level bias in Tensor Cores.
+
+In contrast, CUDA cores do not have native support for casting and calculating with FP8. Calcualtion between multiple FP8 values must instead be performed by casting to FP16 or FP32, using the native calcualtion capabilities of that format, before casting back to FP8. Optimised functions for casting are available in the CUDA Math API. ~\cite{CUDAMathAPI}
+
 \section{Implementation}\label{sec:yourmethod}
-This section describes the BFP tensor implementation, the quantization path, 
-and the CPU/CUDA kernel variants used in the study. It also states which parameters
-are fixed and which varied in the experiments.
-We fix the element format (FP8 E4M3), store scale/bias in FP32, and accumulate in FP32.
-We vary block size $B$, kernel variant, and quantization policy across
-experiments, where policies include MaxAbs, L2Norm, and Pow2MaxAbs.
+This section describes the BFP tensor implementation, the implmented quantization policies and the block-layout assumptions used by our kernels.
+It also states which parameters are fixed and which varied in the experiments.
+In the whole implementation the elements are saved in FP8 (E4M3), while the scale and bias are saved in IEEE FP32. Calucalations are executed using FP32. It is assumed that vector/matrix sizes are multiples of the block size $B$ and $B \in \{2,4,8,16,32,64,128,256\}$. We vary block size $B$, kernel variant, and quantization policy across experiments, where policies include MaxAbs, L2Norm, and Pow2MaxAbs.
 
 \mypar{Architecture layering}
 The implementation follows a scalar-to-kernel stack with explicit data representation
 boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
 and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \linebreak
 \texttt{PackedE4M3}.
-On the CUDA path, the device kernels cast to \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for native operations.
+On the CUDA path, the device kernels cast to \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised operations.
 The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
 and produces FP8 elements.
 
 The storage layer separates payload and metadata.\linebreak
 \texttt{BlockVector} and \texttt{BlockMatrix}
 own three contiguous arrays: elements, scales and biases, through \texttt{Memory<T>}, which handles
-allocation, ownership, aliasing and host/device placement explicitly. For matrices, block ordering
-and in-block element ordering are template parameters, so layout choices are part of the type and
-can be fixed at compile time.
+allocation, ownership, aliasing and host/device placement explicitly. 
+BlockMatrix stores the elements withing a 2D-blocks of size $B \times B$ contiguously in collum-major order, with blocks being in row-major order. This layout is chosen to assist data-locallity when computing on GPU.
 
 Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by
 \texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS baselines),
 while the device path selects CUDA implementations or cuBLAS baselines, allowing identical
 tensor abstractions to be evaluated across backends.
+
 
 \mypar{Kernel Types}
 We provide multiple kernel families for DOT and GEMV to isolate algorithmic and
