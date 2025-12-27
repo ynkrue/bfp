@@ -100,7 +100,7 @@ quantifying the accuracy/performance trade-offs across GPU generations~\cite{Cao
 In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant error and speed analysis tied to an iterative solver.
 
 \section{Background}\label{sec:background}
-This section defines the BFP representation used in this work, gives an overview of the support form low-precision formats on modern GPU, and gives the definition of the relevant statistical meassures used.
+This section defines the BFP representation used in this work and gives an overview of the support form low-precision formats on modern GPU.
 
 \mypar{Floating point numbers}
 A floating point number represents a real value using a sign, an exponent, and a mantissa.
@@ -142,9 +142,6 @@ Finally the value $y_{b,i}$ is calculated using the scale and bias:
 y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
 \]
 
-
-\mypar{Statistical meassures}
-TODO
 
 \mypar{Storage footprint}
 Let $B$ denote the number of elements per block. FP32 storage uses
@@ -247,6 +244,9 @@ TODO: Google Benchmark repetitions, synchronization, and timing; state determini
 This section reports DOT, GEMV, and CG performance and accuracy using the 
 protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
 by the accuracy case study.
+
+\mypar{Statistical meassures}
+TODO Explain more detail how things are calculated
 
 \mypar{Performance}
 We report absolute time and effective bandwidth. Each figure shows violin distributions
