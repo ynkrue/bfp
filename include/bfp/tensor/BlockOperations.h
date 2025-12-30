@@ -517,5 +517,4 @@ namespace bfp
 
         return std::move(y);
     }
-
 } // namespace bfp

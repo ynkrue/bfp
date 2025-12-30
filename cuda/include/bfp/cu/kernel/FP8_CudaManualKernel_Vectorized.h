@@ -238,8 +238,8 @@ namespace bfp::cu::kernel
             (void)lda; // contiguous assumption
             (void)ldy;
 
-	    // Needs a specialised launch axpy2D
-	    
+            // Needs a specialised launch axpy2D
+
             // const std::size_t total = m * n;
             // if (total == 0)
             // {

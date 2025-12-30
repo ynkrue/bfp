@@ -14,10 +14,12 @@
 
 % bold paragraph titles
 \newcommand{\mypar}[1]{{\bf #1.}}
+\newcommand{\subpar}[1]{#1.}
+
 
 % Title.
 % ------
-\title{A libary for block floating point numbers in C++}
+\title{Implementation of a block floating point library in C++ / CUDA}
 %
 % Single address.
 % ---------------
@@ -49,167 +51,262 @@
 %
 \maketitle
 %
-
 \begin{abstract}
-Describe in concise words what you do, why you do it (not necessarily
-in this order), and the main result.  The abstract has to be
-self-contained and readable for a person in the general area. You
-should write the abstract last.
+\mypar{Notes}
+Describe in concise words what you do, why you do it (not necessarily in this order),
+and the main result. The abstract has to be self-contained and readable for a person
+in the general area. You should write the abstract last.
+
+\mypar{some placeholder}
+"Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor
+incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud
+exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute
+irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla
+pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia
+deserunt mollit anim id est laborum."
+"Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque
+laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi
+architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas
+sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione
+voluptatem sequi nesciunt. Neque porro quisquam est, qui dolorem ipsum quia dolor sit
+amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut
+labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis
+nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea
+commodi consequatur? Quis autem vel eum iure reprehenderit qui in ea voluptate velit
+esse quam nihil molestiae consequatur, vel illum qui dolorem eum fugiat quo voluptas
+nulla pariatur?"
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
+The growing volume of data in many computational tasks causes significant cost to memory-bandwidth bound tasks. To reduce the the time required for loading data, modern computing architectures increasingly pair multi-core CPUs with accelerators and deep memory hierarchies.
+While this reduces the stalling of execution, the bandwidth bottleneck still puts a tight limit to the maximal speed of the comuptation, reducing throughput.
 
-Do not start the introduction with the abstract or a slightly modified
-version. It follows a possible structure of the introduction. 
-Note that the structure can be modified, but the
-content should be the same. Introduction and abstract should fill at most the first page, better less.
+One method to reduce the bandwith footprint of data is to use lower-precision formats such as FP16, Bfloat16 or FP8. Lower-precision storage reduces memory traffic, but also degrades numerical accuracy. Using a mix between multiple differend precisions allow more flexibility in balancing throughput gains against accuracy loss. To extend the range of representable values and increase the precision, a block of multiple values can be normalized by a shared scale and bias.
 
-\mypar{Motivation} The first task is to motivate what you do.  You can
-start general and zoom in one the specific problem you consider.  In
-the process you should have explained to the reader: what you are doing,
-why you are doing, why it is important (order is usually reversed).
+\mypar{Problem statement and scope}
+We implement and evaluate a C++/CUDA block floating point (BFP)
+library for block-aligned dense vectors and matrices using FP8 E4M3 for storage.
+The study focuses on vector dot (DOT) and matrix-vector multiplication (GEMV) with a GPU backend.
+These kernels are building blocks for the conjugate gradient (CG) solver,
+allowing us to assess both kernel-level performance and end-to-end accuracy/runtime of task combing multiple operations.
 
-For example, if my result is the fastest sorting implementation ever, one
-could roughly go as follows. First explain why sorting is important
-(used everywhere with a few examples) and why performance matters (large datasets,
-realtime). Then explain that fast implementations are very hard and
-expensive to get (memory hierarchy, vector, parallel). 
+\mypar{Related work}
+Block-scaled low-precision formats are standardized by the OCP MX specification,
+which defines the block-level scaling model and supports FP8 formats~\cite{OCPMX}.
+NVIDIA’s CUDA Math API specifies FP8 datatypes and conversion intrinsics
+used in device code~\cite{CUDAMathAPI}.
+Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
+quantifying the accuracy/performance trade-offs across GPU generations~\cite{Cao2023MixedPrecision}.
+In contrast, our work focuses on a BFP tensor abstraction and explicit kernel-variant error and speed analysis tied to an iterative solver.
 
-Now you state what you do in this paper. In our example: 
-presenting a sorting implementation that is
-faster for some sizes as all the other ones.
+\section{Background}\label{sec:background}
+This section defines the BFP representation used in this work and gives an overview of the support form low-precision formats on modern GPU.
 
-\mypar{Related work} Next, you have to give a brief overview of
-related work. For a report like this, anywhere between 2 and 8
-references. Briefly explain what they do. In the end contrast to what
-you do to make now precisely clear what your contribution is.
+\mypar{Floating point numbers}
+A floating point number represents a real value using a sign, an exponent, and a mantissa.
+For a given floating point format with $e$ exponent bits and $m$ mantissa bits, a
+normalised value is computed as
+\[
+x = (-1)^s \cdot 2^{E - \text{bias}} \cdot \left(1 + \sum_{k=1}^{m} b_k 2^{-k}\right),
+\]
+where $s$ is the sign bit, $E$ is the encoded exponent, $\text{bias} = 2^{e-1}-1$ is the
+exponent bias, and $b_k$ are the mantissa bits. Small values, when the encoded exponent is zero, are represented using subnormal numbers. In this case, the leading mantissa bit is not implicit and the value is computed as
+\[
+x = (-1)^s \cdot 2^{1-\text{bias}} \cdot \left(\sum_{k=1}^{m} b_k 2^{-k}\right),
+\]
+allowing the representation of smaller values. The IEEE~754 \cite{IEEE754} specifies technical details on rounding, exception handling and the specific length of exponent and mantissa for different lengths. If the number of bits in the mantissa and exponent is not specifically stated, the standard from the IEEE~754 is assumed.
 
-\section{Background: Whatever the Background is}\label{sec:background}
+In this work we use the FP8 E4M3 format, which represents a value using 8 bits: 1 sign bit, 4 exponent bits, and 3 mantissa bits. FP8 E4M3 is not specified by the IEEE~754. It supports both normalised and subnormal values. Because of the limited number of representable values, exceptions are handled different than in IEEE~754. In FP8, only the value (\texttt{0bS111 1111}) represents $\pm NaN$ (Not a Number). When casting to FP8, every overflow or infinity is mapped to $NaN$. The largest values representable in FP8 E4M3 is $\pm 448$, while the one closest to Zero are $\pm 2^{-9}$. \\
 
-Give a short, self-contained summary of necessary
-background information. For example, assume you present an
-implementation of sorting algorithms. You could organize into sorting
-definition, algorithms considered, and asymptotic runtime statements. The goal of the
-background section is to make the paper self-contained for an audience
-as large as possible. As in every section
-you start with a very brief overview of the section. Here it could be as follows: In this section 
-we formally define the sorting problem we consider and introduce the algorithms we use
-including a cost analysis.
+\mypar{Block floating point model}
+A tensor is partitioned into blocks of size $B$. For block $b$ and element index $i$,
+the full-precision value $x_{b,i}$ is represented as
+\[
+\hat{x}_{b,i} = s_b\,y_{b,i} + t_b,
+\]
+where $y_{b,i}$ denotes the i-th element in block b that stored in FP8, $s_b$ is per-block scale, and $t_b$ is a per-block bias~\cite{OCPMX}. \\
 
-\mypar{Sorting}
-Precisely define sorting problem you consider.
-
-\mypar{Sorting algorithms}
-Explain the algorithm you use including their costs.
-
-As an aside, don't talk about "the complexity of the algorithm.'' It's incorrect,
-problems have a complexity, not algorithms.
-
-
-\section{Your Proposed Method}\label{sec:yourmethod}
-
-Now comes the ``beef'' of the report, where you explain what you
-did. Again, organize it in paragraphs with titles. As in every section
-you start with a very brief overview of the section.
-
-In this section, structure is very important so one can follow the technical content.
-
-Mention and cite any external resources that you used including libraries or other code.
-
-\section{Experimental Results}\label{sec:exp}
-
-Here you evaluate your work using experiments. You start again with a
-very short summary of the section. The typical structure follows.
-
-\mypar{Experimental setup} Specify the platform (processor, frequency, maybe OS, maybe cache sizes)
-as well as the compiler, version, and flags used. If your work is about performance, 
-I strongly recommend that you play with optimization flags and consider also icc for additional potential speedup.
-
-Then explain what kind of benchmarks you ran. The idea is to give enough information so the experiments are reproducible by somebody else on his or her code.
-For sorting you would talk about the input sizes. For a tool that performs NUMA optimization, you would specify the programs you ran.
-
-\mypar{Results}
-Next divide the experiments into classes, one paragraph for each. In each class of experiments you typically pursue one questions that then is answered by a suitable plot or plots. For example, first you may want to investigate the performance behavior with changing input size, then how your code compares to external benchmarks.
-
-For some tips on benchmarking including how to create a decent viewgraph see pages 22--27 in \cite{Pueschel:10}.
-
-{\bf Comments:}
+\mypar{Quantization policies}
+The encoding of a Tensor of FP32 values as block flaoting point is called quantization. For a given block $b$ the bias $t_b$ is calcualted as the midpoint of the block's min and max values:
+\[
+t_b = \frac{1}{2}(\min_i x_{b,i} + \max_i x_{b,i}).
+\]
+The scale $s_b$ is then calculated using one of three policies:
 \begin{itemize}
-\item Create very readable, attractive plots (do 1 column, not 2 column plots
-for this report) with readable font size. However, the font size should also not be too large; typically it is smaller than the text font size.
-An example is in Fig.~\ref{fftperf} (of course you can have a different style).
-\item Every plot answers a question. You state this question and extract the
-answer from the plot in its discussion.
-\item Every plot should be referenced and discussed.
+\item MaxAbs: $s_b = \max_i |x_{b,i}-t_b|$,
+\item L2Norm: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i}-t_b)^2}$,
+\item Pow2MaxAbs: $s_b = \frac{2^{\lfloor \log_2(\max_i |x_{b,i} - t_b|)\rfloor}}{128}$.
 \end{itemize}
+Finally the value $y_{b,i}$ is calculated using the scale and bias:
+\[
+y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
+\]
 
-\begin{figure}\centering
-  \includegraphics[scale=0.33]{dft-performance.eps}
-  \caption{Performance of four single precision implementations of the
-  discrete Fourier transform. The operations count is roughly the
-  same. The labels in this plot are maybe a little bit too small.\label{fftperf}}
-\end{figure}
 
-\section{Conclusions}
+\mypar{Storage footprint}
+Let $B$ denote the number of elements per block. FP32 storage uses
+4 bytes per element. BFP with FP8 elements and FP32 scale/bias stores
+1 byte per element plus 8 bytes per block, i.e.,
+$1 + 8/B$ bytes per element.
+This defines the ideal data-movement reduction upper bound; conversion
+and kernel overheads are addressed in later sections.
 
-Here you need to summarize what you did and why this is
-important. {\em Do not take the abstract} and put it in the past
-tense. Remember, now the reader has (hopefully) read the report, so it
-is a very different situation from the abstract. Try to highlight
-important results and say the things you really want to get across
-such as high-level statements (e.g., we believe that .... is the right
-approach to .... Even though we only considered x, the
-.... technique should be applicable ....) You can also formulate next
-steps if you want. Be brief. After the conclusions there are only the references.
 
-\section{Further comments}
 
-Here we provide some further tips.
+\mypar{FP8 support on modern GPU}
+Newer generations of GPUs include native support for reduced precison formats. GPUs with the Hopper or Blackwell architectures natively support storage and casting of FP8 data, but are only able to perform claculation in specialised Tensor Cores. In the Hopper architecture blocks have a size of 128, while the Blackwell architecture also allows blocks of size 32 in accordance with the OCP MX specification. Neither hardware supports block-level bias in Tensor Cores.
 
-\mypar{Further general guidelines}
+In contrast, CUDA cores do not have native support for casting and calculating with FP8. Calcualtion between multiple FP8 values must instead be performed by casting to FP16 or FP32, using the native calcualtion capabilities of that format, before casting back to FP8. Optimised functions for casting are available in the CUDA Math API. ~\cite{CUDAMathAPI}
 
-\begin{itemize}
-\item For short papers, to save space, I use paragraph titles instead of
-subsections, as shown in the introduction.
+\section{Implementation}\label{sec:yourmethod}
+This section describes the BFP tensor implementation, the implmented quantization policies and the block-layout assumptions used by our kernels.
+It also states which parameters are fixed and which varied in the experiments.
+In the whole implementation the elements are saved in FP8 (E4M3), while the scale and bias are saved in IEEE FP32. Calucalations are executed using FP32. It is assumed that vector/matrix sizes are multiples of the block size $B$ and $B \in \{2,4,8,16,32,64,128,256\}$. We vary block size $B$, kernel variant, and quantization policy across experiments, where policies include MaxAbs, L2Norm, and Pow2MaxAbs.
 
-\item It is generally a good idea to break sections into such smaller
-units for readability and since it helps you to (visually) structure the story.
+\mypar{Architecture layering}
+The implementation follows a scalar-to-kernel stack with explicit data representation
+boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
+and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \linebreak
+\texttt{PackedE4M3}.
+On the CUDA path, the device kernels cast to \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised operations.
+The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
+and produces FP8 elements.
 
-\item The above section titles should be adapted to more precisely
-reflect what you do.
+The storage layer separates payload and metadata.\linebreak
+\texttt{BlockVector} and \texttt{BlockMatrix}
+own three contiguous arrays: elements, scales and biases, through \texttt{Memory<T>}, which handles
+allocation, ownership, aliasing and host/device placement explicitly. 
+BlockMatrix stores the elements withing a 2D-blocks of size $B \times B$ contiguously in collum-major order, with blocks being in row-major order. This layout is chosen to assist data-locallity when computing on GPU.
 
-\item Each section should be started with a very
-short summary of what the reader can expect in this section. Nothing
-more awkward as when the story starts and one does not know what the
-direction is or the goal.
+Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by
+\texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS baselines),
+while the device path selects CUDA implementations or cuBLAS baselines, allowing identical
+tensor abstractions to be evaluated across backends.
 
-\item Make sure you define every acronym you use, no matter how
-convinced you are the reader knows it.
 
-\item Always spell-check before you submit (to us in this case).
+\mypar{Kernel Types}
+We provide multiple kernel families for DOT and GEMV to isolate algorithmic and
+implementation effects. On CPU, the baseline uses C BLAS \linebreak
+(e.g. \texttt{cblas\_sdot})
+in FP32. The FP8 manual kernel decodes elements on the fly and accumulates in FP32.
+The Accumulate variant expands the scale/bias algebra at block level
+(sums of elements and element products) to reduce per-element overhead.
+The vectorized variant uses AVX2 with \texttt{PackedE4M3} to decode FP8 blocks
+in SIMD batches.
 
-\item Be picky. When writing a paper you should always strive for very
-high quality. Many people may read it and the quality makes a big difference.
-In this class, the quality is part of the grade.
+On GPU, we use cuBLAS as a FP32 baseline and provide three custom CUDA variants:
+manual assigns one element per thread with straightforward loads and conversions.
+The balanced kernel increases the number of elements per thread to hide global-memory
+latency, by interleaving loads and arithmetic operations. The vectorized kernel loads
+FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to reduce
+conversion overhead and improve memory coalescing and performs
+warp-level reductions while accumulating in FP32. DOT and GEMV kernels use persistent
+scratch buffers to avoid per-call device allocations.
 
-\item Books helping you to write better: \cite{Higham:98} and \cite{Strunk:00}.
+\mypar{Quantization}
+On CPU, quantization is implemented in \texttt{Quantizer<Policy>} templates
+specialized by policy and block size. The code walks blocks, computes block statistics
+(min/max or sums), derives scale/bias, then writes FP8 elements via \texttt{nearbyint}.
+AVX2 specializations load 8 floats per vector register, perform vectorized reductions
+(min/max or sum-of-squares), and use \texttt{\_mm256\_round\_ps} with FMA to apply scale/bias
+efficiently. OpenMP parallelizes over blocks.
 
-\item Conversion to pdf (latex users only): 
+On GPU, encode/decode is handled by specialized CUDA kernels.
+Each warp processes one block, uses warp-level reductions to compute statistics, writes a
+single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_nv\_fp8\_e4m3}
+\cite{CUDAMathAPI} using the computed scale/bias. Decoding is fused into DOT/GEMV kernels
+to avoid intermediate allocations, or in a standalone decode kernel for FP32 results.
 
-dvips -o conference.ps -t letter -Ppdf -G0 conference.dvi
+\section{Experimental Setup}\label{sec:exp}
+This section specifies the hardware platform, software stack and measurement protocol
+used in the experiments. It also describes the workloads and input generation.
 
-and then
+\mypar{Hardware}
+CPU: 1$\times$ ARM Neoverse-V2 socket with 72 cores, max frequency 3.483 GHz;
+caches (aggregate): L1d 4.5 MiB (72$\times$64 KiB), L1i 4.5 MiB  (72$\times$64 KiB),
+L2 72 MiB (72$\times$1 MiB), L3 114\ MiB (shared).
+System memory: 565 GiB RAM, 15 GiB swap.
+GPU: NVIDIA GH200 480 GB (compute capability 9.0, driver 590.95.05) with
+96 GB device memory and 4 TB/s memory bandwidth~\cite{GH200_Datasheet}.
 
-ps2pdf conference.ps
-\end{itemize}
+\mypar{Software}
+OS: Rocky Linux 9.6.
+Compiler: GCC 11.5.0, CUDA Toolkit: 12.8.0, nvcc 12.8.61, cuBLAS 12.8.3.14.
+CPU BLAS: OpenBLAS 0.3.23; GPU BLAS: cuBLAS
 
-\mypar{Graphics} For plots that are not images {\em never} generate the bitmap formats
-jpeg, gif, bmp, tif. Use eps, which means encapsulate postscript. It is
-scalable since it is a vector graphic description of your graph. E.g.,
-from Matlab, you can export to eps.
+\mypar{Workloads and inputs} \\
+TBD: Provide sizes and input generation details.
 
-The format pdf is also fine for plots (you need pdflatex then), but only if the plot was never before in the format 
-jpeg, gif, bmp, tif.
+\mypar{Measurement methodology} \\
+TODO: Google Benchmark repetitions, synchronization, and timing; state determinism
+
+\section{Results}\label{sec:results}
+This section reports DOT, GEMV, and CG performance and accuracy using the 
+protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
+by the accuracy case study.
+
+\mypar{Statistical meassures}
+TODO Explain more detail how things are calculated
+
+\mypar{Performance}
+We report absolute time and effective bandwidth. Each figure shows violin distributions
+and summarizes them by median and interquartile range (IQR). The effective bandwidth is
+computed as the total data movement (payload + metadata) divided by the median runtime.
+
+\subpar{DOT}
+Figures~\ref{fig:dot-runtime} and \ref{fig:dot-bandwidth} report all implemented DOT
+kernels across vector sizes $N$ and block sizes $B$. The comparison isolates how kernel
+design and scale/bias traffic shape troughput. \\
+TODO: summarize restults and key observations here.
+
+\subpar{GEMV}
+Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report GEMV runtime and bandwidth
+for block sizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
+set as DOT. \\
+TODO: summarize restults and key observations here.
+
+\subpar{CG}
+We compare the FP8 BFP implementation against the FP32 cuBLAS baseline. We report per-iteration
+time and iteration counts to separate kernel performance from convergence behavior, which will
+be analyzed in the accuracy section. Figures~\ref{fig:cg-runtime} and and \ref{fig:cg-iterations}
+... \\
+TODO: summarize restults and key observations here.
+
+\mypar{Accuracy}
+For the accuracy case study, we first quantify pure quantization distortion
+(FP32 $\rightarrow$ FP8 $\rightarrow$ FP32), then report operator-level errors
+for DOT and GEMV, and finally solver-level accuracy for CG.
+Accuracy is reported as relative error with respect to FP32 baselines.
+
+\subpar{Quantization}
+Figures~\ref{fig:q-err} and \ref{fig:q-dist} show reconstruction error
+after FP32$\rightarrow$FP8$\rightarrow$FP32 across block size $B$,
+quantization policy, and input distribution (median/IQR).  \\
+TODO: summarize restults and key observations here.
+
+\subpar{DOT and GEMV}
+Figures~\ref{fig:dot-acc} and \ref{fig:gemv-acc} report relative error
+against FP32, separating input-quantization distortion from the extra
+error introduced by the low-precision operator. \\
+TODO: summarize restults and key observations here.
+
+\subpar{CG}
+Figures~\ref{fig:cg-acc} and \ref{fig:cg-res} report final relative error
+and residual behavior versus the FP32 baseline; iteration counts are
+shown to capture convergence changes. \\
+TODO: summarize restults and key observations here.
+
+\section{Conclusion}\label{sec:conclusion}
+This section summarizes validated contributions, measured outcomes,
+and scope limits.
+
+\mypar{Findings} Restate validated contributions and measured outcomes;
+no abstract repetition. Example: We delivered a BFP tensor library with
+FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy
+across block sizes.
+
+\mypar{Scope limits} Clarify applicability and constraints. Example: Results
+apply to dense, block-aligned tensors on CC $ \geq 9.0$ GPUs with the specified toolchain.
 
 
 % References should be produced using the bibtex program from suitable

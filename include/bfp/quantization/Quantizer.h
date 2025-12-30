@@ -1,6 +1,7 @@
 #pragma once
 
 #include <omp.h>
+#include <cfloat>
 
 #include "bfp/scalar/Float8_E4M3.h"
 #include "bfp/tensor/BlockVector.h"

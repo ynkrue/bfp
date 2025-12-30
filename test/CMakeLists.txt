@@ -66,7 +66,13 @@ if(NOT TARGET rapidcheck)
 endif()
 
 # Gather all test and benchmark sources. Interface target shares them with the executables.
-file(GLOB_RECURSE TEST_CPP_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/**.cpp")
+# Gather all test and benchmark sources
+file(GLOB_RECURSE TEST_CPP_SRC CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/**.cpp")
+
+# Exclude CG error easssurement
+list(FILTER TEST_CPP_SRC EXCLUDE REGEX "ConjugateGradientError\\.cpp$")
+
 set(TEST_SRC ${TEST_CPP_SRC})
 
 if (BFP_USE_CUDA)
@@ -116,3 +122,19 @@ include(GoogleTest)
 gtest_discover_tests("bfp-test")
 
 enable_testing()
+
+add_executable(bfp-exp-cg
+    ConjugateGradientError.cpp
+)
+
+target_link_libraries(bfp-exp-cg PRIVATE
+    bfp
+)
+
+if (BFP_USE_CUDA)
+    target_include_directories(bfp-exp-cg PRIVATE
+        "${PROJECT_SOURCE_DIR}/cuda/include"
+    )
+    target_compile_definitions(bfp-exp-cg PRIVATE BFP_CUDA_ENABLED=1)
+endif()
+
