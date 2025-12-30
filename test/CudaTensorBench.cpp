@@ -28,14 +28,9 @@ namespace
     static std::mt19937 gen(42);
     static std::uniform_real_distribution<float> distrib(1.0f, 3.0f);
 
-    // constexpr std::array<int, 3> kDotBlockSizes{16, 32, 64};
-    constexpr std::array<int, 1> kDotBlockSizes{32};
-    // constexpr std::array<int, 2> kMatVecBlockSizes{32, 64};
-    constexpr std::array<int, 1> kMatVecBlockSizes{32};
-    constexpr int kMatVecRangeMin = int64_t{1} << 8;
+    constexpr int kMatVecRangeMin = int64_t{1} << 10;
     constexpr int kMatVecRangeMax = int64_t{1} << 17;
-    constexpr int kMatVecRangeMaxReduced = int64_t{1} << 16;
-    constexpr int64_t kDotRangeMin = int64_t{1} << 24;
+    constexpr int64_t kDotRangeMin = int64_t{1} << 17;
     constexpr int64_t kDotRangeMax = int64_t{1} << 30;
 
     template<typename BlockTensor>
@@ -104,13 +99,6 @@ namespace
         bench->RangeMultiplier(2);
         bench->Range(kMatVecRangeMin, kMatVecRangeMax);
     }
-
-    void ApplyMatVecSizesReduced(benchmark::internal::Benchmark* bench)
-    {
-        bench->RangeMultiplier(2);
-        bench->Range(kMatVecRangeMin, kMatVecRangeMaxReduced);
-    }
-
 }
 
 template<int BlockSize, bfp::KernelMode Mode>
@@ -173,48 +161,6 @@ static void BM_tensor_FP32_Vector_Dot_CuBlas(benchmark::State& state)
 
     state.SetItemsProcessed(state.iterations() * N * 2);
 }
-
-/// !
-// template<int BlockSize>
-// static void BM_tensor_FP8_MatVecManualCu(benchmark::State& state)
-// {
-//     // Initialize two float vectors with random values
-//     const size_t N = state.range(0);
-//     ;
-//     bfp::cu::kernel::CudaKernelFloat8<BlockSize> kernel;
-//     kernel.setContext(0); // default stream
-
-//     bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> h_A(N, N);
-//     bfp::BlockVector<BlockSize, Float8_E4M3, float, float> h_x(N, bfp::MemoryType::HOST);
-
-//     bfp::BlockMatrix<BlockSize, Float8_E4M3, float, float> d_A(N, N);     //TODO MemoryType is sketchy here
-//     bfp::BlockVector<BlockSize, Float8_E4M3, float, float> d_x(N, bfp::MemoryType::DEVICE);
-//     fillBlockMatrix<BlockSize>(h_A);
-//     fillBlockVector<BlockSize>(h_x);
-//     float* result = nullptr;
-//     const float one = 1.0f;
-//     const float zero = 0.0f;
-
-//     copyHostToDevice(h_A, d_A);
-//     copyHostToDevice(h_x, d_x);
-
-//     for (auto _ : state)
-//     {
-//         kernel.gemv(
-//             bfp::kernel::KernelMatOp::N, N, N,
-//             &one,
-//             d_A.elements(), d_A.scales(), d_A.biases(), N,
-//             d_x.elements(), d_x.scales(), d_x.biases(), 1,
-//             &zero,
-//             nullptr, result, nullptr, 1);
-
-//         // benchmark::DoNotOptimize(d_result);
-//         benchmark::DoNotOptimize(d_A);
-//         benchmark::DoNotOptimize(d_x);
-//     }
-
-//     state.SetItemsProcessed(state.iterations() * N);
-// }
 
 template<size_t BlockSize, bfp::KernelMode Mode>
 static void BM_tensor_FP8_MatVec_GPU(benchmark::State& state)
@@ -304,26 +250,12 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
         ->ArgNames({"N"})                                          \
         ->Apply(ApplyMatVecSizes)
 
-#define REGISTER_FP8_MATVEC_BENCH_REDUCED(BLOCK, MODE, LABEL)      \
-    BENCHMARK_TEMPLATE(BM_tensor_FP8_MatVec_GPU, BLOCK, MODE)      \
-        ->Name("Tensor/CUDA/Matrix_Vector/FP8/" LABEL "/B" #BLOCK) \
-        ->ArgNames({"N"})                                          \
-        ->Apply(ApplyMatVecSizesReduced)
-
 #define REGISTER_DOT_MODE(MODE, LABEL)       \
-    REGISTER_FP8_DOT_BENCH(16, MODE, LABEL); \
-    REGISTER_FP8_DOT_BENCH(32, MODE, LABEL); \
-    REGISTER_FP8_DOT_BENCH(64, MODE, LABEL)
+    REGISTER_FP8_DOT_BENCH(32, MODE, LABEL);
 
 #define REGISTER_MATVEC_MODE(MODE, LABEL)       \
-    REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL); \
-    REGISTER_FP8_MATVEC_BENCH(64, MODE, LABEL); \
-    REGISTER_FP8_MATVEC_BENCH(128, MODE, LABEL)
+    REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL);
 
-#define REGISTER_MATVEC_MODE_REDUCED(MODE, LABEL)       \
-    REGISTER_FP8_MATVEC_BENCH_REDUCED(32, MODE, LABEL); \
-    REGISTER_FP8_MATVEC_BENCH_REDUCED(64, MODE, LABEL); \
-    REGISTER_FP8_MATVEC_BENCH_REDUCED(128, MODE, LABEL)
 // ================================================ CUDA Kernels =================================================
 
 BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)
@@ -336,11 +268,9 @@ REGISTER_DOT_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
 REGISTER_DOT_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
 REGISTER_DOT_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
-
-
+// REGISTER_MATVEC_MODE(bfp::KernelMode::CUBLAS, "CUDA_DecodeEncode");
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_MANUAL, "CUDA_Manual");
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_BALANCED, "CUDA_Balanced");
-// REGISTER_MATVEC_MODE_REDUCED(bfp::KernelMode::CUBLAS, "CUDA_DecodeEncode");
 REGISTER_MATVEC_MODE(bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
 BENCHMARK(BM_tensor_FP32_MatVec_CuBlas)
