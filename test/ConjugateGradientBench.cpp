@@ -24,8 +24,8 @@ namespace
     using FloatVec = bfp::Vector<float>;
     using FloatMat = bfp::Matrix<float>;
 
-    constexpr int kCGRangeMin = 1024;
-    constexpr int kCGRangeMax = 1024;
+    constexpr int kCGRangeMin = 2048;
+    constexpr int kCGRangeMax = 2048;
 
     void ApplyCGSizes(benchmark::internal::Benchmark* bench)
     {
@@ -205,7 +205,7 @@ namespace
     static void BM_tensor_FP8_CG_GPU_perf(benchmark::State& state)
     {
         const size_t N = state.range(0);
-        const int maxIters = 10;
+        const int maxIters = 20;
 
         // Create FP32 reference solution
         FloatMat A_fp32(N, N, bfp::MemoryType::DEVICE);
@@ -214,7 +214,7 @@ namespace
 
         FloatMat A_fp32_host(N, N);
         FloatVec x_ref_host(N);
-        fillSPDWithConditionNumber(A_fp32_host, 2.f);
+        fillSPDWithConditionNumber(A_fp32_host, 1.5f);
         fillVectorFloat(x_ref_host);
 
         copyBasicHostToDevice(A_fp32_host, A_fp32);
@@ -241,11 +241,13 @@ namespace
             bfp::copy(b_block, r);
             bfp::copy(r, p);
 
+            int it = 0;
             float rsold = r.dot(r);
+	    float b_norm2 = b_block.dot(b_block);
             if (!(rsold > 1e-3f))
                 break;
 
-            for (int iter = 0; iter < maxIters; ++iter)
+            while (it++ < maxIters)
             {
                 Ap = A_block * p;
                 float denom = p.dot(Ap);
@@ -257,7 +259,7 @@ namespace
                 bfp::axpy(-alpha, Ap, r);
 
                 float rsnew = r.dot(r);
-                if (!(rsnew > 5e-3f * 5e-3f))
+                if (!(rsnew > 5e-3f * 5e-3f*b_norm2))
                     break;
 
                 float beta = rsnew / rsold;
@@ -271,6 +273,8 @@ namespace
             benchmark::DoNotOptimize(x_block);
             benchmark::DoNotOptimize(r);
             benchmark::DoNotOptimize(p);
+            // Record the number of CG iterations for this run
+            state.counters["CG_iters"] = it;
         }
 
         state.SetItemsProcessed(state.iterations() * N * N * 2);
@@ -279,7 +283,7 @@ namespace
     static void BM_tensor_FP32_CG_perf(benchmark::State& state)
     {
         const size_t N = state.range(0);
-        const int maxIters = 10;
+        const int maxIters = 20;
 
         FloatMat A(N, N, bfp::MemoryType::DEVICE);
         FloatVec x_ref(N, bfp::MemoryType::DEVICE);
@@ -291,7 +295,7 @@ namespace
 
         FloatMat hostA(N, N);
         FloatVec hostX_ref(N);
-        fillSPDWithConditionNumber(hostA, 1e2);
+        fillSPDWithConditionNumber(hostA, 1.5f);
         fillVectorFloat(hostX_ref);
 
         copyBasicHostToDevice(hostA, A);
@@ -307,8 +311,9 @@ namespace
             bfp::copy(r, p);
 
             float rsold = r.dot(r);
-
-            for (int it = 0; it < maxIters; ++it)
+	    float b_norm2 = b.dot(b);
+            int it = 0;
+            while (it++ < maxIters)
             {
                 Ap = A * p;
                 float denom = p.dot(Ap);
@@ -320,7 +325,7 @@ namespace
                 bfp::axpy(-alpha, Ap, r);
 
                 float rsnew = r.dot(r);
-                if (sqrt(rsnew) < 1e-7f)
+                if (rsnew < 1e-5f*1e-5f*b_norm2)
                     break;
 
                 float beta = rsnew / rsold;
@@ -332,6 +337,10 @@ namespace
 
             cudaDeviceSynchronize();
             benchmark::DoNotOptimize(x);
+            benchmark::DoNotOptimize(r);
+            benchmark::DoNotOptimize(p);
+            // Record the number of CG iterations for this run
+            state.counters["CG_iters"] = it;
         }
 
         state.SetItemsProcessed(state.iterations() * N * N * 2);
@@ -341,17 +350,17 @@ namespace
     BENCHMARK_TEMPLATE(BM_tensor_FP8_CG_GPU_perf, BLOCK, MODE)         \
         ->Name("Tensor/CUDA/ConjugateGradient/FP8/" LABEL "/B" #BLOCK) \
         ->ArgNames({"N"})                                              \
-        ->Iterations(50)                                               \
+        ->Iterations(2)                                               \
         ->Apply(ApplyCGSizes)
 
-    REGISTER_FP8_CG_PERF(32, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
-    REGISTER_FP8_CG_PERF(128, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
+  REGISTER_FP8_CG_PERF(32, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
+  REGISTER_FP8_CG_PERF(128, bfp::KernelMode::CUDA_VECTORISE, "CUDA_Vectorized");
 
     // FP32 reference
     BENCHMARK(BM_tensor_FP32_CG_perf)
         ->Name("Tensor/CUDA/ConjugateGradient/FP32/Reference")
         ->ArgNames({"N"})
-        ->Iterations(50)
+        ->Iterations(2)
         ->Apply(ApplyCGSizes);
 
 }

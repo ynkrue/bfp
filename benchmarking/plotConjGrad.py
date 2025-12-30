@@ -1,6 +1,6 @@
 import json
 import matplotlib.pyplot as plt
-from collections import defaultdict
+from collections import defaultdict, Counter
 import numpy as np
 from matplotlib.ticker import LogLocator, ScalarFormatter
 
@@ -155,3 +155,86 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
 # Generate plots
 # ==============================
 plot_cg_runtime_by_type(data_runtime)
+
+def plot_cg_iters_by_type(data_runtime, filename="cg_iters_by_type.svg"):
+    plt.figure(figsize=(16, 8))
+    plt.rcParams.update({'font.size': 18})
+
+    x_pos = 1
+    group_centers = []
+    group_labels = []
+
+    all_block_sizes = sorted(data_runtime.keys())
+    excluded = {"Hybrid_CUDA_Vectorized"}
+    all_line_names = sorted(set(
+        ln
+        for lines in data_runtime.values()
+        for ln in lines.keys()
+        if ln not in excluded
+    ))
+
+    max_width = 0.25  # max horizontal width of the "violin"
+
+    for line_name in all_line_names:
+        start_x = x_pos
+
+        for b in all_block_sizes:
+            if line_name not in data_runtime[b]:
+                continue
+
+            # Collect CG iters for this line_name + block size
+            cg_iters = [
+                round(entry["CG_iters"])
+                for entry in benchmarks
+                if "ConjugateGradient" in entry["name"] and entry.get("run_type") == "iteration"
+                and extract_line_name(entry["name"]) == line_name
+                and extract_b_from_name(entry["name"]) == b
+            ]
+
+            if not cg_iters:
+                continue
+
+            # Count occurrences of each discrete value
+            counts = Counter(cg_iters)
+            max_count = max(counts.values())
+
+            for val, count in counts.items():
+                # Width proportional to count
+                width = max_width * count / 30
+                plt.hlines(
+                    y=val,
+                    xmin=x_pos - width / 2,
+                    xmax=x_pos + width / 2,
+                    color="black" if line_name == baseline_line_name else block_to_color[b],
+                    alpha=0.7,
+                    linewidth=40
+                )
+
+            x_pos += 0.3  # spacing between block sizes
+
+        end_x = x_pos - 0.3
+        mid_x = (start_x + end_x) / 2
+        group_centers.append(mid_x)
+        group_labels.append(line_name)
+
+    plt.xticks(group_centers, group_labels, rotation=0, fontsize=18)
+    plt.ylabel("CG Iterations per Solve", fontsize=18)
+    plt.title("Conjugate Gradient Iterations (Discrete Violin Plot)", fontsize=18)
+
+    # Legend for block sizes
+    handles = []
+    for b, color in block_to_color.items():
+        label = "No blocks" if b == "B_UNKNOWN" else b
+        handles.append(plt.Line2D([0], [0], color=color, lw=6, label=label))
+
+    plt.legend(handles=handles, title="Block Size",
+               bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=18, title_fontsize=18)
+
+    plt.grid(True, axis="y", linestyle="--", alpha=0.4)
+    plt.tight_layout()
+    plt.savefig(filename, bbox_inches="tight")
+    plt.close()
+
+    
+plot_cg_iters_by_type(data_runtime)
+
