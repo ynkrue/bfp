@@ -163,15 +163,37 @@ def plot_violin(data_dict, baseline_dict, ylabel, filename_suffix,
                 plt.plot(n_keys, means, color=color, alpha=0.4)
 
             # ---------- bandwidth limit ----------
+            all_ns = sorted({n for l in lines.values() for n in l})
             if show_bw_limit:
-                all_ns = sorted({n for l in lines.values() for n in l})
+                # extract blocksize from "Bxx"
+                try:
+                    block_size = int(b[1:])  # "B64" -> 64
+                except:
+                    block_size = 1
+
+                BW = 4e12  # bytes/s
+                B = block_size  # from "Bxx"
+
+                bytes_total = (
+                    n*n                  # matrix data
+                    + 8 * (n//B)**2      # matrix metadata
+                    + n                   # vector data
+                    + 8 * (n//B)          # vector metadata
+)
+
+                t_bw = bytes_total / BW        # seconds
+                t_bw_norm_ps = t_bw / (n*n) * 1e12  # ps / N^2
+
+                bw_limit_ps_per_n = t_bw_norm_ps
+
                 plt.plot(
                     all_ns,
-                    [BW_LIMIT_NORM_RUNTIME] * len(all_ns),
+                    [bw_limit_ps_per_n] * len(all_ns),
                     "r:",
                     linewidth=2,
-                    label="Bandwidth limit FP8 (4 TB/s)"
+                    label=f"BW limit FP8 (4 TB/s, B={block_size})"
                 )
+                
 
             # ---------- legend ----------
             handles = [

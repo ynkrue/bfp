@@ -150,14 +150,23 @@ def plot_violin(data_dict, baseline_dict, ylabel, suffix,
                 plt.plot(n_keys, [np.mean(n_dict[n]) for n in n_keys],
                          color=color, alpha=0.4)
 
+
+            all_ns = sorted({n for l in lines.values() for n in l})
             if show_bw_limit:
-                all_ns = sorted({n for l in lines.values() for n in l})
+                # extract blocksize from "Bxx"
+                try:
+                    block_size = int(b[1:])  # "B64" -> 64
+                except:
+                    block_size = 1
+
+                bw_limit_ps_per_n = (2 + 16 / block_size) / BW_LIMIT * 1e12
+
                 plt.plot(
                     all_ns,
-                    [BW_LIMIT_NORM_RUNTIME] * len(all_ns),
+                    [bw_limit_ps_per_n] * len(all_ns),
                     "r:",
                     linewidth=2,
-                    label="Bandwidth limit FP8 (4 TB/s)"
+                    label=f"BW limit FP8 (4 TB/s, B={block_size})"
                 )
                 
             # legend
