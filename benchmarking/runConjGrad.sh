@@ -5,4 +5,4 @@
 #SBATCH --exclusive
 ml cuda12.8
 
-srun /home/yrfenach/uni/dphpc-bfp/build/test/bfp-bench --benchmark_filter=Tensor/CUDA/Conj* --benchmark_format=json > output/outConjGrad.json --benchmark_repetitions=20
+srun /home/yrfenach/uni/dphpc-bfp/build/test/bfp-bench --benchmark_filter=Tensor/CUDA/Conj* --benchmark_format=json > output/outConjGrad.json --benchmark_repetitions=50
