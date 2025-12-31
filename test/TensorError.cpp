@@ -180,7 +180,9 @@ void run_FP8_dot_once(size_t N)
     }
 
     std::cout << "Dot,"
-              << BlockSize << "," << error << std::endl;
+              << BlockSize << ","
+              << N << ","
+              << error << std::endl;
 }
 
 template<size_t BlockSize, bfp::KernelMode Mode>
@@ -227,37 +229,43 @@ void run_FP8_matVec_once(size_t N)
 
     float error = computeRelativeL2Error<BlockSize>(b_host, b_ref_host);
     std::cout << "MatVec,"
-              << BlockSize << "," << error << std::endl;
+              << BlockSize << ","
+              << N << ","
+              << error << std::endl;
 }
 
 int main()
 {
     size_t trials = 100;
-    size_t N = 1024;
-
-    std::cout << "Type,BlockSize,Error" << std::endl;
+    std::cout << "Type,BlockSize,N,Error" << std::endl;
 
     // Dot
-    for (int blockSize : {32, 128})
+    for (int N = 1024; N <= 67108864; N *= 16)
     {
-        for (int i = 0; i < trials; ++i)
+        for (int blockSize : {32, 128})
         {
-            if (blockSize == 32)
-                run_FP8_dot_once<32, bfp::KernelMode::CUDA_VECTORISE>(N);
-            else
-                run_FP8_dot_once<128, bfp::KernelMode::CUDA_VECTORISE>(N);
+            for (int i = 0; i < trials; ++i)
+            {
+                if (blockSize == 32)
+                    run_FP8_dot_once<32, bfp::KernelMode::CUDA_VECTORISE>(N);
+                else
+                    run_FP8_dot_once<128, bfp::KernelMode::CUDA_VECTORISE>(N);
+            }
         }
     }
 
     // Mat Vec with quantization
-    for (int blockSize : {32, 128})
+    for (int N = 512; N <= 4096; N *= 2)
     {
-        for (int i = 0; i < trials; ++i)
+        for (int blockSize : {32, 128})
         {
-            if (blockSize == 32)
-                run_FP8_matVec_once<32, bfp::KernelMode::CUDA_VECTORISE>(N);
-            else
-                run_FP8_matVec_once<128, bfp::KernelMode::CUDA_VECTORISE>(N);
+            for (int i = 0; i < trials; ++i)
+            {
+                if (blockSize == 32)
+                    run_FP8_matVec_once<32, bfp::KernelMode::CUDA_VECTORISE>(N);
+                else
+                    run_FP8_matVec_once<128, bfp::KernelMode::CUDA_VECTORISE>(N);
+            }
         }
     }
 }

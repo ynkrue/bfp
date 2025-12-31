@@ -7,7 +7,7 @@ namespace bfp::cu::quantization
 {
     using f8 = __nv_fp8_e4m3;
 
-    inline constexpr std::size_t MAX_BLOCKS = 65535; // TODO: what does this mean?
+    inline constexpr std::size_t MAX_BLOCKS = 2147483647; // TODO: what does this mean?
 
     template<int BlockSize>
     void launchDecodeKernel(std::size_t n,
