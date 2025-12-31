@@ -138,3 +138,17 @@ if (BFP_USE_CUDA)
     target_compile_definitions(bfp-exp-cg PRIVATE BFP_CUDA_ENABLED=1)
 endif()
 
+add_executable(bfp-exp-err
+    TensorError.cpp
+)
+
+target_link_libraries(bfp-exp-err PRIVATE
+    bfp
+)
+
+if (BFP_USE_CUDA)
+    target_include_directories(bfp-exp-err PRIVATE
+        "${PROJECT_SOURCE_DIR}/cuda/include"
+    )
+    target_compile_definitions(bfp-exp-err PRIVATE BFP_CUDA_ENABLED=1)
+endif()

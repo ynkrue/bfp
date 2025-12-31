@@ -199,7 +199,7 @@ void fillVectorFloat(FloatVec& v)
 }
 
 template<size_t BlockSize, bfp::KernelMode Mode>
-float run_FP8_CG_once(size_t N, float kappa, int maxIters)
+void run_FP8_CG_once(size_t N, float kappa, int maxIters)
 {
     // --- Generate problem ---
     FloatMat A_fp32_host(N, N);
@@ -235,12 +235,14 @@ float run_FP8_CG_once(size_t N, float kappa, int maxIters)
     bfp::copy(b_block, r);
     bfp::copy(r, p);
 
+    int it = 0;
     float rsold = r.dot(r);
-    for (int iter = 0; iter < maxIters; ++iter)
+    float b_norm2 = b_block.dot(b_block);
+    while (it++ < maxIters)
     {
         Ap = A_block * p;
         float denom = p.dot(Ap);
-        if (!(denom > 1e-6f))
+        if (!(denom > 1e-3f))
             break;
 
         float alpha = rsold / denom;
@@ -248,12 +250,12 @@ float run_FP8_CG_once(size_t N, float kappa, int maxIters)
         bfp::axpy(-alpha, Ap, r);
 
         float rsnew = r.dot(r);
-        if (rsnew < 1e-5f)
+        if (!(rsnew > 5e-3f * 5e-3f * b_norm2))
             break;
 
         float beta = rsnew / rsold;
         bfp::scale(beta, p);
-        bfp::axpy(1.f, r, p);
+        bfp::axpy(1.0f, r, p);
 
         rsold = rsnew;
     }
@@ -262,10 +264,12 @@ float run_FP8_CG_once(size_t N, float kappa, int maxIters)
     BlockVec<BlockSize> x_block_host(N);
     copyDeviceToHost(x_block, x_block_host);
 
-    return computeRelativeL2Error<BlockSize>(x_block_host, x_ref_host);
+    float error = computeRelativeL2Error<BlockSize>(x_block_host, x_ref_host);
+    std::cout
+        << BlockSize << "," << kappa << "," << error << "," << it << std::endl;
 }
 
-float run_FP32_CG_once(size_t N, float kappa, int maxIters, float tol = 1e-7f)
+void run_FP32_CG_once(size_t N, float kappa, int maxIters, float tol = 1e-7f)
 {
     // --- Generate problem ---
     FloatMat A_host(N, N);
@@ -293,8 +297,9 @@ float run_FP32_CG_once(size_t N, float kappa, int maxIters, float tol = 1e-7f)
     bfp::copy(r, p);
 
     float rsold = r.dot(r);
-
-    for (int iter = 0; iter < maxIters; ++iter)
+    float b_norm2 = b.dot(b);
+    int it = 0;
+    while (it++ < maxIters)
     {
         Ap = A * p;
         float denom = p.dot(Ap);
@@ -306,7 +311,7 @@ float run_FP32_CG_once(size_t N, float kappa, int maxIters, float tol = 1e-7f)
         bfp::axpy(-alpha, Ap, r);
 
         float rsnew = r.dot(r);
-        if (std::sqrt(rsnew) < tol)
+        if (rsnew < 1e-5f * 1e-5f * b_norm2)
             break;
 
         float beta = rsnew / rsold;
@@ -315,20 +320,21 @@ float run_FP32_CG_once(size_t N, float kappa, int maxIters, float tol = 1e-7f)
 
         rsold = rsnew;
     }
-
     FloatVec x_host(N);
     copyBasicDeviceToHost(x, x_host);
 
-    return computeRelativeL2(x_host, x_ref_host);
+    float error = computeRelativeL2(x_host, x_ref_host);
+    std::cout
+        << "-1" << "," << kappa << "," << error << "," << it << std::endl;
 }
 
 int main()
 {
     size_t trials = 100;
     size_t N = 512;
-    int maxIters = 200;
+    int maxIters = 30;
 
-    std::cout << "BlockSize,Kappa,Trial,Error" << std::endl;
+    std::cout << "BlockSize,Kappa,Error,iterations" << std::endl;
 
     for (float kappa = 1.f; kappa < 17.f; kappa *= 2.f)
     {
@@ -338,11 +344,11 @@ int main()
             {
                 float error = 0.f;
                 if (blockSize == 32)
-                    error = run_FP8_CG_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
+                    run_FP8_CG_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
                 else
-                    error = run_FP8_CG_once<128, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
+                    run_FP8_CG_once<128, bfp::KernelMode::CUDA_VECTORISE>(N, kappa, maxIters);
 
-                std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
+          
             }
         }
     }
@@ -353,8 +359,7 @@ int main()
 
         for (size_t i = 0; i < trials; ++i)
         {
-            float error = run_FP32_CG_once(N, kappa, maxIters);
-            std::cout << blockSize << "," << kappa << "," << i << "," << error << std::endl;
+            run_FP32_CG_once(N, kappa, maxIters);
         }
     }
 }

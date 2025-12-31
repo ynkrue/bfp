@@ -31,8 +31,8 @@ block_sizes = sorted(df.BlockSize.unique())
 kappas = sorted(df.Kappa.unique())
 
 # Separate FP32 and other block sizes
-fp32_df = df[df.BlockSize == 0]
-other_df = df[df.BlockSize != 0]
+fp32_df = df[df.BlockSize == -1]
+other_df = df[df.BlockSize != -1]
 other_block_sizes = sorted(other_df.BlockSize.unique())
 
 colors = plt.cm.tab10.colors
