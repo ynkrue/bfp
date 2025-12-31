@@ -25,6 +25,9 @@ using BlockMat = bfp::BlockMatrix<BlockSize, bfp::Float8_E4M3, float, float>;
 using FloatVec = bfp::Vector<float>;
 using FloatMat = bfp::Matrix<float>;
 
+using VecInitFn = std::function<void(FloatVec&)>;
+using MatInitFn = std::function<void(FloatMat&)>;
+
 template<typename BlockTensor>
 void copyHostToDevice(const BlockTensor& host, BlockTensor& device)
 {
@@ -111,20 +114,35 @@ float computeRelativeL2(const FloatVec& a,
 }
 
 static std::mt19937 gen(210324);
-static std::uniform_real_distribution<float> distrib(0.f, 1.f);
-void fillMatrixFloat(FloatMat& m)
+static std::uniform_real_distribution<float> distribUniform(0.f, 1.f);
+void uniformMatInit(FloatMat& m)
 {
     const size_t N = m.rows();
     for (size_t i = 0; i < N; ++i)
         for (size_t j = 0; j < N; ++j)
-            m[i][j] = distrib(gen);
+            m[i][j] = distribUniform(gen);
 }
 
-void fillVectorFloat(FloatVec& v)
+void uniformInit(FloatVec& v)
 {
     const size_t N = v.size();
     for (size_t i = 0; i < N; ++i)
-        v[i] = distrib(gen);
+        v[i] = distribUniform(gen);
+}
+
+void linearMatInit(FloatMat& m)
+{
+    const size_t N = m.rows();
+    for (size_t i = 0; i < N; ++i)
+        for (size_t j = 0; j < N; ++j)
+            m[i][j] = i + j;
+}
+
+void linearInit(FloatVec& v)
+{
+    const size_t N = v.size();
+    for (size_t i = 0; i < N; ++i)
+        v[i] = i;
 }
 
 template<size_t BlockSize>
@@ -143,13 +161,13 @@ float computeRelativeL2Error(
 }
 
 template<size_t BlockSize, bfp::KernelMode Mode>
-void run_FP8_dot_once(size_t N)
+void run_FP8_dot_once(size_t N, const std::string& expName, VecInitFn initFn)
 {
     // --- Generate problem ---
     FloatVec x_ref_host(N);
     FloatVec y_ref_host(N);
-    fillVectorFloat(x_ref_host);
-    fillVectorFloat(y_ref_host);
+    initFn(x_ref_host);
+    initFn(y_ref_host);
 
     // move to GPU
     FloatVec x_ref(N, bfp::MemoryType::DEVICE);
@@ -180,19 +198,20 @@ void run_FP8_dot_once(size_t N)
     }
 
     std::cout << "Dot,"
+              << expName << ","
               << BlockSize << ","
               << N << ","
               << error << std::endl;
 }
 
 template<size_t BlockSize, bfp::KernelMode Mode>
-void run_FP8_matVec_once(size_t N)
+void run_FP8_matVec_once(size_t N, const std::string& expName, VecInitFn vecInitFn, MatInitFn matInitFn)
 {
     // --- Generate problem ---
     FloatVec x_ref_host(N);
     FloatMat A_ref_host(N, N);
-    fillVectorFloat(x_ref_host);
-    fillMatrixFloat(A_ref_host);
+    vecInitFn(x_ref_host);
+    matInitFn(A_ref_host);
 
     // move to GPU
     FloatVec x_ref(N, bfp::MemoryType::DEVICE);
@@ -229,16 +248,14 @@ void run_FP8_matVec_once(size_t N)
 
     float error = computeRelativeL2Error<BlockSize>(b_host, b_ref_host);
     std::cout << "MatVec,"
+              << expName << ","
               << BlockSize << ","
               << N << ","
               << error << std::endl;
 }
 
-int main()
+void runAll(const std::string& string, VecInitFn vecInitFn, MatInitFn matInitFn, int trials)
 {
-    size_t trials = 100;
-    std::cout << "Type,BlockSize,N,Error" << std::endl;
-
     // Dot
     for (int N = 1024; N <= 67108864; N *= 16)
     {
@@ -247,9 +264,9 @@ int main()
             for (int i = 0; i < trials; ++i)
             {
                 if (blockSize == 32)
-                    run_FP8_dot_once<32, bfp::KernelMode::CUDA_VECTORISE>(N);
+                    run_FP8_dot_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, string, vecInitFn);
                 else
-                    run_FP8_dot_once<128, bfp::KernelMode::CUDA_VECTORISE>(N);
+                    run_FP8_dot_once<128, bfp::KernelMode::CUDA_VECTORISE>(N, string, vecInitFn);
             }
         }
     }
@@ -262,12 +279,21 @@ int main()
             for (int i = 0; i < trials; ++i)
             {
                 if (blockSize == 32)
-                    run_FP8_matVec_once<32, bfp::KernelMode::CUDA_VECTORISE>(N);
+                    run_FP8_matVec_once<32, bfp::KernelMode::CUDA_VECTORISE>(N, string, vecInitFn, matInitFn);
                 else
-                    run_FP8_matVec_once<128, bfp::KernelMode::CUDA_VECTORISE>(N);
+                    run_FP8_matVec_once<128, bfp::KernelMode::CUDA_VECTORISE>(N, string, vecInitFn, matInitFn);
             }
         }
     }
+}
+
+int main()
+{
+    size_t trials = 100;
+    std::cout << "Type,Initalisation,BlockSize,N,Error" << std::endl;
+
+    runAll("Uniform(0,1)", uniformInit, uniformMatInit,100);
+    runAll("LinSpace(0,N)", linearInit, linearMatInit,10);
 }
 
 #endif // BFP_CUDA_ENABLED
