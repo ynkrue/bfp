@@ -48,7 +48,7 @@ for entry in benchmarks:
     name = entry.get("name", "")
 
     # Only CG benchmarks
-    if "ConjugateGradient" not in name:
+    if "ConjugateGradient" not in name or entry.get("run_type") != "iteration":
         continue
 
     line_name = extract_line_name(name)
@@ -132,7 +132,31 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
     plt.title("Conjugate Gradient Runtime for Matrix of Size 1024x1024", fontsize=18)
 
     ax = plt.gca()
+    ax.set_yscale("log")
 
+    ax.yaxis.set_major_locator(LogLocator(base=10))
+    ax.yaxis.set_major_formatter(ScalarFormatter())
+    ax.yaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10) * 0.1))
+
+    # Major grid
+    ax.grid(True, which="major", axis="y", linestyle="--", linewidth=2.0, alpha=0.9)
+
+    # Minor grid
+    ax.grid(True, which="minor", axis="y", linestyle="--", linewidth=1.5, alpha=0.6)
+
+    ax.tick_params(
+        axis="y",
+        which="major",
+        length=10,
+        width=1.5
+    )
+
+    ax.tick_params(
+        axis="y",
+        which="minor",
+        length=6,
+        width=1.0
+    )
 
     # Legend for block sizes
     handles = []
