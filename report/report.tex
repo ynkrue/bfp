@@ -81,39 +81,47 @@ nulla pariatur?"
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
-The growing volume of data in many computational tasks causes significant cost
-to memory-bandwidth bound tasks. To reduce the time required for loading data,
-modern computing architectures increasingly pair multi-core CPUs with
-accelerators and deep memory hierarchies. While this reduces the stalling of
-execution, the bandwidth bottleneck still puts a tight limit to the maximal
-speed of the computation, reducing throughput.
+Many computational tasks of practical interest are limited by memory bandwidth
+rather than arithmetic throughput. To mitigate this bottleneck, modern
+computing architectures employ deep memory hierarchies and specialized
+accelerators. While these approaches reduce latency and improve utilization,
+the cost of data movement remains a fundamental constraint. A complementary
+strategy that has gained significant attention in recent years is to reduce the
+precision at which data is stored and processed. In many applications,
+including iterative numerical methods and large-scale machine learning
+workloads, full FP32 accuracy is not required throughout the computation.
+Trading controlled reductions in numerical accuracy for lower memory traffic
+can therefore substantially increase effective throughput.
 
-One method to reduce the bandwidth footprint of data is to use lower-precision
-formats such as FP16, Bfloat16 or FP8. Lower-precision storage reduces memory
-traffic, but also degrades numerical accuracy. Using a mix between multiple
-different precisions allow more flexibility in balancing throughput gains
-against accuracy loss. To extend the range of representable values and increase
-the precision, a block of multiple values can be normalized by a shared scale
-and bias.
+In practice this can be achieved by employing lower-precision formats such as
+FP16, Bfloat16, or FP8. While these formats substantially reduce memory
+traffic, the smaller exponent and mantissa significantly limit dynamic range
+and numerical accuracy. Mixed-precision approaches address this limitation by
+combining multiple precisions within a single computation, allowing throughput
+gains to be traded against accuracy loss in a controlled manner. Block floating
+point (BFP) is one such approach, in which groups of values are represented
+using a shared scale and bias. By normalizing values at the block level, BFP
+effectively increases the usable dynamic range and resolution, while having
+comparable payload bandwidth requirements to low-precision storage.
 
 \mypar{Problem statement and scope}
-We implement and evaluate a C++/CUDA block floating point (BFP) library for
-block-aligned dense vectors and matrices using FP8 E4M3 for storage. The study
-focuses on vector dot (DOT) and matrix-vector multiplication (MatVec) with a GPU
-backend. These kernels are building blocks for the conjugate gradient (CG)
-solver, allowing us to assess both kernel-level performance and end-to-end
-accuracy/runtime of task combing multiple operations.
+We implement and evaluate a C++/CUDA BFP library for block-aligned dense
+vectors and matrices using the FP8 E4M3 format. The study focuses on vector dot
+products (DOT) and matrix--vector multiplication (MatVec) on a GPU backend.
+These kernels are further integrated into a conjugate gradient (CG) solver,
+which serves as a case study to assess end-to-end performance and numerical
+behavior in a non-trivial iterative setting.
 
 \mypar{Related work}
 Block-scaled low-precision formats are standardized by the OCP MX
 specification, which defines the block-level scaling model and supports FP8
 formats~\cite{OCPMX}. NVIDIA’s CUDA Math API specifies FP8 datatypes and
-conversion intrinsics used in device code~\cite{CUDAMathAPI}. Mixed-precision
+provides conversion intrinsics in CUDA~\cite{CUDAMathAPI}. Mixed-precision
 strategies for scientific workloads have been studied in HPC contexts,
 quantifying the accuracy/performance trade-offs across GPU
-generations~\cite{Cao2023MixedPrecision}. In contrast, our work focuses on a
-BFP tensor abstraction and explicit kernel-variant error and speed analysis
-tied to an iterative solver.
+generations~\cite{Cao2023MixedPrecision}. In contrast, our work presents a BFP
+tensor abstraction with explicit kernel-variant accuracy and performance
+analysis, and evaluates it end-to-end via a CG case study.
 
 \section{Background}\label{sec:background}
 This section defines the BFP representation used in this work and gives an
