@@ -5,6 +5,8 @@
 
 \documentclass[letterpaper]{article}
 \usepackage{spconf,amsmath,amssymb,graphicx}
+\usepackage{url}       % For formatting URLs
+\usepackage[hidelinks]{hyperref}
 
 % Example definitions.
 % --------------------
@@ -144,7 +146,7 @@ the IEEE~754. It supports both normalised and subnormal values. Because of the
 limited number of representable values, exceptions are handled different than
 in IEEE~754. In FP8, only the value (\texttt{0bS111 1111}) represents $\pm \NaN$
 (Not a Number). When casting to FP8, every overflow or infinity is mapped to
-$\NaN$. The largest values representable in FP8 E4M3 is $\pm 448$, while the one
+$\NaN$. The largest values representable are FP8 E4M3 is $\pm 448$, while the one
 closest to Zero are $\pm 2^{-9}$. \\
 
 \mypar{Block floating point model}
@@ -234,22 +236,18 @@ tensor abstractions to be evaluated across backends.
 
 \mypar{Kernel Types}
 We provide multiple kernel families for DOT and GEMV to isolate algorithmic and
-implementation effects. On CPU, the baseline uses C BLAS \linebreak
-(e.g. \texttt{cblas\_sdot})
-in FP32. The FP8 manual kernel decodes elements on the fly and accumulates in FP32.
-The Accumulate variant expands the scale/bias algebra at block level
-(sums of elements and element products) to reduce per-element overhead.
-The vectorized variant uses AVX2 with \texttt{PackedE4M3} to decode FP8 blocks
-in SIMD batches.
-
-On GPU, we use cuBLAS as a FP32 baseline and provide three custom CUDA variants:
-manual assigns one element per thread with straightforward loads and conversions.
+implementation effects. On GPU, we use cuBLAS as a FP32 baseline and provide three custom
+CUDA variants: manual assigns one element per thread with straightforward loads and conversions.
 The balanced kernel increases the number of elements per thread to hide global-memory
 latency, by interleaving loads and arithmetic operations. The vectorized kernel loads
 FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to reduce
 conversion overhead and improve memory coalescing and performs
 warp-level reductions while accumulating in FP32. DOT and GEMV kernels use persistent
 scratch buffers to avoid per-call device allocations.
+There are also CPU versions of the kernels available, which use the custom data type
+\texttt{PackedE4M3} to implement vectorised casting with AVX2 instructions. For additional
+paralellisation OpenMP was used where applicable. A baseline of calculations in FP32
+using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
 
 \mypar{Quantization}
 On CPU, quantization is implemented in \texttt{Quantizer<Policy>} templates
@@ -285,35 +283,78 @@ CPU BLAS: OpenBLAS 0.3.23; GPU BLAS: cuBLAS
 \mypar{Workloads and inputs} \\
 TBD: Provide sizes and input generation details.
 
-\mypar{Measurement methodology} \\
-TODO: Google Benchmark repetitions, synchronization, and timing; state determinism
+\mypar{Measurement Methodology} \\
+For each runtime measurement, multiple repetitions were performed. Each repetition
+consists of several iterations of the same calculation to reduce the impact of
+measurement overhead. The number of iterations required to obtain a statistically
+stable result for each repetition is dynamically determined using Google Benchmark~\cite{GoogleBench},  which was also used for making the time meassurements.
+
+\mypar{Error measures}
+To enable a meaningful comparison of errors across different initializations, we use the
+relative $L_2$ error to measure differences between vectors and the relative scalar error
+to measure differences between scalar quantities. These metrics normalize the absolute
+error by the magnitude of the reference solution.
+
+\[
+\text{Relative } L_2 \text{ Error} =
+\frac{\lVert \mathbf{x} - \mathbf{x}_{\mathrm{ref}} \rVert_2}
+     {\lVert \mathbf{x}_{\mathrm{ref}} \rVert_2}
+\]
+
+\[
+\text{Relative Scalar Error} =
+\frac{\left| s - s_{\mathrm{ref}} \right|}
+     {\left| s_{\mathrm{ref}} \right|}
+\]
+
+\mypar{Effective throughput}
+We define the effective throughput as the FP32-equivalent floating-point
+operation rate required to perform the same mathematical operation without
+type casting. For a dot product of length $N$, this corresponds to $2N$
+floating-point operations. The effective throughput is defined as
+\[
+\text{Throughput}_{\mathrm{eff}}^{\mathrm{dot}} = \frac{2N}{T},
+\]
+where $T$ is the measured wall-clock execution time.
+Analogously, for a matrix--vector multiplication with an $N \times N$ matrix,
+the effective throughput is defined as
+\[
+\text{Throughput}_{\mathrm{eff}}^{\mathrm{mv}} = \frac{2N^2}{T}.
+\]
+
+\mypar{Normalized Runtime}
+To allow comparison across different problem sizes, we define the normalized runtime as the
+wall-clock time per basic computational unit. Specifically, for a dot product of length $N$:
+\[
+t_{\mathrm{dot}} = \frac{T}{N},
+\]
+and for a matrix--vector multiplication with an $N \times N$ matrix:
+\[
+t_{\mathrm{mv}} = \frac{T}{N^2},
+\]
+where $T$ is the measured wall-clock execution time.  
+This metric can also incorporate memory-bandwidth limitations: dividing the total data
+movement per element (including payload and metadata) by the peak possible memory bandwidth
+yields a lower bound on the normalized runtime imposed by memory transfer.
 
 \section{Results}\label{sec:results}
 This section reports DOT, GEMV, and CG performance and accuracy using the 
 protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
 by the accuracy case study.
 
-\mypar{Statistical measures}
-TODO Explain more detail how things are calculated
-
-\mypar{Performance}
-We report absolute time and effective bandwidth. Each figure shows violin distributions
-and summarizes them by median and interquartile range (IQR). The effective bandwidth is
-computed as the total data movement (payload + metadata) divided by the median runtime.
-
-\subpar{DOT}
+\mypar{DOT}
 Figures~\ref{fig:dot-runtime} and \ref{fig:dot-bandwidth} report all implemented DOT
 kernels across vector sizes $N$ and block sizes $B$. The comparison isolates how kernel
 design and scale/bias traffic shape throughput. \\
 TODO: summarize results and key observations here.
 
-\subpar{GEMV}
+\mypar{GEMV}
 Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report GEMV runtime and bandwidth
 for block sizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
 set as DOT. \\
 TODO: summarize results and key observations here.
 
-\subpar{CG}
+\mypar{CG}
 We compare the FP8 BFP implementation against the FP32 cuBLAS baseline. We report per-iteration
 time and iteration counts to separate kernel performance from convergence behavior, which will
 be analyzed in the accuracy section. Figures~\ref{fig:cg-runtime} and \ref{fig:cg-iterations}
