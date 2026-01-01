@@ -99,7 +99,7 @@ and bias.
 \mypar{Problem statement and scope}
 We implement and evaluate a C++/CUDA block floating point (BFP) library for
 block-aligned dense vectors and matrices using FP8 E4M3 for storage. The study
-focuses on vector dot (DOT) and matrix-vector multiplication (GEMV) with a GPU
+focuses on vector dot (DOT) and matrix-vector multiplication (MatVec) with a GPU
 backend. These kernels are building blocks for the conjugate gradient (CG)
 solver, allowing us to assess both kernel-level performance and end-to-end
 accuracy/runtime of task combing multiple operations.
@@ -153,14 +153,29 @@ closest to Zero are $\pm 2^{-9}$. \\
 A tensor is partitioned into blocks of size $B$. For block $b$ and element
 index $i$, the full-precision value $x_{b,i}$ is represented as
 \[
-\hat{x}_{b,i} = s_b\,y_{b,i} + t_b,
+x_{b,i} = s_b\,y_{b,i} + t_b,
 \]
-where $y_{b,i}$ denotes the i-th element in block b that stored in FP8, $s_b$
-is per-block scale, and $t_b$ is a per-block bias~\cite{OCPMX}. \\
+where $y_{b,i}$ is the $i$-th element in block $b$ stored in FP8, $s_b$ is the per-block scale, 
+and $t_b$ is the per-block bias~\cite{OCPMX}.
+
+The process of encoding a tensor of FP32 values into block floating point is called \emph{quantization}. 
+We denote a quantized vector by
+\[
+\mathbf{x}_{\mathrm{q}} = BFP(\mathbf{x}),
+\]
+and its reconstructed FP32 version by
+\[
+\mathbf{x}_{\mathrm{rec}} = REC(\mathbf{x}_{\mathrm{q}}) = REC(BFP(\mathbf{x})).
+\]
+By construction, the reconstruction approximates the original vector:
+\[
+\mathbf{x}_{\mathrm{rec}} \approxeq \mathbf{x}.
+\]
+This notation naturally extends to matrices in a block-wise manner.
+
 
 \mypar{Quantization policies}
-The encoding of a Tensor of FP32 values as block floating point is called
-quantization. For a given block $b$ the bias $t_b$ is calculated as the
+For a given block $b$ the bias $t_b$ is calculated as the
 midpoint of the block's min and max values:
 \[
 t_b = \frac{1}{2}(\min_i x_{b,i} + \max_i x_{b,i}).
@@ -175,7 +190,6 @@ Finally the value $y_{b,i}$ is calculated using the scale and bias:
 \[
 y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i}-t_b}{s_b}\right).
 \]
-
 
 \mypar{Storage footprint}
 Let $B$ denote the number of elements per block. FP32 storage uses 4 bytes per
@@ -235,14 +249,15 @@ tensor abstractions to be evaluated across backends.
 
 
 \mypar{Kernel Types}
-We provide multiple kernel families for DOT and GEMV to isolate algorithmic and
-implementation effects. On GPU, we use cuBLAS as a FP32 baseline and provide three custom
-CUDA variants: manual assigns one element per thread with straightforward loads and conversions.
+We provide multiple kernel families for DOT and MatVecto isolate algorithmic and
+implementation effects. On GPU, we use cuBLAS as a FP32 baseline
+and provide three customCUDA variants: manual assigns one element per thread with
+straightforward loads and conversions.
 The balanced kernel increases the number of elements per thread to hide global-memory
 latency, by interleaving loads and arithmetic operations. The vectorized kernel loads
 FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to reduce
 conversion overhead and improve memory coalescing and performs
-warp-level reductions while accumulating in FP32. DOT and GEMV kernels use persistent
+warp-level reductions while accumulating in FP32. DOT and MatVec kernels use persistent
 scratch buffers to avoid per-call device allocations.
 There are also CPU versions of the kernels available, which use the custom data type
 \texttt{PackedE4M3} to implement vectorised casting with AVX2 instructions. For additional
@@ -260,7 +275,7 @@ efficiently. OpenMP parallelizes over blocks.
 On GPU, encode/decode is handled by specialized CUDA kernels.
 Each warp processes one block, uses warp-level reductions to compute statistics, writes a
 single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_nv\_fp8\_e4m3}
-\cite{CUDAMathAPI} using the computed scale/bias. Decoding is fused into DOT/GEMV kernels
+\cite{CUDAMathAPI} using the computed scale/bias. Decoding is fused into DOT/MatVec kernels
 to avoid intermediate allocations, or in a standalone decode kernel for FP32 results.
 
 \section{Experimental Setup}\label{sec:exp}
@@ -338,7 +353,7 @@ movement per element (including payload and metadata) by the peak possible memor
 yields a lower bound on the normalized runtime imposed by memory transfer.
 
 \section{Results}\label{sec:results}
-This section reports DOT, GEMV, and CG performance and accuracy using the 
+This section reports DOT, MatVec, and CG performance and accuracy using the 
 protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
 by the accuracy case study.
 
@@ -348,8 +363,8 @@ kernels across vector sizes $N$ and block sizes $B$. The comparison isolates how
 design and scale/bias traffic shape throughput. \\
 TODO: summarize results and key observations here.
 
-\mypar{GEMV}
-Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report GEMV runtime and bandwidth
+\mypar{MatVec}
+Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report MatVec runtime and bandwidth
 for block sizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
 set as DOT. \\
 TODO: summarize results and key observations here.
@@ -361,25 +376,46 @@ be analyzed in the accuracy section. Figures~\ref{fig:cg-runtime} and \ref{fig:c
 ... \\
 TODO: summarize results and key observations here.
 
-\mypar{Accuracy}
-For the accuracy case study, we first quantify pure quantization distortion
-(FP32 $\rightarrow$ FP8 $\rightarrow$ FP32), then report operator-level errors
-for DOT and GEMV, and finally solver-level accuracy for CG.
-Accuracy is reported as relative error with respect to FP32 baselines.
 
-\subpar{Quantization}
-Figures~\ref{fig:q-err} and \ref{fig:q-dist} show reconstruction error
-after FP32$\rightarrow$FP8$\rightarrow$FP32 across block size $B$,
-quantization policy, and input distribution (median/IQR).  \\
+% Section still needed?
+% \mypar{Accuracy}
+% For the accuracy case study, we first quantify pure quantization distortion
+% (FP32 $\rightarrow$ FP8 $\rightarrow$ FP32), then report operator-level errors
+% for DOT and GEMV, and finally solver-level accuracy for CG.
+% Accuracy is reported as relative error with respect to FP32 baselines.
+
+\mypar{Quantization Accuracy}
+Figures~\ref{fig:q-err} and \ref{fig:q-dist} show the reconstruction error of a vector 
+after quantization, i.e., the difference between the original vector and its reconstruction: 
+\[
+\mathbf{x} \quad \text{and} \quad \mathbf{x}_{\mathrm{rec}} = REC(BFP(\mathbf{x})).
+\] 
+Results are presented for multiple block sizes $B$, quantization policies, and input distributions, 
+with error summarized using the median and interquartile range (IQR). \\
+TODO: summarize results and key observations here.\\
+
+\mypar{Accuracy DOT}
+Figure~\ref{fig:dot-acc} reports the relative error of the solution of the quantized problem $s$ compared
+to the reference solution $s_{\mathrm{ref}}$. The reference solution is computed purely in FP32:
+\[
+s = \langle BFP(\mathbf{x}), BFP({\mathbf{y}}) \rangle, \quad
+s_{\mathrm{ref}} = \langle \mathbf{x}, \mathbf{y} \rangle
+\]
 TODO: summarize results and key observations here.
 
-\subpar{DOT and GEMV}
-Figures~\ref{fig:dot-acc} and \ref{fig:gemv-acc} report relative error
-against FP32, separating input-quantization distortion from the extra
-error introduced by the low-precision operator. \\
+
+\mypar{Accuracy MatVec}
+Figure~\ref{fig:gemv-acc} reports the relative error of the reconstructed solution 
+of the quantized problem $\mathbf{y}_{\mathrm{rec}}$ compared to the reference solution
+$\mathbf{y}_{\mathrm{ref}}$. Specifically, we have
+\[
+\mathbf{y}_{\mathrm{rec}} = REC(BFP(\mathbf{A}) \cdot BFP(\mathbf{x})), \quad
+\mathbf{y}_{\mathrm{ref}} = \mathbf{A} \mathbf{x}.
+\]
+
 TODO: summarize results and key observations here.
 
-\subpar{CG}
+\mypar{Accuracy CG}
 Figures~\ref{fig:cg-acc} and \ref{fig:cg-res} report final relative error
 and residual behavior versus the FP32 baseline; iteration counts are
 shown to capture convergence changes. \\
@@ -391,7 +427,7 @@ and scope limits.
 
 \mypar{Findings} Restate validated contributions and measured outcomes;
 no abstract repetition. Example: We delivered a BFP tensor library with
-FP8 E4M3 kernels and measured DOT, GEMV, and CG performance and accuracy
+FP8 E4M3 kernels and measured DOT, MatVec, and CG performance and accuracy
 across block sizes.
 
 \mypar{Scope limits} Clarify applicability and constraints. Example: Results
