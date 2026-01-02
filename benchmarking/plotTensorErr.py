@@ -6,9 +6,18 @@ import numpy as np
 df = pd.read_csv("output/outTensorErr.csv", sep=";")
 colors = plt.cm.tab10.colors
 
+# styling
+TITLE_SIZE = 30
+AXIS_LABEL_SIZE = 28
+TICK_LABEL_SIZE = 28
+LEGEND_FONT_SIZE = 28
+
 def plot_violin_by_N(df_subset, op_type, filename, title):
     block_sizes = sorted(df_subset[df_subset.Type == op_type].BlockSize.unique())
     Ns = sorted(df_subset[df_subset.Type == op_type].N.unique())
+    # drop the smallest N panel to reduce clutter
+    if len(Ns) > 4:
+        Ns = Ns[:4]
     fig, axes = plt.subplots(1, len(Ns), figsize=(4.8 * len(Ns), 5.8), sharey=True)
     if len(Ns) == 1:
         axes = [axes]
@@ -45,21 +54,29 @@ def plot_violin_by_N(df_subset, op_type, filename, title):
             mean_val = np.mean(subset)
             ax.scatter(x_pos, mean_val, color="black", marker="x", s=50, zorder=3)
 
-        ax.set_title(f"N = {N}", fontsize=11)
+        ax.set_title(f"N = {N}", fontsize=TITLE_SIZE)
         ax.set_xticks(range(1, len(block_sizes) + 1))
-        ax.set_xticklabels([f"B={b}" for b in block_sizes])
+        ax.set_xticklabels([f"B={b}" for b in block_sizes], fontsize=TICK_LABEL_SIZE)
         ax.set_yscale("log")
-        ax.grid(True, ls="--", alpha=0.4)
+        ax.grid(True, ls="--", alpha=0.3, linewidth=0.6)
+        ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
 
-    axes[0].set_ylabel("Relative L2 Error")
+    axes[0].set_ylabel("Relative L2 Error", fontsize=AXIS_LABEL_SIZE)
 
     handles = [
         plt.Line2D([0], [0], color=colors[i % len(colors)], lw=6, label=f"B={b}")
         for i, b in enumerate(block_sizes)
     ]
-    fig.legend(handles=handles, title="Block Size", loc="upper right", ncol=len(block_sizes), frameon=False)
-    fig.suptitle(title, fontsize=14)
-    fig.tight_layout(rect=[0, 0.05, 1, 0.95])
+    fig.legend(handles=handles, title="Block Size", loc="upper right",
+               ncol=len(block_sizes), frameon=False, fontsize=LEGEND_FONT_SIZE,
+               title_fontsize=LEGEND_FONT_SIZE)
+    fig.suptitle(
+        r"$\bf{FP8\ error\ analysis}$" + f"\n{title}",
+        fontsize=TITLE_SIZE,
+        x=0.01,
+        ha="left"
+    )
+    fig.tight_layout(rect=[0, 0.05, 1, 0.93])
     fig.savefig(filename)
     plt.close(fig)
 

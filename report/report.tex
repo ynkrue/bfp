@@ -7,6 +7,7 @@
 \usepackage{spconf,amsmath,amssymb,graphicx}
 \usepackage{url}       % For formatting URLs
 \usepackage[hidelinks]{hyperref}
+\usepackage{subcaption}
 
 % Example definitions.
 % --------------------
@@ -125,7 +126,7 @@ analysis, and evaluates it end-to-end via a CG case study.
 
 \section{Background}\label{sec:background}
 This section defines the BFP representation used in this work and gives an
-overview of the support form low-precision formats on modern GPU.
+overview of the support for low-precision formats on modern GPUs.
 
 \mypar{Floating point numbers}
 A floating point number represents a real value using a sign, an exponent, and
@@ -257,9 +258,9 @@ tensor abstractions to be evaluated across backends.
 
 
 \mypar{Kernel Types}
-We provide multiple kernel families for DOT and MatVecto isolate algorithmic and
+We provide multiple kernel families for DOT and MatVec to isolate algorithmic and
 implementation effects. On GPU, we use cuBLAS as a FP32 baseline
-and provide three customCUDA variants: manual assigns one element per thread with
+and provide three custom CUDA variants: manual assigns one element per thread with
 straightforward loads and conversions.
 The balanced kernel increases the number of elements per thread to hide global-memory
 latency, by interleaving loads and arithmetic operations. The vectorized kernel loads
@@ -269,7 +270,7 @@ warp-level reductions while accumulating in FP32. DOT and MatVec kernels use per
 scratch buffers to avoid per-call device allocations.
 There are also CPU versions of the kernels available, which use the custom data type
 \texttt{PackedE4M3} to implement vectorised casting with AVX2 instructions. For additional
-paralellisation OpenMP was used where applicable. A baseline of calculations in FP32
+parallelisation OpenMP was used where applicable. A baseline of calculations in FP32
 using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
 
 \mypar{Quantization}
@@ -344,6 +345,8 @@ the effective throughput is defined as
 \[
 \text{Throughput}_{\mathrm{eff}}^{\mathrm{mv}} = \frac{2N^2}{T}.
 \]
+Auxiliary work such as scale/bias handling and format conversion is not counted
+as additional FLOPs; the metric reflects the reference FP32 math only.
 
 \mypar{Normalized Runtime}
 To allow comparison across different problem sizes, we define the normalized runtime as the
@@ -365,34 +368,78 @@ This section reports DOT, MatVec, and CG performance and accuracy using the
 protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
 by the accuracy case study.
 
-\mypar{DOT}
-Figures~\ref{fig:dot-runtime} and \ref{fig:dot-bandwidth} report all implemented DOT
-kernels across vector sizes $N$ and block sizes $B$. The comparison isolates how kernel
-design and scale/bias traffic shape throughput. \\
+\begin{figure*}[t]
+  \centering
+  \setlength{\abovecaptionskip}{2pt}
+  \setlength{\belowcaptionskip}{2pt}
+  \begin{subfigure}[t]{0.485\linewidth}
+    \includegraphics[width=\linewidth]{figures/dot_runtime.pdf}
+    \caption{DOT normalized runtime (B=32).}
+    \label{fig:dot-runtime}
+  \end{subfigure}\hspace{0.02\linewidth}
+  \begin{subfigure}[t]{0.485\linewidth}
+    \includegraphics[width=\linewidth]{figures/dot_throughput.pdf}
+    \caption{DOT throughput (B=32).}
+    \label{fig:dot-throughput}
+  \end{subfigure}
+
+  \vspace{-4pt}
+  \begin{subfigure}[t]{0.485\linewidth}
+    \includegraphics[width=\linewidth]{figures/gemv_runtime.pdf}
+    \caption{MatVec normalized runtime (B=32).}
+    \label{fig:gemv-runtime}
+  \end{subfigure}\hspace{0.02\linewidth}
+  \begin{subfigure}[t]{0.485\linewidth}
+    \includegraphics[width=\linewidth]{figures/gemv_throughput.pdf}
+    \caption{MatVec throughput (B=32).}
+    \label{fig:gemv-throughput}
+  \end{subfigure}
+  \caption{DOT and MatVec performance on GH200 for $B=32$ across problem sizes,
+  compared against FP32 cuBLAS baseline (dashed). Violin plots show distributions
+  across repetitions.}
+  \label{fig:perf-overview}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cg_runtime.pdf}
+  \caption{CG runtime per iteration on GH200 ($N=1024$). Violin plots show
+  distributions across repetitions; dashed lines indicate the mean.}
+  \label{fig:cg-runtime}
+\end{figure}
+
+
+\mypar{Performance DOT}
+Figures~\ref{fig:dot-runtime} and \ref{fig:dot-throughput} show how the DOT
+kernels scale with $N$ at fixed $B=32$. We report performance for $B=32$ only;
+across the tested block sizes, we observed no material change in runtime/throughput
+trends. All variants improve with problem size, consistent with fixed
+launch/dispatch overheads at small $N$. The vectorized kernel exhibits the
+strongest scaling and approaches the bandwidth limit at large $N$, indicating
+that its FP8 pack loads and warp-level reduction largely remove conversion and
+metadata overheads. At the largest $N$, the vectorized kernel reaches up to a
+4.2$\times$ speedup over the FP32 cuBLAS baseline, matching the expectation
+that reduced-precision storage lowers memory traffic enough to amortize the
+extra conversion and scale-bias arithmetic and improve both throughput and
+runtime. The manual and balanced
+kernels scale well but remain
+further from the bandwidth bound, consistent with extra per-element work
+and scale/bias traffic.
+
+\mypar{Performance MatVec}
+Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-throughput} report MatVec runtime and throughput
+for $B=32$ over matrix sizes $N \times N$, using the same kernel set as DOT. We report
+performance for $B=32$ only; across the tested block sizes, we observed no material change
+in runtime/throughput trends. \\
 TODO: summarize results and key observations here.
 
-\mypar{MatVec}
-Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-bandwidth} report MatVec runtime and bandwidth
-for block sizes $B \in \{32,64,128\}$  over matrix sizes $N \times N$, using the same kernel
-set as DOT. \\
-TODO: summarize results and key observations here.
-
-\mypar{CG}
+\mypar{Performance CG}
 We compare the FP8 BFP implementation against the FP32 cuBLAS baseline. We report per-iteration
-time and iteration counts to separate kernel performance from convergence behavior, which will
-be analyzed in the accuracy section. Figures~\ref{fig:cg-runtime} and \ref{fig:cg-iterations}
-... \\
+time to separate kernel performance from convergence behavior, which will be analyzed in the
+accuracy section. Figure~\ref{fig:cg-runtime} reports the runtime per iteration. \\
 TODO: summarize results and key observations here.
 
-
-% Section still needed?
-% \mypar{Accuracy}
-% For the accuracy case study, we first quantify pure quantization distortion
-% (FP32 $\rightarrow$ FP8 $\rightarrow$ FP32), then report operator-level errors
-% for DOT and GEMV, and finally solver-level accuracy for CG.
-% Accuracy is reported as relative error with respect to FP32 baselines.
-
-\mypar{Quantization Accuracy}
+\mypar{Accuracy Quantization}
 Figures~\ref{fig:q-err} and \ref{fig:q-dist} show the reconstruction error of a vector 
 after quantization, i.e., the difference between the original vector and its reconstruction: 
 \[
@@ -402,14 +449,27 @@ Results are presented for multiple block sizes $B$, quantization policies, and i
 with error summarized using the median and interquartile range (IQR). \\
 TODO: summarize results and key observations here.\\
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/dot_accuracy.pdf}
+  \caption{DOT relative error for Uniform$(0,1)$ inputs.}
+  \label{fig:dot-acc}
+\end{figure}
+
 \mypar{Accuracy DOT}
-Figure~\ref{fig:dot-acc} reports the relative error of the solution of the quantized problem $s$ compared
-to the reference solution $s_{\mathrm{ref}}$. The reference solution is computed purely in FP32:
+Figure~\ref{fig:dot-acc} reports the relative error of the solution of the quantized
+problem $s$ compared to the FP32 reference $s_{\mathrm{ref}}$ for Uniform$(0,1)$ inputs
+at $B \in \{32,128\}$ and $N \in \{2^{10},2^{14},2^{18},2^{22}\}$. For compactness
+we show Uniform$(0,1)$; LinSpace$(0,N)$ exhibits the same qualitative trend (not shown).
+The reference solution is computed purely in FP32:
 \[
 s = \langle BFP(\mathbf{x}), BFP({\mathbf{y}}) \rangle, \quad
 s_{\mathrm{ref}} = \langle \mathbf{x}, \mathbf{y} \rangle
 \]
-TODO: summarize results and key observations here.
+Relative error decreases with $N$ for both block sizes, reflecting that the dot-product
+magnitude grows with $N$ faster than the accumulated quantization noise. The larger block
+size shows slightly higher median error across all $N$, consistent with coarser shared
+scaling.
 
 
 \mypar{Accuracy MatVec}

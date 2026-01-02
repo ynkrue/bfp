@@ -1,5 +1,16 @@
 \relax 
 \providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyperFirstAtBeginDocument{\AtBeginDocument}
+\HyperFirstAtBeginDocument{\ifx\hyper@anchor\@undefined
+\global\let\oldnewlabel\newlabel
+\gdef\newlabel#1#2{\newlabelxx{#1}#2}
+\gdef\newlabelxx#1#2#3#4#5#6{\oldnewlabel{#1}{{#2}{#3}}}
+\AtEndDocument{\ifx\hyper@anchor\@undefined
+\let\newlabel\oldnewlabel
+\fi}
+\fi}
+\global\let\hyper@last\relax 
+\gdef\HyperFirstAtBeginDocument#1{#1}
 \providecommand\HyField@AuxAddToFields[1]{}
 \providecommand\HyField@AuxAddToCoFields[2]{}
 \citation{OCPMX}
@@ -21,16 +32,32 @@
 \citation{GoogleBench}
 \@writefile{toc}{\contentsline {section}{\numberline {4} Experimental Setup}{3}{section.4}\protected@file@percent }
 \newlabel{sec:exp}{{4}{3}{Experimental Setup}{section.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5} Results}{4}{section.5}\protected@file@percent }
+\newlabel{sec:results}{{5}{4}{Results}{section.5}{}}
 \bibstyle{IEEEbib}
 \bibdata{bibl_conf}
 \bibcite{OCPMX}{1}
 \bibcite{CUDAMathAPI}{2}
 \bibcite{Cao2023MixedPrecision}{3}
-\bibcite{GH200_Datasheet}{4}
-\bibcite{GoogleBench}{5}
-\@writefile{toc}{\contentsline {section}{\numberline {5} Results}{4}{section.5}\protected@file@percent }
-\newlabel{sec:results}{{5}{4}{Results}{section.5}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6} Conclusion}{4}{section.6}\protected@file@percent }
-\newlabel{sec:conclusion}{{6}{4}{Conclusion}{section.6}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {7} References}{4}{section.7}\protected@file@percent }
-\gdef \@abspage@last{5}
+\bibcite{IEEE754}{4}
+\bibcite{GH200_Datasheet}{5}
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:dot-runtime}{{1a}{5}{DOT normalized runtime (B=32).\relax }{figure.caption.1}{}}
+\newlabel{sub@fig:dot-runtime}{{a}{5}{DOT normalized runtime (B=32).\relax }{figure.caption.1}{}}
+\newlabel{fig:dot-throughput}{{1b}{5}{DOT throughput (B=32).\relax }{figure.caption.1}{}}
+\newlabel{sub@fig:dot-throughput}{{b}{5}{DOT throughput (B=32).\relax }{figure.caption.1}{}}
+\newlabel{fig:gemv-runtime}{{1c}{5}{MatVec normalized runtime (B=32).\relax }{figure.caption.1}{}}
+\newlabel{sub@fig:gemv-runtime}{{c}{5}{MatVec normalized runtime (B=32).\relax }{figure.caption.1}{}}
+\newlabel{fig:gemv-throughput}{{1d}{5}{MatVec throughput (B=32).\relax }{figure.caption.1}{}}
+\newlabel{sub@fig:gemv-throughput}{{d}{5}{MatVec throughput (B=32).\relax }{figure.caption.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces DOT and MatVec performance on GH200 for $B=32$ across problem sizes, compared against FP32 cuBLAS baseline (dashed). Violin plots show distributions across repetitions.\relax }}{5}{figure.caption.1}\protected@file@percent }
+\newlabel{fig:perf-overview}{{1}{5}{DOT and MatVec performance on GH200 for $B=32$ across problem sizes, compared against FP32 cuBLAS baseline (dashed). Violin plots show distributions across repetitions.\relax }{figure.caption.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces CG runtime per iteration on GH200 ($N=1024$). Violin plots show distributions across repetitions; dashed lines indicate the mean.\relax }}{5}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:cg-runtime}{{2}{5}{CG runtime per iteration on GH200 ($N=1024$). Violin plots show distributions across repetitions; dashed lines indicate the mean.\relax }{figure.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6} Conclusion}{5}{section.6}\protected@file@percent }
+\newlabel{sec:conclusion}{{6}{5}{Conclusion}{section.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces DOT relative error for Uniform$(0,1)$ inputs.\relax }}{5}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:dot-acc}{{3}{5}{DOT relative error for Uniform$(0,1)$ inputs.\relax }{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7} References}{5}{section.7}\protected@file@percent }
+\bibcite{GoogleBench}{6}
+\gdef \@abspage@last{6}

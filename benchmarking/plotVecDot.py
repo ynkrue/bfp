@@ -7,6 +7,13 @@ import numpy as np
 json_path = "output/outVecDot.json"
 baseline_line_name = "FP32_CuBlas"
 
+# axis font sizes
+AXIS_LABEL_SIZE = 24
+TICK_LABEL_SIZE = 14
+LEGEND_FONT_SIZE = 16
+TITLE_SIZE = 20
+LINE_WIDTH = 3.2
+
 # ---------- helper functions ----------
 def time_unit_to_seconds(unit: str) -> float:
     return {"ns":1e-9, "us":1e-6, "ms":1e-3, "s":1.0}.get(unit.lower(), 1.0)
@@ -34,6 +41,12 @@ def human_readable_size(n):
         if n >= div:
             return f"{n//div}{unit}"
     return str(n)
+
+def select_xticks(values, max_ticks=7):
+    if len(values) <= max_ticks:
+        return values
+    step = int(np.ceil(len(values) / max_ticks))
+    return values[::step]
 
 # ---------- containers ----------
 # data[op][B][line][N] -> list
@@ -110,7 +123,8 @@ line_to_color = {l: cmap(i % 10) for i, l in enumerate(all_line_names)}
 BW_LIMIT = 4e12  # bytes/s
 BW_LIMIT_NORM_RUNTIME = 2 / BW_LIMIT * 1e12  # ps / N (FP8)
 def plot_violin(data_dict, baseline_dict, ylabel, suffix,
-                log_x=True, log_y=True, show_bw_limit=False):
+                log_x=True, log_y=True, show_bw_limit=False,
+                legend_loc="upper right"):
 
     for op_type, b_groups in data_dict.items():
         for b, lines in b_groups.items():
@@ -125,14 +139,14 @@ def plot_violin(data_dict, baseline_dict, ylabel, suffix,
                 vals = [n_dict[n] for n in n_keys]
 
                 vp = plt.violinplot(vals, positions=n_keys,
-                                    widths=np.array(n_keys)*0.05,
+                                    widths=np.array(n_keys)*0.12,
                                     showmeans=True, showextrema=False)
                 for pc in vp["bodies"]:
                     pc.set_color("black")
                     pc.set_alpha(0.6)
 
                 plt.plot(n_keys, [np.mean(n_dict[n]) for n in n_keys],
-                         "k--", alpha=0.4)
+                         "k--", alpha=0.6, linewidth=LINE_WIDTH)
 
             # others
             for line, n_dict in lines.items():
@@ -141,14 +155,14 @@ def plot_violin(data_dict, baseline_dict, ylabel, suffix,
                 color = line_to_color[line]
 
                 vp = plt.violinplot(vals, positions=n_keys,
-                                    widths=np.array(n_keys)*0.05,
+                                    widths=np.array(n_keys)*0.12,
                                     showmeans=True, showextrema=False)
                 for pc in vp["bodies"]:
                     pc.set_color(color)
                     pc.set_alpha(0.6)
 
                 plt.plot(n_keys, [np.mean(n_dict[n]) for n in n_keys],
-                         color=color, alpha=0.4)
+                         color=color, alpha=0.6, linewidth=LINE_WIDTH)
 
 
             all_ns = sorted({n for l in lines.values() for n in l})
@@ -165,7 +179,7 @@ def plot_violin(data_dict, baseline_dict, ylabel, suffix,
                     all_ns,
                     [bw_limit_ps_per_n] * len(all_ns),
                     "r:",
-                    linewidth=2,
+                    linewidth=LINE_WIDTH,
                     label=f"BW limit FP8 (4 TB/s, B={block_size})"
                 )
                 
@@ -179,7 +193,7 @@ def plot_violin(data_dict, baseline_dict, ylabel, suffix,
             for l,c in line_to_color.items():
                 handles.append(plt.Line2D([0],[0],color=c,lw=6,label=l))
 
-            plt.legend(handles=handles, bbox_to_anchor=(1.05,1), loc="upper left")
+            plt.legend(handles=handles, loc=legend_loc, fontsize=LEGEND_FONT_SIZE)
 
             if log_x:
                 plt.xscale("log", base=2)
@@ -192,14 +206,19 @@ def plot_violin(data_dict, baseline_dict, ylabel, suffix,
 
 
             ax = plt.gca()
-            ax.set_xticks(all_n)
-            ax.set_xticklabels([human_readable_size(n) for n in all_n])
+            xticks = select_xticks(all_n)
+            ax.set_xticks(xticks)
+            ax.set_xticklabels([human_readable_size(n) for n in xticks])
             ax.yaxis.set_major_formatter(ScalarFormatter())
 
-            plt.xlabel("Vector size N")
-            plt.ylabel(ylabel)
-            plt.title(f"Vector Dot Product ({b})")
-            plt.grid(True, which="both", ls="--", alpha=0.4)
+            plt.title(
+                r"$\bf{BFP\ vector\ dot\ product\ on\ GH200}$"
+                f"\n{ylabel} vs. vector size N",
+                fontsize=TITLE_SIZE,
+                loc="left"
+            )
+            plt.grid(True, which="both", ls="--", alpha=0.25, linewidth=0.6)
+            ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
 
             plt.tight_layout()
             plt.savefig(f"{op_type}_{suffix}_{b}.svg", bbox_inches="tight")
@@ -213,7 +232,8 @@ plot_violin(
     "normalized_runtime",
     log_x=True,
     log_y=True,
-    show_bw_limit=True
+    show_bw_limit=True,
+    legend_loc="upper right"
 )
 
 plot_violin(
@@ -222,5 +242,6 @@ plot_violin(
     "Effective Throughput (2·N / time) [TFLOP/s]",
     "throughput",
     log_x=True,
-    log_y=False
+    log_y=False,
+    legend_loc="upper left"
 )

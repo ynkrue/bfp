@@ -1,6 +1,6 @@
 import json
 import matplotlib.pyplot as plt
-from collections import defaultdict, Counter
+from collections import defaultdict
 import numpy as np
 from matplotlib.ticker import LogLocator, ScalarFormatter
 
@@ -9,6 +9,13 @@ from matplotlib.ticker import LogLocator, ScalarFormatter
 # ==============================
 json_path = "output/outConjGrad.json"
 baseline_line_name = "FP32_CuBlas"   # optional baseline
+
+# styling
+TITLE_SIZE = 20
+AXIS_LABEL_SIZE = 24
+TICK_LABEL_SIZE = 13
+LEGEND_FONT_SIZE = 14
+LINE_WIDTH = 3.2
 
 # ==============================
 # Helper functions
@@ -116,6 +123,7 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
 
             if 'cmeans' in vp and vp['cmeans'] is not None:
                 vp['cmeans'].set_color('black')
+                vp['cmeans'].set_linewidth(LINE_WIDTH)
 
             x_pos += 0.3
 
@@ -161,6 +169,8 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
     # Legend for block sizes
     handles = []
     for b, color in block_to_color.items():
+        if b == "B_UNKNOWN":
+            continue
         label = "No blocks" if b == "B_UNKNOWN" else b
         handles.append(plt.Line2D([0], [0], color=color, lw=6, label=label))
 
@@ -176,19 +186,41 @@ def plot_cg_runtime_by_type(data_runtime, filename="cg_runtime_by_type.svg"):
 
 
 # ==============================
-# Generate plots
+# Convert to runtime per iteration
 # ==============================
-plot_cg_runtime_by_type(data_runtime)
+data_runtime_per_iter = defaultdict(lambda: defaultdict(list))
+for entry in benchmarks:
+    name = entry.get("name", "")
+    if "ConjugateGradient" not in name or entry.get("run_type") != "iteration":
+        continue
 
-def plot_cg_iters_by_type(data_runtime, filename="cg_iters_by_type.svg"):
-    plt.figure(figsize=(16, 8))
-    plt.rcParams.update({'font.size': 18})
+    cg_iters = entry.get("CG_iters")
+    if cg_iters in (None, 0):
+        continue
+
+    line_name = extract_line_name(name)
+    b = extract_b_from_name(name)
+
+    runtime_s = entry["real_time"] * time_unit_to_seconds(
+        entry.get("time_unit", "ns")
+    )
+    runtime_ms = runtime_s * 1e3
+    runtime_per_iter_ms = runtime_ms / cg_iters
+
+    data_runtime_per_iter[b][line_name].append(runtime_per_iter_ms)
+
+# ==============================
+# Generate plot
+# ==============================
+def plot_cg_runtime_per_iter(data_runtime, filename="cg_runtime_per_iter.svg"):
+    plt.figure(figsize=(12, 6))
 
     x_pos = 1
     group_centers = []
     group_labels = []
 
     all_block_sizes = sorted(data_runtime.keys())
+
     excluded = {"Hybrid_CUDA_Vectorized"}
     all_line_names = sorted(set(
         ln
@@ -197,8 +229,6 @@ def plot_cg_iters_by_type(data_runtime, filename="cg_iters_by_type.svg"):
         if ln not in excluded
     ))
 
-    max_width = 0.25  # max horizontal width of the "violin"
-
     for line_name in all_line_names:
         start_x = x_pos
 
@@ -206,59 +236,67 @@ def plot_cg_iters_by_type(data_runtime, filename="cg_iters_by_type.svg"):
             if line_name not in data_runtime[b]:
                 continue
 
-            # Collect CG iters for this line_name + block size
-            cg_iters = [
-                round(entry["CG_iters"])
-                for entry in benchmarks
-                if "ConjugateGradient" in entry["name"] and entry.get("run_type") == "iteration"
-                and extract_line_name(entry["name"]) == line_name
-                and extract_b_from_name(entry["name"]) == b
-            ]
+            runtimes = data_runtime[b][line_name]
 
-            if not cg_iters:
-                continue
+            vp = plt.violinplot(
+                [runtimes],
+                positions=[x_pos],
+                widths=0.2,
+                showmeans=True,
+                showextrema=False
+            )
 
-            # Count occurrences of each discrete value
-            counts = Counter(cg_iters)
-            max_count = max(counts.values())
+            color = "black" if line_name == baseline_line_name else block_to_color[b]
+            for pc in vp["bodies"]:
+                pc.set_facecolor(color)
+                pc.set_edgecolor(color)
+                pc.set_alpha(0.7)
 
-            for val, count in counts.items():
-                # Width proportional to count
-                width = max_width * count / 30
-                plt.hlines(
-                    y=val,
-                    xmin=x_pos - width / 2,
-                    xmax=x_pos + width / 2,
-                    color="black" if line_name == baseline_line_name else block_to_color[b],
-                    alpha=0.7,
-                    linewidth=40
-                )
+            if 'cmeans' in vp and vp['cmeans'] is not None:
+                vp['cmeans'].set_color('black')
 
-            x_pos += 0.3  # spacing between block sizes
+            x_pos += 0.3
 
         end_x = x_pos - 0.3
         mid_x = (start_x + end_x) / 2
         group_centers.append(mid_x)
         group_labels.append(line_name)
 
-    plt.xticks(group_centers, group_labels, rotation=0, fontsize=18)
-    plt.ylabel("CG Iterations per Solve", fontsize=18)
-    plt.title("Conjugate Gradient Iterations (Discrete Violin Plot)", fontsize=18)
+    plt.xticks(group_centers, group_labels, rotation=0, fontsize=TICK_LABEL_SIZE)
+    plt.title(
+        r"$\bf{BFP\ CG\ runtime\ per\ iteration\ on\ GH200}$"
+        "\nRuntime per iteration [ms] vs. kernel",
+        fontsize=TITLE_SIZE,
+        loc="left"
+    )
 
-    # Legend for block sizes
+    ax = plt.gca()
+    ax.set_yscale("log")
+
+    ax.yaxis.set_major_locator(LogLocator(base=10))
+    ax.yaxis.set_major_formatter(ScalarFormatter())
+    ax.yaxis.set_minor_locator(LogLocator(base=10, subs=np.arange(2, 10) * 0.1))
+
+    ax.grid(True, which="major", axis="y", linestyle="--", linewidth=0.6, alpha=0.25)
+    ax.grid(True, which="minor", axis="y", linestyle="--", linewidth=0.5, alpha=0.2)
+
+    ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
+    ax.tick_params(axis="y", which="major", length=6, width=1.0)
+    ax.tick_params(axis="y", which="minor", length=4, width=0.8)
+
     handles = []
     for b, color in block_to_color.items():
+        if b == "B_UNKNOWN":
+            continue
         label = "No blocks" if b == "B_UNKNOWN" else b
         handles.append(plt.Line2D([0], [0], color=color, lw=6, label=label))
 
-    plt.legend(handles=handles, title="Block Size",
-               bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=18, title_fontsize=18)
+    plt.legend(handles=handles, loc="upper right", fontsize=LEGEND_FONT_SIZE)
 
-    plt.grid(True, axis="y", linestyle="--", alpha=0.4)
+    plt.grid(True, axis="y", linestyle="--", alpha=0.25, linewidth=0.6)
     plt.tight_layout()
     plt.savefig(filename, bbox_inches="tight")
     plt.close()
 
-    
-plot_cg_iters_by_type(data_runtime)
 
+plot_cg_runtime_per_iter(data_runtime_per_iter)
