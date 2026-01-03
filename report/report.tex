@@ -430,8 +430,19 @@ and scale/bias traffic.
 Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-throughput} report MatVec runtime and throughput
 for $B=32$ over matrix sizes $N \times N$, using the same kernel set as DOT. We report
 performance for $B=32$ only; across the tested block sizes, we observed no material change
-in runtime/throughput trends. \\
-TODO: summarize results and key observations here.
+in runtime/throughput trends for all but the manual kernel. Similar to DOT, at low matrix sizes 
+all kernels suffer from launch/dispatch overheads and low SM occupancy. Past $N=16k$, the manual 
+kernel starts deteriorating, as the the number of atomic adds required for accumulation exceeds
+the available parallelism. This effect is less pronounced for larger block sizes, as the number
+of atomic scales with $O(1/B)$ for fixed $N$ in the manual kernel. The balanced kernel removes 
+this dependence on $B$ and thus stabilizes performance by not exceeding the rate of atomic adds 
+the hardware can sustain. The vectorized kernel again exhibits the strongest scaling, but does not
+effectively reach the bandwidth limit like in the DOT case. For middeling $N$ the main issue is that
+the kernel cannot fully mask the latency of global memory accesses. At larger $N$, the issue is mostly 
+that the Load Store Unit (LSU) cannot cope with the number of issued load instructions. (Note that the bottleneck
+is hardware-specific). Different prefetching schemes were evaluated, but none are mature enough to be 
+included in this report. The speedup over the FP32 cuBLAS baseline is however still significant, consistent
+with the DOT case. 
 
 \mypar{Performance CG}
 We compare the FP8 BFP implementation against the FP32 cuBLAS baseline. We report per-iteration
