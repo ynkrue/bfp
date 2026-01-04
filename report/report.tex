@@ -93,7 +93,6 @@ including iterative numerical methods and large-scale machine learning
 workloads, full FP32 accuracy is not required throughout the computation.
 Trading controlled reductions in numerical accuracy for lower memory traffic
 can therefore substantially increase effective throughput.
-
 In practice this can be achieved by employing lower-precision formats such as
 FP16, Bfloat16, or FP8. While these formats substantially reduce memory
 traffic, the smaller exponent and mantissa significantly limit dynamic range
@@ -135,13 +134,13 @@ length of exponent and mantissa for different lengths. If the number of bits in
 the mantissa and exponent is not specifically stated, the standard from the
 IEEE~754 is assumed.
 In this work we use the FP8 E4M3 format, which represents a value using 8 bits:
-1 sign bit, 4 exponent bits, and 3 mantissa bits. FP8 E4M3 is not specified by
-the IEEE~754. It supports both normalised and subnormal values. Because of the
-limited number of representable values, exceptions are handled different than
-in IEEE~754. In FP8, only the value (\texttt{0bS111 1111}) represents $\pm \NaN$
+1 sign bit, 4 exponent bits, and 3 mantissa bits. It supports both normalised and
+subnormal values. FP8 E4M3 is not specified by
+the IEEE~754, and handles exceptions are handled differently.
+In FP8, only the value (\texttt{0bS111 1111}) represents $\pm \NaN$
 (Not a Number). When casting to FP8, every overflow or infinity is mapped to
 $\NaN$. The largest values representable in FP8 E4M3 are $\pm 448$, while those
-closest to Zero are $\pm 2^{-9}$. \\
+closest to Zero are $\pm 2^{-9}$. 
 
 \mypar{Block floating point model}
 A tensor is partitioned into blocks of size $B$. For block $b$ and element
@@ -159,11 +158,7 @@ version $\mathbf{x}_{\mathrm{rec}}$ by
 \[
 \mathbf{x}_{\mathrm{q}} = BFP(\mathbf{x}), \quad \mathbf{x}_{\mathrm{rec}} = REC(\mathbf{x}_{\mathrm{q}}) = REC(BFP(\mathbf{x})).
 \]
-This notation naturally extends to matrices. By construction, the reconstruction approximates the original vector:
-\[
-\mathbf{x}_{\mathrm{rec}} \approxeq \mathbf{x}.
-\]
-
+This notation naturally extends to matrices.
 
 
 \mypar{Quantization policies}
@@ -186,12 +181,10 @@ y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i} - t_b}{s_b}\right).
 \]
 
 \mypar{Storage footprint}
-Let $B$ denote the number of elements per block. FP32 storage uses 4 bytes per
+FP32 storage uses 4 bytes per
 element. BFP with FP8 elements and FP32 scale/bias stores 1 byte per element
 plus 8 bytes per block, i.e., $1 + 8/B$ bytes per element. This defines the
-ideal data-movement reduction upper bound; conversion and kernel overheads are
-addressed in later sections.
-
+ideal data-movement bound for solving a problem of a given size.
 
 
 \mypar{FP8 support on modern GPU}
@@ -201,7 +194,6 @@ casting of FP8 data, but are only able to perform calculation in specialised
 Tensor Cores. In the Hopper architecture blocks have a size of 128, while the
 Blackwell architecture also allows blocks of size 32 in accordance with the OCP
 MX specification. Neither hardware supports block-level bias in Tensor Cores.
-
 In contrast, CUDA cores do not have native support for casting and calculating
 with FP8. Calculation between multiple FP8 values must instead be performed by
 casting to FP16 or FP32, using the native calculation capabilities of that
@@ -209,10 +201,7 @@ format, before casting back to FP8. Optimised functions for casting are
 available in the CUDA Math API. ~\cite{CUDAMathAPI}
 
 \section{Implementation}\label{sec:yourmethod}
-This section describes the BFP tensor implementation, the implemented
-quantization policies and the block-layout assumptions used by our kernels.
-It also states which parameters are fixed and which varied in the experiments.
-In the whole implementation the elements are saved in FP8 (E4M3), while the
+In the whole implementation, the elements are saved in FP8 (E4M3), while the
 scale and bias are saved in IEEE FP32. Calculations are executed using FP32. It
 is assumed that vector/matrix sizes are multiples of the block size $B$ and $B
 \in \{2,4,8,16,32,64,128,256\}$. We vary block size $B$, kernel variant, and
@@ -224,7 +213,7 @@ The implementation follows a scalar-to-kernel stack with explicit data represent
 boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
 and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \linebreak
 \texttt{PackedE4M3}.
-On the CUDA path, the device kernels cast to \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised operations.
+On CUDA, the device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised operations.
 The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
 and produces FP8 elements.
 
@@ -232,18 +221,17 @@ The storage layer separates payload and metadata.\linebreak
 \texttt{BlockVector} and \texttt{BlockMatrix}
 own three contiguous arrays: elements, scales and biases, through \texttt{Memory<T>}, which handles
 allocation, ownership, aliasing and host/device placement explicitly. 
-BlockMatrix stores the elements withing a 2D-blocks of size $B \times B$
-contiguously in column-major order, with blocks being in row-major order. This
+BlockMatrix stores the elements within a 2D-block of size $B \times B$
+contiguously in column-major order, with blocks themselves being in row-major order. This
 layout is chosen to assist data-locality when computing on GPU.
 
-Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by
-\texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS baselines),
+Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by a configureable \texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS baselines),
 while the device path selects CUDA implementations or cuBLAS baselines, allowing identical
-tensor abstractions to be evaluated across backends.
+tensor abstractions across different backends.
 
 
 \mypar{Kernel Types}
-We provide multiple kernel families for DOT and MatVec to isolate algorithmic and
+We provide multiple kernel variants for DOT and MatVec to isolate algorithmic and
 implementation effects. On GPU, we use cuBLAS as a FP32 baseline
 and provide three custom CUDA variants: manual assigns one element per thread with
 straightforward loads and conversions.
@@ -253,28 +241,22 @@ FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to r
 conversion overhead and improve memory coalescing and performs
 warp-level reductions while accumulating in FP32. DOT and MatVec kernels use persistent
 scratch buffers to avoid per-call device allocations.
-There are also CPU versions of the kernels available, which use the custom data type
-\texttt{PackedE4M3} to implement vectorised casting with AVX2 instructions. For additional
-parallelisation OpenMP was used where applicable. A baseline of calculations in FP32
-using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
+There are also CPU versions of the kernels available, which use AVX2 instructions and OpenMP. A baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
 
 \mypar{Quantization}
-On CPU, quantization is implemented in \texttt{Quantizer<Policy>} templates
-specialized by policy and block size. The code walks blocks, computes block statistics
-(min/max or sums), derives scale/bias, then writes FP8 elements via \texttt{nearbyint}.
-AVX2 specializations load 8 floats per vector register, perform vectorized reductions
-(min/max or sum-of-squares), and use \texttt{\_mm256\_round\_ps} with FMA to apply scale/bias
-efficiently. OpenMP parallelizes over blocks.
-
-On GPU, encode/decode is handled by specialized CUDA kernels.
-Each warp processes one block, uses warp-level reductions to compute statistics, writes a
+Encode/decode are handled by specialized CUDA kernels on the GPU.
+Each warp processes one BFP-block, uses warp-level reductions to compute statistics, writes a
 single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_nv\_fp8\_e4m3}
-\cite{CUDAMathAPI} using the computed scale/bias. Decoding is fused into DOT/MatVec kernels
-to avoid intermediate allocations, or in a standalone decode kernel for FP32 results.
+\cite{CUDAMathAPI} using the computed scale and bias. Decoding is fused into DOT/MatVec kernels
+to avoid intermediate allocations.
+
+On CPU, quantization is implemented in templated \linebreak\texttt{Quantizer<Policy>},
+specialized by policy and block size. AVX2 specializations exist, allowing the efficient use
+of vectorization if available on the hardware. OpenMP is used to parallelize over blocks.
 
 \mypar{Conjugate Gradient}
-Using the implemented functionality, a conjugate gradient (CG) method was developed
-for performance and accuracy evaluation. CG is used to solve a system of linear
+A conjugate gradient (CG) method was implemented for performance and accuracy evaluation.
+CG is used to solve a system of linear
 equations $\mathbf{A}\mathbf{x}=\mathbf{b}$, where $\mathbf{A}$ is symmetric and
 positive definite, using an iterative procedure that avoids an explicit matrix
 inversion. In the simple variant implemented in this work, each iteration consists
@@ -307,54 +289,40 @@ measurement overhead. The number of iterations required to obtain a statisticall
 stable result for each repetition is dynamically determined using Google Benchmark~\cite{GoogleBench},  which was also used for making the time meassurements.
 
 \mypar{Error measures}
-To enable a meaningful comparison of errors across different initializations, we use the
-relative $L_2$ error to measure differences between vectors and the relative scalar error
-to measure differences between scalar quantities. These metrics normalize the absolute
-error by the magnitude of the reference solution.
-
+We use the relative $L_2$ error for vectors and the relative scalar error for scalars,
+defined as
 \[
-\text{Relative } L_2 \text{ Error} =
 \frac{\lVert \mathbf{x} - \mathbf{x}_{\mathrm{ref}} \rVert_2}
-     {\lVert \mathbf{x}_{\mathrm{ref}} \rVert_2}
-\]
-
-\[
-\text{Relative Scalar Error} =
-\frac{\left| s - s_{\mathrm{ref}} \right|}
-     {\left| s_{\mathrm{ref}} \right|}
+     {\lVert \mathbf{x}_{\mathrm{ref}} \rVert_2} \qquad \text{and}
+\qquad
+\frac{|s - s_{\mathrm{ref}}|}{|s_{\mathrm{ref}}|}.
 \]
 
 \mypar{Effective throughput}
-We define the effective throughput as the FP32-equivalent floating-point
-operation rate required to perform the same mathematical operation without
-type casting. For a dot product of length $N$, this corresponds to $2N$
-floating-point operations. The effective throughput is defined as
+Effective throughput is defined as the FP32-equivalent floating-point operation rate:
 \[
-\text{Throughput}_{\mathrm{eff}}^{\mathrm{dot}} = \frac{2N}{T},
+\text{Throughput}_{\mathrm{eff}} =
+\begin{cases}
+\frac{2N}{T}, & \text{dot product},\\[4pt]
+\frac{2N^2}{T}, & \text{matrix--vector multiplication},
+\end{cases}
 \]
-where $T$ is the measured wall-clock execution time.
-Analogously, for a matrix--vector multiplication with an $N \times N$ matrix,
-the effective throughput is defined as
-\[
-\text{Throughput}_{\mathrm{eff}}^{\mathrm{mv}} = \frac{2N^2}{T}.
-\]
-Auxiliary work such as scale/bias handling and format conversion is not counted
-as additional FLOPs, the metric reflects the reference FP32 math only.
+where $T$ denotes the measured wall-clock execution time. Additional work such as conversion from FP8 to FP32 or bias/scale handling is not counted.
 
-\mypar{Normalized Runtime}
-To allow comparison across different problem sizes, we define the normalized runtime as the
-wall-clock time per basic computational unit. Specifically, for a dot product of length $N$:
+
+\mypar{Normalized runtime}
+To compare performance across problem sizes, we define the normalized runtime as the
+wall-clock time per basic computational unit, while assuming the matrix to be square:
 \[
-t_{\mathrm{dot}} = \frac{T}{N},
+t_{\mathrm{norm}} =
+\begin{cases}
+\frac{T}{N}, & \text{dot product},\\[4pt]
+\frac{T}{N^2}, & \text{matrix--vector multiplication},
+\end{cases}
 \]
-and for a matrix--vector multiplication with an $N \times N$ matrix:
-\[
-t_{\mathrm{mv}} = \frac{T}{N^2},
-\]
-where $T$ is the measured wall-clock execution time.  
-This metric can also incorporate memory-bandwidth limitations: dividing the total data
-movement per element (including payload and metadata) by the peak possible memory bandwidth
-yields a lower bound on the normalized runtime imposed by memory transfer.
+where $T$ denotes the measured wall-clock execution time.
+This metric also allows expressing memory-bandwidth limits: dividing the memory footprint by the peak achievable memory
+bandwidth yields a lower bound on $t_{\mathrm{norm}}$ imposed by memory transfers.
 
 \section{Results}\label{sec:results}
 This section reports DOT, MatVec, and CG performance and accuracy using the 
