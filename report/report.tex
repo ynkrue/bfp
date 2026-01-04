@@ -131,20 +131,13 @@ overview of the support for low-precision formats on modern GPUs.
 \mypar{Floating point numbers}
 A floating point number represents a real value using a sign, an exponent, and
 a mantissa. For a given floating point format with $e$ exponent bits and $m$
-mantissa bits, a normalised value is computed as
+mantissa bits, a normal value is computed as
 \[
 x = (-1)^s \cdot 2^{E - \text{bias}} \cdot \left(1 + \sum_{k=1}^{m} b_k 2^{-k}\right),
 \]
 where $s$ is the sign bit, $E$ is the encoded exponent, $\text{bias} =
-2^{e-1}-1$ is the exponent bias, and $b_k$ are the mantissa bits. Small values,
-when the encoded exponent is zero, are represented using subnormal numbers. In
-this case, the leading mantissa bit is not implicit and the value is computed
-as
-\[
-x = (-1)^s \cdot 2^{1-\text{bias}} \cdot \left(\sum_{k=1}^{m} b_k 2^{-k}\right),
-\]
-allowing the representation of smaller values. The IEEE~754 \cite{IEEE754}
-specifies technical details on rounding, exception handling and the specific
+2^{e-1}-1$ is the exponent bias, and $b_k$ are the mantissa bits. The IEEE~754 \cite{IEEE754}
+specifies technical details on small denormalized numbers, rounding, exception handling and the specific
 length of exponent and mantissa for different lengths. If the number of bits in
 the mantissa and exponent is not specifically stated, the standard from the
 IEEE~754 is assumed.
@@ -167,20 +160,18 @@ x_{b,i} = s_b\,y_{b,i} + t_b,
 where $y_{b,i}$ is the $i$-th element in block $b$ stored in FP8, $s_b$ is the per-block scale, 
 and $t_b$ is the per-block bias~\cite{OCPMX}.
 
-The process of encoding a tensor of FP32 values into block floating point is called \emph{quantization}. 
-We denote a quantized vector by
+The process of encoding a tensor of FP32 values into block floating point is called
+\emph{quantization}. 
+We denote a quantized vector $\mathbf{x}_{\mathrm{q}}$ and its its reconstructed FP32
+version $\mathbf{x}_{\mathrm{rec}}$ by
 \[
-\mathbf{x}_{\mathrm{q}} = BFP(\mathbf{x}),
+\mathbf{x}_{\mathrm{q}} = BFP(\mathbf{x}), \quad \mathbf{x}_{\mathrm{rec}} = REC(\mathbf{x}_{\mathrm{q}}) = REC(BFP(\mathbf{x})).
 \]
-and its reconstructed FP32 version by
-\[
-\mathbf{x}_{\mathrm{rec}} = REC(\mathbf{x}_{\mathrm{q}}) = REC(BFP(\mathbf{x})).
-\]
-By construction, the reconstruction approximates the original vector:
+This notation naturally extends to matrices. By construction, the reconstruction approximates the original vector:
 \[
 \mathbf{x}_{\mathrm{rec}} \approxeq \mathbf{x}.
 \]
-This notation naturally extends to matrices in a block-wise manner.
+
 
 
 \mypar{Quantization policies}
