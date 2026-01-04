@@ -212,7 +212,7 @@ for entry in benchmarks:
 # ==============================
 # Generate plot
 # ==============================
-def plot_cg_runtime_per_iter(data_runtime, filename="cg_runtime_per_iter.svg"):
+def plot_cg_runtime_per_iter(data_runtime, filename="cg_runtime_per_iter.pdf"):
     plt.figure(figsize=(12, 6))
 
     x_pos = 1
@@ -264,7 +264,7 @@ def plot_cg_runtime_per_iter(data_runtime, filename="cg_runtime_per_iter.svg"):
 
     plt.xticks(group_centers, group_labels, rotation=0, fontsize=TICK_LABEL_SIZE)
     plt.title(
-        r"$\bf{BFP\ CG\ runtime\ per\ iteration\ on\ GH200}$"
+        r"$\bf{BFP\ CG\ runtime\ per\ iteration\ on\ GH200,\ Matrix\ Size\ 2048x2048}$"
         "\nRuntime per iteration [ms] vs. kernel",
         fontsize=TITLE_SIZE,
         loc="left"
