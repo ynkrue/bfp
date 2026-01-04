@@ -1,11 +1,12 @@
 #include "bfp/scalar/Float8_E4M3.h"
-#include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
 #include "bfp/utils.h"
 
 #include <gtest/gtest.h>
 #include <vector>
 
 #if BFP_CUDA_ENABLED
+#include "bfp/cu/kernel/FP8_CudaManualKernel_Vectorized.h"
+
 #include <cuda_runtime.h>
 
 namespace

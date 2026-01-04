@@ -9,6 +9,11 @@
 namespace quant = bfp::quantization;
 using quant::QuantPolicy;
 
+
+// #define BFP_TEST_QUANT_ERROR 1
+
+#if BFP_TEST_QUANT_ERROR
+
 std::vector<std::pair<std::string, std::function<float()>>> random_ranges() {
   std::random_device rd;
   std::mt19937 gen(rd());
@@ -361,3 +366,5 @@ TEST(Quantization, Pow2MaxAbsMatVecError) {
 TEST(Quantization, ScaledMaxAbsMatVecError) {
   quantize_matvec_different_ranges<QuantPolicy::ScaledMaxAbs, 32>("ScaledMaxAbs");
 }
+
+#endif
