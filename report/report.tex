@@ -455,7 +455,7 @@ included in this report. The speedup over the FP32 cuBLAS baseline is however st
 with the DOT case. 
 
 \mypar{Performance CG}
-We compare the FP8 BFP implementation against an FP32 cuBLAS baseline. We report the per-iteration runtime to decouple kernel performance from convergence behavior, which is analyzed in the accuracy section. Figure~\ref{fig:cg-runtime} shows the runtime per iteration. It can be observed that the per-iteration runtime of the FP8 BFP implementation is lower than that of the FP32 reference implementation. One reason is the higher throughput utilization, which was also observed in the performance evaluation of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method relies on dot products between relatively small vectors (of size 2048 in the measurement setup). The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together, these effects allow the BFP implementation to achieve an average speedup of approximately 50× compared to the FP32 baseline. Figure~\ref{fig:cg-runtime} also compares different block sizes and shows no notable differences in the average runtime across block sizes.   \\
+We compare the FP8 BFP implementation using vectorized GPU kernels against a FP32 cuBLAS baseline. We report the per-iteration runtime to decouple kernel performance from convergence behavior, which is analyzed in the accuracy section. Figure~\ref{fig:cg-runtime} shows the runtime per iteration. It can be observed that the per-iteration runtime of the FP8 BFP implementation is lower than that of the FP32 reference implementation. One reason is the higher throughput utilization, which was also observed in the performance evaluation of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method relies on dot products between relatively small vectors (of size 2048 in the measurement setup). The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together, these effects allow the BFP implementation to achieve an average speedup of approximately 50× compared to the FP32 baseline. Figure~\ref{fig:cg-runtime} also compares different block sizes and shows no notable differences in the average runtime across block sizes 32 and 128.   \\
 
 \mypar{Accuracy Quantization}
 Figures~\ref{fig:q-err} and \ref{fig:q-dist} show the reconstruction error of a vector 
@@ -470,26 +470,50 @@ TODO: summarize results and key observations here.\\
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/dot_accuracy.pdf}
-  \caption{DOT relative error for Uniform$(0,1)$ inputs.}
+  \caption{DOT relative scalar error for Uniform(0,1) inputs.}
   \label{fig:dot-acc}
+\end{figure}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/dot_accuracyLinSpace.pdf}
+  \caption{DOT relative scalar error for LinSpace(0,N) inputs.}
+  \label{fig:dot-acc-linSpace}
 \end{figure}
 
 \mypar{Accuracy DOT}
-Figure~\ref{fig:dot-acc} reports the relative error of the solution of the quantized
-problem $s$ compared to the FP32 reference $s_{\mathrm{ref}}$ for Uniform$(0,1)$ inputs
-at $B \in \{32,128\}$ and $N \in \{2^{10},2^{14},2^{18},2^{22}\}$. For compactness
-we show Uniform$(0,1)$, different distributions such as LinSpace$(0,N)$ exhibits the
-same qualitative trend (not shown). The reference solution is computed purely in FP32:
+Figure~\ref{fig:dot-acc} and Figure~\ref{fig:dot-acc-linSpace} report the relative error of
+the quantized dot product $s$ compared to the FP32 reference solution $s_{\mathrm{ref}}$
+for block sizes $B \in \{32,128\}$ and vector lengths
+$N \in \{2^{10},2^{14},2^{18},2^{26}\}$. The reference solution is computed entirely in
+FP32:
 \[
-s = \langle BFP(\mathbf{x}), BFP({\mathbf{y}}) \rangle, \quad
-s_{\mathrm{ref}} = \langle \mathbf{x}, \mathbf{y} \rangle
+s = \langle \mathrm{BFP}(\mathbf{x}), \mathrm{BFP}(\mathbf{y}) \rangle, \quad
+s_{\mathrm{ref}} = \langle \mathbf{x}, \mathbf{y} \rangle.
 \]
-Relative error decreases with $N$ for both block sizes, reflecting that the dot-product
-magnitude grows with $N$ faster than the accumulated quantization noise. The larger block
-size shows slightly higher median error across all $N$, consistent with coarser shared
-scaling.
+
+When initializing the vectors from a $\mathrm{Uniform}(0,1)$ distribution
+(Figure~\ref{fig:dot-acc}), the relative error decreases with increasing $N$ for both
+block sizes, as expected due to error cancellation in accordance with the law of large
+numbers. The larger block size exhibits a slightly higher median error across all values
+of $N$, which is consistent with the scale and bias being shared among more elements.
+
+In Figure~\ref{fig:dot-acc-linSpace}, the vectors are initialized deterministically with
+$x_i = y_i = i$. For vector sizes $N \in \{2^{10},2^{14}\}$, the relative error behaves
+deterministically across repeated runs. As $N$ increases to $2^{18}$, this determinism
+breaks, reflecting the fact that parallel floating-point reductions are generally
+non-deterministic. For $N = 2^{26}$, the error increases again due to the limited precision
+of floating-point arithmetic when accumulating values of widely differing magnitudes.
+At the same time, the variance of the error decreases, as large values toward the end of
+the vector increasingly dominate the accumulated result. Consequently, increasing the
+problem size does not necessarily lead to a reduction in relative error.
 
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/matvec_accuracy.pdf}
+  \caption{MatVec relative L2 error for Uniform(0,1) inputs.}
+  \label{fig:gemv-acc}
+\end{figure}
 \mypar{Accuracy MatVec}
 Figure~\ref{fig:gemv-acc} reports the relative error of the reconstructed solution 
 of the quantized problem $\mathbf{y}_{\mathrm{rec}}$ compared to the reference solution
