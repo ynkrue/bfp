@@ -505,13 +505,37 @@ $\mathbf{y}_{\mathrm{ref}}$. Specifically, we have
 \mathbf{y}_{\mathrm{rec}} = REC(BFP(\mathbf{A}) \cdot BFP(\mathbf{x})), \quad
 \mathbf{y}_{\mathrm{ref}} = \mathbf{A} \mathbf{x}.
 \]
-The observed trends of MatVec are the same as in Dot, with the errors getting smaller as N increases. 
+The observed error trends with a $\mathrm{Uniform}(0,1)$ distribution are the same as in Dot,
+with the errors getting smaller as N increases.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cg_stability.pdf}
+  \caption{CG percentage of diverged calcualtions.}
+  \label{fig:cg-stability}
+\end{figure}\textsc{}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cg_error.pdf}
+  \caption{CG relative L2 error.}
+  \label{fig:cg-error}
+\end{figure}
 
 \mypar{Accuracy CG}
-Figures~\ref{fig:cg-acc} and \ref{fig:cg-res} report final relative error
-and residual behavior versus the FP32 baseline, iteration counts are
-shown to capture convergence changes. \\
-TODO: summarize results and key observations here.
+Figures~\ref{fig:cg-stability} and \ref{fig:cg-error} report the error of the conjugate
+gradient (CG) example against a constructed exact solution. Figure~\ref{fig:cg-stability}
+shows stability for different matrix condition numbers $\kappa$, where the percentage
+indicates the fraction of runs with a relative error below 1. Figure~\ref{fig:cg-error}
+shows the relative L2 errors of the stable runs. 
+Stability depends on $\kappa$: for $B=128$, $\kappa=4$ is more stable than $\kappa=2$. In
+general, the error grows and stability decreases as $\kappa$ increases. For larger $\kappa$ (not shown) stability
+approaches 0\%. For each $\kappa$, using a smaller block size $B=32$ improves both error and
+stability compared to $B=128$. 
+For reference, the relative L2 error of an FP32 implementation at $\kappa=4$ is on average
+approximately $8 \cdot 10^{-4}\%$, much lower than the 32\% ($B=32$) and 43\% ($B=128$) observed
+with BFP.
+Thus, BFP is suitable mainly for well-conditioned problems where moderate error is acceptable.
+
 
 \section{Conclusion}\label{sec:conclusion}
 This section summarizes validated contributions, measured outcomes,

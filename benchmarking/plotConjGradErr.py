@@ -3,118 +3,95 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 # -------------------------------
-# Configuration
+# Configuration / Styling
 # -------------------------------
 CSV_PATH = "output/outConjGradErr.csv"
-SUCCESS_THRESH = 1.0   # convergence definition
-YMIN = 1e-6             # small positive number for log scale
-YMAX = SUCCESS_THRESH
+SUCCESS_THRESH = 1.0
 
-# FP32 range
-YMIN_FP32 = 1e-9
-YMAX_FP32 = 1e-5
+colors = plt.cm.tab10.colors
+TITLE_SIZE = 30
+AXIS_LABEL_SIZE = 28
+TICK_LABEL_SIZE = 28
+LEGEND_FONT_SIZE = 28
 
-# FP8 range (other block sizes)
-YMIN_FP8 = 1e-2
-YMAX_FP8 = 1.0
-
-
+YMIN_ERROR_FP8 = 1e-2
+YMAX_ERROR_FP8 = 1.0
 
 # -------------------------------
 # Load data
 # -------------------------------
 df = pd.read_csv(CSV_PATH)
-df = df[df.Kappa < 32]
+df = df[df.Kappa < 16]
 
-# Treat BlockSize=0 as FP32
-block_sizes = sorted(df.BlockSize.unique())
-kappas = sorted(df.Kappa.unique())
-
-# Separate FP32 and other block sizes
 fp32_df = df[df.BlockSize == -1]
 other_df = df[df.BlockSize != -1]
 other_block_sizes = sorted(other_df.BlockSize.unique())
-
-colors = plt.cm.tab10.colors
-
-# -------------------------------
-# Plot FP32 in a separate figure
-# -------------------------------
-fig_fp32, ax_fp32 = plt.subplots(figsize=(4 + len(kappas)*0.5, 5.8))
-
-for i, kappa in enumerate(kappas):
-    subset = fp32_df[fp32_df.Kappa == kappa]
-    errors = subset.Error.values
-    successes = errors[errors < SUCCESS_THRESH]
-    success_rate = len(successes) / len(errors) if len(errors) > 0 else 0.0
-
-    x_pos = i + 1
-
-    if len(successes) > 0:
-        vp = ax_fp32.violinplot(
-            [successes],
-            positions=[x_pos],
-            widths=0.65,
-            showmeans=False,
-            showmedians=True,
-            showextrema=False
-        )
-        for pc in vp["bodies"]:
-            pc.set_facecolor(colors[0])
-            pc.set_edgecolor("black")
-            pc.set_alpha(0.7)
-    else:
-        dummy_value = 1e-3
-        vp = ax_fp32.violinplot(
-            [[dummy_value]],
-            positions=[x_pos],
-            widths=0.65,
-            showmeans=False,
-            showmedians=False,
-            showextrema=False
-        )
-
-    success_text_y = YMIN_FP32 / 1.8 # slightly below the lowest log-scale value
-
-ax_fp32.set_title("FP32", fontsize=12)
-ax_fp32.set_xticks(range(1, len(kappas) + 1))
-ax_fp32.set_xticklabels([f"κ={k}" for k in kappas])
-ax_fp32.set_yscale("log")
-ax_fp32.set_ylim(YMIN_FP32, YMAX_FP32)
-ax_fp32.set_ylabel("Relative L2 Error")
-ax_fp32.grid(True, ls="--", alpha=0.4)
-
-# Save FP32 figure as a separate PNG
-fig_fp32.savefig("FP32_CGerrors.svg")
+kappas = sorted(other_df.Kappa.unique())
 
 # -------------------------------
-# Plot other BlockSizes in main figure
+# Helper function
 # -------------------------------
-num_kappas = len(kappas)
-fig, axes = plt.subplots(
-    1, num_kappas,
-    figsize=(3.6 * num_kappas, 5.8),
-    sharey=True
-)
-if num_kappas == 1:
-    axes = [axes]
+def compute_success_rate(errors, thresh=SUCCESS_THRESH):
+    if len(errors) == 0:
+        return 0.0
+    return len(errors[errors < thresh]) / len(errors)
 
-for ax, kappa in zip(axes, kappas):
+# -------------------------------
+# Plot: Percentage Converged
+# -------------------------------
+fig_conv, axes_conv = plt.subplots(1, len(kappas), figsize=(4.8 * len(kappas), 5.8), sharey=True)
+if len(kappas) == 1:
+    axes_conv = [axes_conv]
+
+for ax, kappa in zip(axes_conv, kappas):
     for i, block in enumerate(other_block_sizes):
-        subset = other_df[
-            (other_df.Kappa == kappa) &
-            (other_df.BlockSize == block)
-        ]
+        subset = other_df[(other_df.Kappa == kappa) & (other_df.BlockSize == block)]
+        success_rate = compute_success_rate(subset.Error.values)
+
+        ax.bar(i + 1, success_rate * 100, color=colors[i % len(colors)], alpha=0.7)
+
+
+    ax.set_title(f"κ = {kappa}", fontsize=TITLE_SIZE)
+    ax.set_xticks(range(1, len(other_block_sizes) + 1))
+    ax.set_xticklabels([f"B={b}" for b in other_block_sizes], fontsize=TICK_LABEL_SIZE)
+    ax.grid(True, ls="--", alpha=0.3, linewidth=0.6)
+    ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
+
+axes_conv[0].set_ylabel("Percentage [%]", fontsize=AXIS_LABEL_SIZE)
+
+handles = [
+    plt.Line2D([0], [0], color=colors[i % len(colors)], lw=6, label=f"B={b}")
+    for i, b in enumerate(other_block_sizes)
+]
+fig_conv.legend(handles=handles, title="Block Size", loc="upper right",
+                ncol=len(other_block_sizes), frameon=False,
+                fontsize=LEGEND_FONT_SIZE, title_fontsize=LEGEND_FONT_SIZE)
+
+fig_conv.suptitle(
+    r"$\bf{FP8\ Conjugate\ Gradient,\ Matrix\ Size\ 512x512}$" + "\nPercentage of runs that did not diverge (relative L2 error < 1)",
+    fontsize=TITLE_SIZE,
+    x=0.01,
+    ha="left"
+)
+fig_conv.tight_layout(rect=[0, 0.05, 1, 0.93])
+fig_conv.savefig("FP8_CG_percentage_converged.pdf")
+plt.close(fig_conv)
+
+# -------------------------------
+# Plot: Relative L2 Error
+# -------------------------------
+fig_err, axes_err = plt.subplots(1, len(kappas), figsize=(4.8 * len(kappas), 5.8), sharey=True)
+if len(kappas) == 1:
+    axes_err = [axes_err]
+
+for ax, kappa in zip(axes_err, kappas):
+    for i, block in enumerate(other_block_sizes):
+        subset = other_df[(other_df.Kappa == kappa) & (other_df.BlockSize == block)]
         errors = subset.Error.values
-        successes = errors[errors < SUCCESS_THRESH]
-        success_rate = len(successes) / len(errors) if len(errors) > 0 else 0.0
-
-        x_pos = i + 1
-
-        if len(successes) > 0:
+        if len(errors) > 0:
             vp = ax.violinplot(
-                [successes],
-                positions=[x_pos],
+                [errors],
+                positions=[i + 1],
                 widths=0.65,
                 showmeans=False,
                 showmedians=True,
@@ -124,76 +101,39 @@ for ax, kappa in zip(axes, kappas):
                 pc.set_facecolor(colors[i % len(colors)])
                 pc.set_edgecolor("black")
                 pc.set_alpha(0.7)
+            vp["cmedians"].set_color("black")
+            vp["cmedians"].set_linewidth(2)
+
+            mean_val = np.mean(errors)
+            ax.scatter(i + 1, mean_val, color="black", marker="x", s=50, zorder=3)
         else:
-            dummy_value = 1e-3
-            vp = ax.violinplot(
-                [[dummy_value]],
-                positions=[x_pos],
-                widths=0.65,
-                showmeans=False,
-                showmedians=False,
-                showextrema=False
-            )
+            ax.violinplot([[YMIN_ERROR_FP8]], positions=[i + 1], widths=0.65,
+                          showmeans=False, showmedians=False, showextrema=False)
 
-        success_text_y = YMIN_FP8 / 1.3 # slightly below the lowest log-scale value
-
-        ax.text(
-            x_pos,
-            success_text_y,
-            f"{int(success_rate * 100)}%",
-            ha="center",
-            va="top",
-    )
-
-
-    ax.set_title(f"κ = {kappa}", fontsize=11)
+    ax.set_title(f"κ = {kappa}", fontsize=TITLE_SIZE)
     ax.set_xticks(range(1, len(other_block_sizes) + 1))
-    ax.set_xticklabels([f"B={b}" for b in other_block_sizes])
+    ax.set_xticklabels([f"B={b}" for b in other_block_sizes], fontsize=TICK_LABEL_SIZE)
     ax.set_yscale("log")
-    ax.set_ylim(YMIN_FP8, YMAX_FP8)    
-    ax.grid(True, ls="--", alpha=0.4)
+    ax.set_ylim(YMIN_ERROR_FP8, YMAX_ERROR_FP8)
+    ax.grid(True, ls="--", alpha=0.3, linewidth=0.6)
+    ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
 
+axes_err[0].set_ylabel("Relative L2 Error", fontsize=AXIS_LABEL_SIZE)
 
-# Legend
 handles = [
-    plt.Line2D(
-        [0], [0],
-        color=colors[i % len(colors)],
-        lw=6,
-        label=f"B={b}"
-    )
+    plt.Line2D([0], [0], color=colors[i % len(colors)], lw=6, label=f"B={b}")
     for i, b in enumerate(other_block_sizes)
 ]
+fig_err.legend(handles=handles, title="Block Size", loc="upper right",
+               ncol=len(other_block_sizes), frameon=False,
+               fontsize=LEGEND_FONT_SIZE, title_fontsize=LEGEND_FONT_SIZE)
 
-fig.legend(
-    handles=handles,
-    title="Block Size",
-    loc="upper right",
-    frameon=False
+fig_err.suptitle(
+    r"$\bf{FP8\ Conjugate\ Gradient,\ Matrix\ Size\ 512x512}$" + "\nRelative L2 Error",
+    fontsize=TITLE_SIZE,
+    x=0.01,
+    ha="left"
 )
-
-fig.suptitle(
-    "FP8 Conjugate Gradient Accuracy and Stability",
-    fontsize=14,
-    y=0.98
-)
-
-fig.text(
-    0.5, 0.92,
-    f"with percentage of runs that did not diverge (Relative L2 Error < {SUCCESS_THRESH})",
-    ha="center",
-    fontsize=10
-)
-
-fig.subplots_adjust(
-    top=0.86,
-    bottom=0.22,
-    left=0.06,
-    right=0.96,
-    wspace=0.25
-)
-
-# Save main figure as PNG
-fig.savefig("FP8_CGerrors.svg", dpi=300)
-
-plt.show()
+fig_err.tight_layout(rect=[0, 0.05, 1, 0.93])
+fig_err.savefig("FP8_CG_error_distribution.pdf")
+plt.close(fig_err)

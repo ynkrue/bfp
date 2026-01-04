@@ -17,7 +17,10 @@ def plot_violin_by_N(df_subset, op_type, filename, title):
     Ns = sorted(df_subset[df_subset.Type == op_type].N.unique())
     # drop the smallest N panel to reduce clutter
     if len(Ns) > 4:
+        Ns = sorted(Ns, reverse=True)
+        del Ns[1]        # drop second-largest
         Ns = Ns[:4]
+        Ns = sorted(Ns, reverse=False)
     fig, axes = plt.subplots(1, len(Ns), figsize=(4.8 * len(Ns), 5.8), sharey=True)
     if len(Ns) == 1:
         axes = [axes]
@@ -85,13 +88,13 @@ for init_name, df_init in df.groupby("Initalisation"):
     plot_violin_by_N(
         df_init,
         op_type="Dot",
-        filename=f"FP8_Error_Dot_{init_name}.svg",
+        filename=f"FP8_Error_Dot_{init_name}.pdf",
         title=f"FP8 Dot Product - {init_name} — Relative Scalar Error"
     )
 
     plot_violin_by_N(
         df_init,
         op_type="MatVec",
-        filename=f"FP8_Error_MatVec_{init_name}.svg",
+        filename=f"FP8_Error_MatVec_{init_name}.pdf",
         title=f"FP8 Matrix–Vector Multiply - {init_name} — Relative L2 Error"
     )
