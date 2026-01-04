@@ -128,20 +128,12 @@ analysis, and evaluates it end-to-end via a CG case study.
 This section defines the BFP representation used in this work and gives an
 overview of the support for low-precision formats on modern GPUs.
 
-\mypar{Floating point numbers}
-A floating point number represents a real value using a sign, an exponent, and
-a mantissa. For a given floating point format with $e$ exponent bits and $m$
-mantissa bits, a normal value is computed as
-\[
-x = (-1)^s \cdot 2^{E - \text{bias}} \cdot \left(1 + \sum_{k=1}^{m} b_k 2^{-k}\right),
-\]
-where $s$ is the sign bit, $E$ is the encoded exponent, $\text{bias} =
-2^{e-1}-1$ is the exponent bias, and $b_k$ are the mantissa bits. The IEEE~754 \cite{IEEE754}
-specifies technical details on small denormalized numbers, rounding, exception handling and the specific
+\mypar{Floating Point}
+The IEEE~754 \cite{IEEE754} specifies technical details on floating point numbers,
+including small denormalized numbers, rounding, exception handling and the specific
 length of exponent and mantissa for different lengths. If the number of bits in
 the mantissa and exponent is not specifically stated, the standard from the
 IEEE~754 is assumed.
-
 In this work we use the FP8 E4M3 format, which represents a value using 8 bits:
 1 sign bit, 4 exponent bits, and 3 mantissa bits. FP8 E4M3 is not specified by
 the IEEE~754. It supports both normalised and subnormal values. Because of the
@@ -513,8 +505,7 @@ $\mathbf{y}_{\mathrm{ref}}$. Specifically, we have
 \mathbf{y}_{\mathrm{rec}} = REC(BFP(\mathbf{A}) \cdot BFP(\mathbf{x})), \quad
 \mathbf{y}_{\mathrm{ref}} = \mathbf{A} \mathbf{x}.
 \]
-
-TODO: summarize results and key observations here.
+The observed trends of MatVec are the same as in Dot, with the errors getting smaller as N increases. 
 
 \mypar{Accuracy CG}
 Figures~\ref{fig:cg-acc} and \ref{fig:cg-res} report final relative error
