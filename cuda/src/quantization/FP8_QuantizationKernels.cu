@@ -64,7 +64,7 @@ namespace bfp::cu::quantization
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf(input[blockStart + i] * invScale);
+                const float elem = input[blockStart + i] * invScale;
                 outElements[blockStart + i] = __nv_fp8_e4m3(elem);
             }
         }
@@ -230,7 +230,7 @@ namespace bfp::cu::quantization
                     float val = input[r + c * rows];
 
                     // Quantize
-                    float q = nearbyintf((val - bias) * invScale);
+                    float q = (val - bias) * invScale;
 
                     // Write to packed block layout
                     outElements[blockId * BlockSize + i] = __nv_fp8_e4m3(q);
@@ -274,7 +274,7 @@ namespace bfp::cu::quantization
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf(input[blockStart + i] * invScale);
+                const float elem = input[blockStart + i] * invScale;
                 outElements[blockStart + i] = static_cast<f8>(elem);
             }
         }
@@ -333,7 +333,7 @@ namespace bfp::cu::quantization
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
+                const float elem = (input[blockStart + i] - bias) * invScale;
                 outElements[blockStart + i] = static_cast<f8>(elem);
             }
         }
@@ -372,7 +372,7 @@ namespace bfp::cu::quantization
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf(input[blockStart + i] * invScale);
+                const float elem = input[blockStart + i] * invScale;
                 outElements[blockStart + i] = static_cast<f8>(elem);
             }
         }
@@ -429,7 +429,7 @@ namespace bfp::cu::quantization
 
             for (std::size_t i = laneId; i < BlockSize; i += cu::WARP_SIZE)
             {
-                const float elem = nearbyintf((input[blockStart + i] - bias) * invScale);
+                const float elem = (input[blockStart + i] - bias) * invScale;
                 outElements[blockStart + i] = static_cast<f8>(elem);
             }
         }
