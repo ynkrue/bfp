@@ -47,6 +47,7 @@ namespace bfp::quantization
       MaxAbs,
       L2Norm,
       Pow2MaxAbs,
+      ScaledMaxAbs,
     };
 
 //     enum ReQuantPolicy
@@ -82,7 +83,6 @@ namespace bfp::quantization
       }
     };
 
-    // Helper function for max-abs scaling per block
     template<int BlockSize>
     constexpr inline void quantize_block_maxabs(
         const float *BFP_RESTRICT input,
@@ -97,12 +97,29 @@ namespace bfp::quantization
 
         const float inv_scale = 1.0f / scale;
         for (int j = 0; j < BlockSize; ++j) {
-            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint(input[j] * inv_scale));
+            out_elements[j] = static_cast<Float8_E4M3>(input[j] * inv_scale);
+        }
+    }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_scaled_maxabs(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale) noexcept
+    {
+        float s = 0.f;
+        for (int j = 0; j < BlockSize; ++j) {
+            s = std::max(s, std::fabs(input[j]));
+        }
+        scale = (s == 0.0f) ? 1.0f : (s / 16.0f);
+
+        const float inv_scale = 1.0f / scale;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>(input[j] * inv_scale);
         }
     }
 
 
-    // Helper function for max-abs scaling with bias per block
     template<int BlockSize>
     constexpr inline void quantize_block_maxabs_bias(
         const float *BFP_RESTRICT input,
@@ -125,7 +142,33 @@ namespace bfp::quantization
         scale = (s == 0.0f) ? 1.0f : s;
         const float inv_scale = 1.0f / scale;
         for (int j = 0; j < BlockSize; ++j) {
-            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint((input[j] - bias) * inv_scale));
+            out_elements[j] = static_cast<Float8_E4M3>((input[j] - bias) * inv_scale);
+        }
+    }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_scaled_maxabs_bias(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        float min_val = input[0], max_val = input[0];
+        for (int j = 0; j < BlockSize; ++j) {
+            min_val = std::min(min_val, input[j]);
+            max_val = std::max(max_val, input[j]);
+        }
+
+        bias = 0.5f * (max_val + min_val);
+        float s = 0.f;
+        for (int j = 0; j < BlockSize; ++j) {
+            s = std::max(s, std::fabs(input[j] - bias));
+        }
+
+        scale = (s == 0.0f) ? 1.0f : (s / 16.0f);
+        const float inv_scale = 1.0f / scale;
+        for (int j = 0; j < BlockSize; ++j) {
+            out_elements[j] = static_cast<Float8_E4M3>((input[j] - bias) * inv_scale);
         }
     }
 
@@ -179,7 +222,7 @@ namespace bfp::quantization
 
         for (int j = 0; j < BlockSize; j += 8) {
             __m256 elems = BFP_MM256_LOAD_PS(input + j);
-            __m256 quantized = _mm256_round_ps(_mm256_mul_ps(elems, inv_scale_vec), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+            __m256 quantized = _mm256_mul_ps(elems, inv_scale_vec);
             _mm256_store_ps(quantized_arr, quantized);
 
             for (int k = 0; k < 8; ++k) {
@@ -223,10 +266,84 @@ namespace bfp::quantization
 
         for (int j = 0; j < BlockSize; j += 8) {
             __m256 elems = BFP_MM256_LOAD_PS(input + j);
-            __m256 quantized = _mm256_round_ps(
-                _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec),
-                _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC
-            );
+            __m256 quantized = _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec);
+            _mm256_store_ps(quantized_arr, quantized);
+            for (int k = 0; k < 8; ++k) {
+                out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
+            }
+        }
+    }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_scaled_maxabs_avx2(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale) noexcept
+    {
+        if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
+          quantize_block_scaled_maxabs<BlockSize>(input, out_elements, scale);
+          return;
+        }
+
+        __m256 max_vals = _mm256_setzero_ps();
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            max_vals = _mm256_max_ps(max_vals, _mm256_andnot_ps(_mm256_set1_ps(-0.0f), elems));
+        }
+
+        scale = _mm256_max_elem(max_vals);
+        scale = (scale == 0.0f) ? 1.0f : (scale / 16.0f);
+        const float inv_scale = 1.0f / scale;
+        __m256 inv_scale_vec = _mm256_set1_ps(inv_scale);
+        alignas(32) float quantized_arr[8];
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 quantized = _mm256_mul_ps(elems, inv_scale_vec);
+            _mm256_store_ps(quantized_arr, quantized);
+
+            for (int k = 0; k < 8; ++k) {
+                out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
+            }
+        }
+    }
+
+    template<int BlockSize>
+    constexpr inline void quantize_block_scaled_maxabs_bias_avx2(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
+          quantize_block_scaled_maxabs_bias<BlockSize>(input, out_elements, scale, bias);
+          return;
+        }
+
+        __m256 min_vals = _mm256_set1_ps(FLT_MAX);
+        __m256 max_vals = _mm256_set1_ps(-FLT_MAX);
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            min_vals = _mm256_min_ps(min_vals, elems);
+            max_vals = _mm256_max_ps(max_vals, elems);
+        }
+
+        float min_val = _mm256_min_elem(min_vals);
+        float max_val = _mm256_max_elem(max_vals);
+
+        bias = 0.5f * (max_val + min_val);
+        scale = max_val - bias;
+        scale = (scale == 0.0f) ? 1.0f : (scale / 16.0f);
+        const float inv_scale = 1.0f / scale;
+
+        __m256 bias_vec = _mm256_set1_ps(bias);
+        __m256 inv_scale_vec = _mm256_set1_ps(inv_scale);
+        alignas(32) float quantized_arr[8];
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 quantized = _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec);
             _mm256_store_ps(quantized_arr, quantized);
             for (int k = 0; k < 8; ++k) {
                 out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
@@ -259,7 +376,7 @@ namespace bfp::quantization
         const float inv_scale = 1.0f / scale;
 
         for (int j = 0; j < BlockSize; ++j) {
-            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint(input[j] * inv_scale));
+            out_elements[j] = static_cast<Float8_E4M3>(input[j] * inv_scale);
         }
     }
 
@@ -292,7 +409,7 @@ namespace bfp::quantization
         scale = (s == 0.0f) ? 1.0f : s;
         const float inv_scale = 1.0f / scale;
         for (int j = 0; j < BlockSize; ++j) {
-            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint((input[j] - bias) * inv_scale));
+            out_elements[j] = static_cast<Float8_E4M3>((input[j] - bias) * inv_scale);
         }
     }
 
@@ -329,7 +446,7 @@ namespace bfp::quantization
 
         for (int j = 0; j < BlockSize; j += 8) {
             __m256 elems = BFP_MM256_LOAD_PS(input + j);
-            __m256 quantized = _mm256_round_ps(_mm256_mul_ps(elems, inv_scale_vec), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+            __m256 quantized = _mm256_mul_ps(elems, inv_scale_vec);
             _mm256_store_ps(quantized_arr, quantized);
 
             for (int k = 0; k < 8; ++k) {
@@ -387,10 +504,7 @@ namespace bfp::quantization
 
         for (int j = 0; j < BlockSize; j += 8) {
             __m256 elems = BFP_MM256_LOAD_PS(input + j);
-            __m256 quantized = _mm256_round_ps(
-                _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec),
-                _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC
-            );
+            __m256 quantized = _mm256_mul_ps(_mm256_sub_ps(elems, bias_vec), inv_scale_vec);
             _mm256_store_ps(quantized_arr, quantized);
             for (int k = 0; k < 8; ++k) {
                 out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
@@ -424,7 +538,7 @@ namespace bfp::quantization
 
         const float inv_scale = 1.0f / scale;
         for (int j = 0; j < BlockSize; ++j) {
-            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint(input[j] * inv_scale));
+            out_elements[j] = static_cast<Float8_E4M3>(input[j] * inv_scale);
         }
     }
 
@@ -456,9 +570,102 @@ namespace bfp::quantization
 
         const float inv_scale = 1.0f / scale;
         for (int j = 0; j < BlockSize; ++j) {
-            out_elements[j] = static_cast<Float8_E4M3>(std::nearbyint((input[j] - bias) * inv_scale));
+            out_elements[j] = static_cast<Float8_E4M3>((input[j] - bias) * inv_scale);
         }
     }
+
+#ifdef BFP_AVX2
+    // AVX2 implementation for pow2 max-abs scaling
+    template<int BlockSize>
+    constexpr inline void quantize_block_pow2_maxabs_avx2(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale) noexcept
+    {
+        if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
+            quantize_block_pow2_maxabs<BlockSize>(input, out_elements, scale);
+            return;
+        }
+
+        __m256 max_vals = _mm256_setzero_ps();
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            max_vals = _mm256_max_ps(max_vals, _mm256_andnot_ps(_mm256_set1_ps(-0.0f), elems));
+        }
+
+        float max_abs = _mm256_max_elem(max_vals);
+        float s = floor_pow2(max_abs);
+        scale = (s == 0.0f) ? 1.0f : (s / 128);
+
+        const float inv_scale = 1.0f / scale;
+        __m256 inv_scale_vec = _mm256_set1_ps(inv_scale);
+        alignas(32) float quantized_arr[8];
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 quantized = _mm256_mul_ps(elems, inv_scale_vec);
+            _mm256_store_ps(quantized_arr, quantized);
+
+            for (int k = 0; k < 8; ++k) {
+                out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
+            }
+        }
+    }
+
+    // AVX2 implementation for pow2 max-abs scaling with bias
+    template<int BlockSize>
+    constexpr inline void quantize_block_pow2_maxabs_bias_avx2(
+        const float *BFP_RESTRICT input,
+        Float8_E4M3 *BFP_RESTRICT out_elements,
+        float &scale,
+        float &bias) noexcept
+    {
+        if constexpr (BlockSize % 8 != 0 || BlockSize < 8) {
+            quantize_block_pow2_maxabs_bias<BlockSize>(input, out_elements, scale, bias);
+            return;
+        }
+
+        __m256 min_vals = _mm256_set1_ps(FLT_MAX);
+        __m256 max_vals = _mm256_set1_ps(-FLT_MAX);
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            min_vals = _mm256_min_ps(min_vals, elems);
+            max_vals = _mm256_max_ps(max_vals, elems);
+        }
+
+        float min_val = _mm256_min_elem(min_vals);
+        float max_val = _mm256_max_elem(max_vals);
+        bias = 0.5f * (max_val + min_val);
+
+        __m256 bias_vec = _mm256_set1_ps(bias);
+        __m256 max_abs_vals = _mm256_setzero_ps();
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 biased = _mm256_sub_ps(elems, bias_vec);
+            max_abs_vals = _mm256_max_ps(max_abs_vals, _mm256_andnot_ps(_mm256_set1_ps(-0.0f), biased));
+        }
+
+        float max_abs = _mm256_max_elem(max_abs_vals);
+        float s = floor_pow2(max_abs);
+        float denom = 128.0;
+        scale = (s == 0.0f) ? 1.0f : (s / denom);
+
+        const float inv_scale = 1.0f / scale;
+        __m256 inv_scale_vec = _mm256_set1_ps(inv_scale);
+        alignas(32) float quantized_arr[8];
+
+        for (int j = 0; j < BlockSize; j += 8) {
+            __m256 elems = BFP_MM256_LOAD_PS(input + j);
+            __m256 biased = _mm256_sub_ps(elems, bias_vec);
+            __m256 quantized = _mm256_mul_ps(biased, inv_scale_vec);
+            _mm256_store_ps(quantized_arr, quantized);
+
+            for (int k = 0; k < 8; ++k) {
+                out_elements[j + k] = static_cast<Float8_E4M3>(quantized_arr[k]);
+            }
+        }
+    }
+#endif
 
     template<>
     struct Quantizer<QuantPolicy::MaxAbs> {
@@ -663,6 +870,84 @@ namespace bfp::quantization
                     out_elements + i * BlockSize,
                     out_scales[i],
                     out_biases[i]);
+            }
+        }
+    };
+
+    template<>
+    struct Quantizer<QuantPolicy::ScaledMaxAbs>
+    {
+    public:
+        /**
+         * @brief Quantize a block of floats using scaled max-abs scaling.
+         *
+         * The scale s for each block is the maximum absolute value divided by 16.
+         * s = max(|X_i|) / 16
+         * Each element is quantized as: Y_i = round(X_i / s)
+         */
+        template<int BlockSize>
+        static inline void quantize_f32_scale(
+            const float* BFP_RESTRICT input,
+            Float8_E4M3* BFP_RESTRICT out_elements,
+            float* BFP_RESTRICT out_scales,
+            int length) noexcept
+        {
+            assert(length % BlockSize == 0);
+            int n_blocks = length / BlockSize;
+
+#ifdef BFP_OMP
+#pragma omp parallel for
+#endif
+            for (int i = 0; i < n_blocks; ++i) {
+#ifdef BFP_AVX2
+                quantize_block_scaled_maxabs_avx2<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i]);
+#else
+                quantize_block_scaled_maxabs<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i]);
+#endif
+            }
+        }
+
+        /**
+         * @brief Quantize a block of floats using scaled max-abs scaling with bias.
+         *
+         * The bias t is computed as the midpoint of min and max values in the block:
+         * t = (max + min) / 2. The scale s is the maximum absolute deviation from t divided by 16:
+         * s = max(|X_i - t|) / 16. Each element is quantized as: Y_i = round((X_i - t) / s)
+         */
+        template<int BlockSize>
+        static inline void quantize_f32_scale_bias(
+            const float* BFP_RESTRICT input,
+            Float8_E4M3* BFP_RESTRICT out_elements,
+            float* BFP_RESTRICT out_scales,
+            float* BFP_RESTRICT out_biases,
+            int length) noexcept
+        {
+            assert(length % BlockSize == 0);
+            int n_blocks = length / BlockSize;
+
+#ifdef BFP_OMP
+#pragma omp parallel for
+#endif
+            for (int i = 0; i < n_blocks; ++i) {
+#ifdef BFP_AVX2
+                quantize_block_scaled_maxabs_bias_avx2<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i],
+                    out_biases[i]);
+#else
+                quantize_block_scaled_maxabs_bias<BlockSize>(
+                    input + i * BlockSize,
+                    out_elements + i * BlockSize,
+                    out_scales[i],
+                    out_biases[i]);
+#endif
             }
         }
     };
