@@ -474,7 +474,9 @@ $\mathbf{y}_{\mathrm{ref}}$. Specifically, we have
 \mathbf{y}_{\mathrm{ref}} = \mathbf{A} \mathbf{x}.
 \]
 The observed error trends with a $\mathrm{Uniform}(0,1)$ distribution are the same as in Dot,
-with the errors getting smaller as N increases.
+with the errors getting smaller as N increases. The reason for the larger errors compared to Dot 
+are the 2d blocks. Having more elements share a scale and bias naturally leads to larger quantization 
+errors and thus larger observed errors in the benchmarks.
 
 \begin{figure}[t]
   \centering
