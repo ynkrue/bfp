@@ -61,6 +61,17 @@ def plot_violin_by_N(df_subset, op_type, filename, title):
         ax.set_xticks(range(1, len(block_sizes) + 1))
         ax.set_xticklabels([f"B={b}" for b in block_sizes], fontsize=TICK_LABEL_SIZE)
         ax.set_yscale("log")
+        ax.tick_params(
+            axis="y",
+            which="major",
+            labelsize=TICK_LABEL_SIZE
+        )
+
+        ax.tick_params(
+            axis="y",
+            which="minor",
+            labelsize=TICK_LABEL_SIZE
+        )
         ax.grid(True, ls="--", alpha=0.3, linewidth=0.6)
         ax.tick_params(axis="both", labelsize=TICK_LABEL_SIZE)
 
