@@ -281,7 +281,7 @@ OS: Rocky Linux 9.6.
 Compiler: GCC 11.5.0, CUDA Toolkit: 12.8.0, nvcc 12.8.61, cuBLAS 12.8.3.14.
 CPU BLAS: OpenBLAS 0.3.23
 
-\mypar{Measurement Methodology} \\
+\mypar{Measurement Methodology}
 For each runtime measurement, multiple repetitions were performed. Each repetition
 consists of several iterations of the same calculation to reduce the impact of
 measurement overhead. The number of iterations required to obtain a statistically
@@ -430,7 +430,7 @@ after quantization, i.e., the difference between the original vector and its rec
 \[
 \mathbf{x} \quad \text{and} \quad \mathbf{x}_{\mathrm{rec}} = REC(BFP(\mathbf{x})).
 \] 
-We compare the relative errors for different quantization methods (with and without bias) across different input distributions. Some variants were omitted for clarity. The policies behave similarly for zero centered symmetric distributions. Introducing a bias clearly reduces the error for shifted distributions (normal(500, 10)), but can be detrimental for heavily skewed distributions (loguniform(1e-6, 1e6)), where the bias is dominated by extreme values, causing bad use of the dynamic range. Additional comparisons and results are available in the repository under \linebreak \texttt{dphpc-bfp/quantization\_plots}, following the same trends shown here.\\
+We compare the relative errors for different quantization methods (with and without bias) across different input distributions. Some variants were omitted for clarity. The policies behave similarly for zero centered symmetric distributions. Introducing a bias clearly reduces the error for shifted distributions (normal(500, 10)), but can be detrimental for heavily skewed distributions (loguniform(1e-6, 1e6)), where the bias is dominated by extreme values, causing bad use of the dynamic range. Additional comparisons and results are available in the repository under \linebreak \texttt{dphpc-bfp/quantization\_plots}, following the same trends shown here.
 
 
 \begin{figure}[t]
