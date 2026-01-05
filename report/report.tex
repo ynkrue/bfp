@@ -124,9 +124,6 @@ tensor abstraction with explicit kernel-variant accuracy and performance
 analysis, and evaluates it end-to-end via a CG case study.
 
 \section{Background}\label{sec:background}
-This section defines the BFP representation used in this work and gives an
-overview of the support for low-precision formats on modern GPUs.
-
 \mypar{Floating Point}
 The IEEE~754 \cite{IEEE754} specifies technical details on floating point numbers,
 including small denormalized numbers, rounding, exception handling and the specific
@@ -271,9 +268,6 @@ vector copy, and one vector scaling operation.
 
 
 \section{Experimental Setup}\label{sec:exp}
-This section specifies the hardware platform, software stack and measurement protocol
-used in the experiments. It also describes the workloads and input generation.
-
 \mypar{Hardware}
 CPU: 1$\times$ ARM Neoverse-V2 socket with 72 cores, max frequency 3.483 GHz;
 caches (aggregate): L1d 4.5 MiB (72$\times$64 KiB), L1i 4.5 MiB  (72$\times$64 KiB),
@@ -330,12 +324,6 @@ This metric also allows expressing memory-bandwidth limits: dividing the memory 
 bandwidth yields a lower bound on $t_{\mathrm{norm}}$ imposed by memory transfers.
 
 \section{Results}\label{sec:results}
-This section reports DOT, MatVec, and CG performance and accuracy using the 
-protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
-by the accuracy case study.
-
-
-
 \begin{figure*}[t]
 
   \centering
