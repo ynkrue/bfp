@@ -171,7 +171,7 @@ The scale $s_b$ is then computed using one of the following four policies:
 \item \textbf{MaxAbs}: $s_b = \max_i \lvert x_{b,i} - t_b \rvert$,
 \item \textbf{ScaledMaxAbs}: $s_b = \cfrac{\max_i \lvert x_{b,i} - t_b \rvert}{S_{\text{correction}}}$, \\ 
   where $S_{\text{correction}}$ is a tunable parameter controlling the trade-off between
-  dynamic range and numerical accuracy,
+  dynamic range and numerical accuracy. For our implementation $S_{correction}$ is set to 16.
 \item \textbf{L2Norm}: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i} - t_b)^2}$,
 \item \textbf{Pow2MaxAbs}: $s_b = \cfrac{2^{\left\lfloor \log_2\!\left(\max_i \lvert x_{b,i} - t_b \rvert\right)\right\rfloor}}{128}$.
 \end{itemize}
@@ -212,9 +212,11 @@ and Pow2MaxAbs.
 \mypar{Architecture layering}
 The implementation follows a scalar-to-kernel stack with explicit data representation
 boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
-and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4 loads/stores via \linebreak
+and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4
+loads/stores via \linebreak
 \texttt{PackedE4M3}.
-On CUDA, the device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised operations.
+On CUDA, the device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised
+operations.
 The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
 and produces FP8 elements.
 
@@ -226,9 +228,10 @@ BlockMatrix stores the elements within a 2D-block of size $B \times B$
 contiguously in column-major order, with blocks themselves being in row-major order. This
 layout is chosen to assist data-locality when computing on GPU.
 
-Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by a configureable \texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS baselines),
-while the device path selects CUDA implementations or cuBLAS baselines, allowing identical
-tensor abstractions across different backends.
+Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by a
+configureable \texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS
+baselines), while the device path selects CUDA implementations or cuBLAS baselines, allowing
+identical tensor abstractions across different backends.
 
 
 \mypar{Kernel Types}
@@ -242,7 +245,8 @@ FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to r
 conversion overhead and improve memory coalescing and performs
 warp-level reductions while accumulating in FP32. DOT and MatVec kernels use persistent
 scratch buffers to avoid per-call device allocations.
-There are also CPU versions of the kernels available, which use AVX2 instructions and OpenMP. A baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
+There are also CPU versions of the kernels available, which use AVX2 instructions and OpenMP.
+A baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
 
 \mypar{Quantization}
 Encode/decode are handled by specialized CUDA kernels on the GPU.
@@ -330,10 +334,14 @@ This section reports DOT, MatVec, and CG performance and accuracy using the
 protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
 by the accuracy case study.
 
+
+
 \begin{figure*}[t]
+
   \centering
   \setlength{\abovecaptionskip}{2pt}
   \setlength{\belowcaptionskip}{2pt}
+  
   \begin{subfigure}[t]{0.485\linewidth}
     \includegraphics[width=\linewidth]{figures/dot_runtime.pdf}
     \caption{DOT normalized runtime (B=32).}
@@ -369,6 +377,8 @@ by the accuracy case study.
   distributions across repetitions}
   \label{fig:cg-runtime}
 \end{figure}
+
+
 
 
 \mypar{Performance DOT}
@@ -427,14 +437,20 @@ notable differences between the average runtime of block sizes 32 and 128.
 
 
 \mypar{Accuracy Quantization}
-Figures~\ref{fig:q-err} and \ref{fig:q-dist} show the reconstruction error of a vector 
+Figure~\ref{fig:q-err} shows the reconstruction error of a vector 
 after quantization, i.e., the difference between the original vector and its reconstruction: 
 \[
 \mathbf{x} \quad \text{and} \quad \mathbf{x}_{\mathrm{rec}} = REC(BFP(\mathbf{x})).
 \] 
-Results are presented for multiple block sizes $B$, quantization policies, and input distributions, 
-with error summarized using the median and interquartile range (IQR). \\
-TODO: summarize results and key observations here.\\
+We compare the relative errors for different quantization methods (with and without bias) across different input distributions. Some variants were omitted for clarity. The policies behave similarly for zero centered symmetric distributions. Introducing a bias clearly reduces the error for shifted distributions (normal(500, 10)), but can be detrimental for heavily skewed distributions (loguniform(1e-6, 1e6)), where the bias is dominated by extreme values, causing bad use of the dynamic range. Additional comparisons and results are available in the repository under \linebreak \texttt{dphpc-bfp/quantization\_plots}, following the same trends shown here.\\
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/quant_error_dist.pdf}
+  \caption{Quantization relative error for different input distributions.}
+  \label{fig:q-err}
+\end{figure}
 
 \begin{figure}[t]
   \centering
@@ -442,6 +458,7 @@ TODO: summarize results and key observations here.\\
   \caption{DOT relative scalar error for Uniform(0,1) inputs.}
   \label{fig:dot-acc}
 \end{figure}
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/dot_accuracyLinSpace.pdf}
