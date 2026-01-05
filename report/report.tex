@@ -202,7 +202,8 @@ available in the CUDA Math API. ~\cite{CUDAMathAPI}
 
 \section{Implementation}\label{sec:yourmethod}
 In the whole implementation, the elements are saved in FP8 (E4M3), while the
-scale and bias are saved in IEEE FP32. Calculations are executed using FP32. It
+scale and bias are saved in IEEE FP32. Calculations are executed using FP32 on CUDA cores,
+specialised Tensor cores are not used. It
 is assumed that vector/matrix sizes are multiples of the block size $B$ and $B
 \in \{2,4,8,16,32,64,128,256\}$. We vary block size $B$, kernel variant, and
 quantization policy across experiments, where policies include MaxAbs, L2Norm,
@@ -406,7 +407,24 @@ included in this report. The speedup over the FP32 cuBLAS baseline is however st
 with the DOT case. 
 
 \mypar{Performance CG}
-We compare the FP8 BFP implementation using vectorized GPU kernels against a FP32 cuBLAS baseline. We report the per-iteration runtime to decouple kernel performance from convergence behavior, which is analyzed in the accuracy section. Figure~\ref{fig:cg-runtime} shows the runtime per iteration. It can be observed that the per-iteration runtime of the FP8 BFP implementation is lower than that of the FP32 reference implementation. One reason is the higher throughput utilization, which was also observed in the performance evaluation of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method relies on dot products between relatively small vectors (of size 2048 in the measurement setup). The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together, these effects allow the BFP implementation to achieve an average speedup of approximately 50× compared to the FP32 baseline. Figure~\ref{fig:cg-runtime} also compares different block sizes and shows no notable differences in the average runtime across block sizes 32 and 128.   \\
+We compare the FP8 BFP implementation using vectorized GPU kernels against an FP32 baseline using
+cuBLAS.
+We report the per-iteration runtime to decouple kernel performance from convergence behavior.
+Figure~\ref{fig:cg-runtime} shows the runtime per iteration. It can be observed that the per-iteration
+runtime of the FP8 BFP implementation is lower than that of the FP32 reference implementation. One
+reason is the higher throughput utilization, which was also observed in the performance evaluation
+of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method
+relies on dot products between relatively small vectors (of size 2048 in the measurement setup).
+The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together,
+these effects allow the BFP implementation to achieve an average speedup of approximately 50×
+compared to the FP32 baseline.
+Until convergence, FP32 required 7 iterations to reach its stricter precision-imposed target
+tolerance, whereas the BFP implementation reached its (looser) tolerance in 3 iterations.
+As a result, the total runtime advantage of the BFP implementation is further increased, although
+the iteration counts are not directly comparable due to the different convergence criteria.
+Figure~\ref{fig:cg-runtime} also compares the performance of different block sizes, with no
+notable differences between the average runtime of block sizes 32 and 128.
+
 
 \mypar{Accuracy Quantization}
 Figures~\ref{fig:q-err} and \ref{fig:q-dist} show the reconstruction error of a vector 
@@ -508,17 +526,38 @@ Thus, BFP is suitable mainly for well-conditioned problems where moderate error 
 
 
 \section{Conclusion}\label{sec:conclusion}
-This section summarizes validated contributions, measured outcomes,
-and scope limits.
+We presented a C++/CUDA library for block floating point (BFP) tensor operations using
+the FP8 E4M3 format and evaluated its performance and numerical behavior on modern GPU
+hardware. The implementation targets dense, block-aligned vectors and matrices and
+executes all arithmetic on CUDA cores, without relying on Tensor Cores.
 
-\mypar{Findings} Restate validated contributions and measured outcomes,
-no abstract repetition. Example: We delivered a BFP tensor library with
-FP8 E4M3 kernels and measured DOT, MatVec, and CG performance and accuracy
-across block sizes.
+At the kernel level, the proposed BFP DOT and MatVec implementations achieve substantial
+performance improvements compared to an FP32 cuBLAS baseline for the same workloads.
+For large DOT problems, speedups of up to 4.6$\times$ were observed, while MatVec achieves
+speedups of up to 2.6$\times$. These gains are primarily due to reduced memory traffic and
+improved bandwidth utilization enabled by FP8 storage, while the overhead of
+scale, bias, and conversion operations did not limit the throughput.
 
-\mypar{Scope limits} Clarify applicability and constraints. Example: Results
-apply to dense, block-aligned tensors on CC $ \geq 9.0$ GPUs with the specified toolchain.
+When integrated into a conjugate gradient (CG) solver, the BFP implementation exhibits
+an even larger end-to-end runtime reduction relative to the FP32 cuBLAS baseline.
+This improvement results from both lower per-iteration runtime and a smaller number of
+iterations required to reach the looser, precision-imposed convergence tolerance of BFP.
+As the stopping criteria differ between FP32 and BFP, iteration counts and total runtime
+are not directly comparable in terms of achieved solution accuracy.
 
+In terms of numerical behavior, quantization, DOT, and MatVec operations typically incur
+relative errors below 1\%. However, error accumulation in CG is significantly more
+pronounced, with stability strongly depending on the matrix condition number and block
+size. For moderate condition numbers, BFP already exhibits substantially higher error than
+FP32, and for larger condition numbers the method diverges, particularly when
+using larger block sizes. Reducing the block size improves accuracy and stability while
+having little impact on performance, making smaller blocks preferable in practice.
+
+Overall, BFP with FP8 is well suited for bandwidth-bound dense linear algebra operations
+where moderate numerical error is acceptable, but must be applied with care in iterative
+methods and ill-conditioned problems. Future work includes extending the implementation
+to Tensor Cores and comparing their performance–accuracy trade-offs against CUDA-core-based
+kernels.
 
 % References should be produced using the bibtex program from suitable
 % BiBTeX files (here: bibl_conf). The IEEEbib.bst bibliography
