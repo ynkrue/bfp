@@ -171,7 +171,7 @@ The scale $s_b$ is then computed using one of the following four policies:
 \item \textbf{MaxAbs}: $s_b = \max_i \lvert x_{b,i} - t_b \rvert$,
 \item \textbf{ScaledMaxAbs}: $s_b = \cfrac{\max_i \lvert x_{b,i} - t_b \rvert}{S_{\text{correction}}}$, \\ 
   where $S_{\text{correction}}$ is a tunable parameter controlling the trade-off between
-  dynamic range and numerical accuracy,
+  dynamic range and numerical accuracy. For our implementation $S_{correction}$ is set to 16.
 \item \textbf{L2Norm}: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i} - t_b)^2}$,
 \item \textbf{Pow2MaxAbs}: $s_b = \cfrac{2^{\left\lfloor \log_2\!\left(\max_i \lvert x_{b,i} - t_b \rvert\right)\right\rfloor}}{128}$.
 \end{itemize}
@@ -329,10 +329,14 @@ This section reports DOT, MatVec, and CG performance and accuracy using the
 protocol in Section~\ref{sec:exp}. Performance is summarized first, followed
 by the accuracy case study.
 
+
+
 \begin{figure*}[t]
+
   \centering
   \setlength{\abovecaptionskip}{2pt}
   \setlength{\belowcaptionskip}{2pt}
+  
   \begin{subfigure}[t]{0.485\linewidth}
     \includegraphics[width=\linewidth]{figures/dot_runtime.pdf}
     \caption{DOT normalized runtime (B=32).}
@@ -368,6 +372,8 @@ by the accuracy case study.
   distributions across repetitions}
   \label{fig:cg-runtime}
 \end{figure}
+
+
 
 
 \mypar{Performance DOT}
@@ -409,14 +415,20 @@ with the DOT case.
 We compare the FP8 BFP implementation using vectorized GPU kernels against a FP32 cuBLAS baseline. We report the per-iteration runtime to decouple kernel performance from convergence behavior, which is analyzed in the accuracy section. Figure~\ref{fig:cg-runtime} shows the runtime per iteration. It can be observed that the per-iteration runtime of the FP8 BFP implementation is lower than that of the FP32 reference implementation. One reason is the higher throughput utilization, which was also observed in the performance evaluation of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method relies on dot products between relatively small vectors (of size 2048 in the measurement setup). The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together, these effects allow the BFP implementation to achieve an average speedup of approximately 50× compared to the FP32 baseline. Figure~\ref{fig:cg-runtime} also compares different block sizes and shows no notable differences in the average runtime across block sizes 32 and 128.   \\
 
 \mypar{Accuracy Quantization}
-Figures~\ref{fig:q-err} and \ref{fig:q-dist} show the reconstruction error of a vector 
+Figure~\ref{fig:q-err} shows the reconstruction error of a vector 
 after quantization, i.e., the difference between the original vector and its reconstruction: 
 \[
 \mathbf{x} \quad \text{and} \quad \mathbf{x}_{\mathrm{rec}} = REC(BFP(\mathbf{x})).
 \] 
-Results are presented for multiple block sizes $B$, quantization policies, and input distributions, 
-with error summarized using the median and interquartile range (IQR). \\
-TODO: summarize results and key observations here.\\
+We compare the relative errors for different quantization methods (with and without bias) across different input distributions. Some variants were omitted for clarity. The policies behave similarly for zero centered symmetric distributions. Introducing a bias clearly reduces the error for shifted distributions (normal(500, 10)), but can be detrimental for heavily skewed distributions (loguniform(1e-6, 1e6)), where the bias is dominated by extreme values. Additional comparisons and results are available in the repository under \texttt{dphpc-bfp/quantization\_plots}, and they follow the same overall trend shown here. Performance measurements can also be found there.\\
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/quant_error_dist.pdf}
+  \caption{Quantization relative error for different input distributions.}
+  \label{fig:q-err}
+\end{figure}
 
 \begin{figure}[t]
   \centering
@@ -424,6 +436,7 @@ TODO: summarize results and key observations here.\\
   \caption{DOT relative scalar error for Uniform(0,1) inputs.}
   \label{fig:dot-acc}
 \end{figure}
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/dot_accuracyLinSpace.pdf}
