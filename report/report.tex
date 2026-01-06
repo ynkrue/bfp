@@ -246,7 +246,7 @@ conversion overhead and improve memory coalescing and performs
 warp-level reductions while accumulating in FP32. DOT and MatVec kernels use persistent
 scratch buffers to avoid per-call device allocations.
 There are also CPU versions of the kernels available, which use AVX2 instructions and OpenMP.
-A baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) in available to compare to. % TODO: this sentence sounds a little weird
+For comparision a CPU baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) is available.
 
 \mypar{Quantization}
 Encode/decode are handled by specialized CUDA kernels on the GPU.
