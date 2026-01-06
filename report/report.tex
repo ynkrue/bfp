@@ -64,10 +64,10 @@ dynamic range while significantly reducing storage. The library supports quantiz
 from FP32 and implements vector dot products and matrix--vector multiplication on GPU CUDA cores.
 
 We evaluate multiple quantization policies and kernel variants, and integrate the
-proposed operations into a conjugate gradient (CG) solver. On an NVIDIA GH200 GPU,
+proposed operations into a conjugate gradient (CG) solver. On a NVIDIA GH200 GPU,
 the BFP implementation achieves speedups of up to 4.6$\times$ for dot products and
 up to 2.6$\times$ for matrix--vector multiplication compared to FP32 cuBLAS baselines.
-In CG, these improvements result in substantially lower per-iteration runtime for the
+In CG, these improvements result in substantially lower per-iteration runtimes for the
 tested problem sizes.
 
 Quantization and basic linear algebra operations typically incur relative errors below
@@ -191,10 +191,10 @@ Tensor Cores. In the Hopper architecture blocks have a size of 128, while the
 Blackwell architecture also allows blocks of size 32 in accordance with the OCP
 MX specification. Neither hardware supports block-level bias in Tensor Cores.
 In contrast, CUDA cores do not have native support for casting and calculating
-with FP8. Calculation between multiple FP8 values must instead be performed by
+with FP8. Arithmetic operations between multiple FP8 values must instead be performed by
 casting to FP16 or FP32, using the native calculation capabilities of that
 format, before casting back to FP8. Optimised functions for casting are
-available in the CUDA Math API. ~\cite{CUDAMathAPI}
+available in the CUDA Math API ~\cite{CUDAMathAPI}.
 
 \section{Implementation}\label{sec:yourmethod}
 In the whole implementation, the elements are saved in FP8 (E4M3), while the
