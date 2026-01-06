@@ -214,7 +214,7 @@ boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage f
 and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4
 loads/stores via \linebreak
 \texttt{PackedE4M3}.
-On CUDA, the device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised
+On CUDA, the device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for pre-optimised % why pre-optimised?
 operations.
 The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
 and produces FP8 elements.
@@ -236,16 +236,16 @@ identical tensor abstractions across different backends.
 \mypar{Kernel Types}
 We provide multiple kernel variants for DOT and MatVec to isolate algorithmic and
 implementation effects. On GPU, we use cuBLAS as a FP32 baseline
-and provide three custom CUDA variants: manual assigns one element per thread with
+and provide three custom CUDA variants: \emph{manual} assigns one element per thread with
 straightforward loads and conversions.
-The balanced kernel increases the number of elements per thread to hide global-memory
-latency, by interleaving loads and arithmetic operations. The vectorized kernel loads
-FP8 in packs \texttt{\_\_nv\_fp8x4\_e4m3}\cite{CUDAMathAPI} and is designed to reduce
+The \emph{balanced} kernel increases the number of elements per thread to hide global-memory
+latency, by interleaving loads and arithmetic operations. The \emph{vectorized} kernel loads
+FP8 in \texttt{\_\_nv\_fp8x4\_e4m3} packs and is designed to reduce
 conversion overhead and improve memory coalescing and performs
 warp-level reductions while accumulating in FP32. DOT and MatVec kernels use persistent
 scratch buffers to avoid per-call device allocations.
 There are also CPU versions of the kernels available, which use AVX2 instructions and OpenMP.
-A baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) in available to compare to.
+A baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) in available to compare to. % TODO: this sentence sounds a little weird
 
 \mypar{Quantization}
 Encode/decode are handled by specialized CUDA kernels on the GPU.

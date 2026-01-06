@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2026/dev/Arch Linux) (preloaded format=pdflatex 2025.12.23)  6 JAN 2026 10:02
+This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2026/dev/Arch Linux) (preloaded format=pdflatex 2025.12.23)  6 JAN 2026 10:21
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -413,27 +413,27 @@ Overfull \hbox (0.32687pt too wide) in paragraph at lines 317--320
 \OT1/ptm/m/n/10 prob-lem sizes, we de-fine the nor-mal-ized run-time as the wall-
  []
 
-<figures/dot_runtime.pdf, id=70, 860.00294pt x 421.8336pt>
+<figures/dot_runtime.pdf, id=69, 860.00294pt x 421.8336pt>
 File: figures/dot_runtime.pdf Graphic file (type pdf)
 <use figures/dot_runtime.pdf>
 Package pdftex.def Info: figures/dot_runtime.pdf  used on input line 339.
 (pdftex.def)             Requested size: 241.49306pt x 118.4473pt.
-<figures/dot_throughput.pdf, id=71, 859.95717pt x 421.8336pt>
+<figures/dot_throughput.pdf, id=70, 859.95717pt x 421.8336pt>
 File: figures/dot_throughput.pdf Graphic file (type pdf)
 <use figures/dot_throughput.pdf>
 Package pdftex.def Info: figures/dot_throughput.pdf  used on input line 344.
 (pdftex.def)             Requested size: 241.49306pt x 118.45374pt.
-<figures/gemv_runtime.pdf, id=72, 859.98665pt x 421.58487pt>
+<figures/gemv_runtime.pdf, id=71, 859.98665pt x 421.58487pt>
 File: figures/gemv_runtime.pdf Graphic file (type pdf)
 <use figures/gemv_runtime.pdf>
 Package pdftex.def Info: figures/gemv_runtime.pdf  used on input line 351.
 (pdftex.def)             Requested size: 241.49306pt x 118.3839pt.
-<figures/gemv_throughput.pdf, id=73, 860.00423pt x 421.58487pt>
+<figures/gemv_throughput.pdf, id=72, 860.00423pt x 421.58487pt>
 File: figures/gemv_throughput.pdf Graphic file (type pdf)
 <use figures/gemv_throughput.pdf>
 Package pdftex.def Info: figures/gemv_throughput.pdf  used on input line 356.
 (pdftex.def)             Requested size: 241.49306pt x 118.37746pt.
-<figures/cg_runtime.pdf, id=74, 859.97035pt x 423.3637pt>
+<figures/cg_runtime.pdf, id=73, 859.97035pt x 423.3637pt>
 File: figures/cg_runtime.pdf Graphic file (type pdf)
 <use figures/cg_runtime.pdf>
 Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 368.
@@ -476,34 +476,34 @@ Overfull \hbox (6.83495pt too wide) in paragraph at lines 437--448
 \OT1/ptm/m/n/10 heav-ily skewed dis-tri-bu-tions ($[]\OT1/cmr/m/n/10 (10[]\OML/cmm/m/it/10 ; \OT1/cmr/m/n/10 10[])$\OT1/ptm/m/n/10 ), where
  []
 
-<figures/quant_error_dist.pdf, id=1632, 1817.28937pt x 517.935pt>
+<figures/quant_error_dist.pdf, id=1631, 1817.28937pt x 517.935pt>
 File: figures/quant_error_dist.pdf Graphic file (type pdf)
 <use figures/quant_error_dist.pdf>
 Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 452.
 (pdftex.def)             Requested size: 237.5805pt x 67.70535pt.
-<figures/dot_accuracy.pdf, id=1633, 1387.58403pt x 419.166pt>
+<figures/dot_accuracy.pdf, id=1632, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracy.pdf Graphic file (type pdf)
 <use figures/dot_accuracy.pdf>
 Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 459.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/dot_accuracyLinSpace.pdf, id=1634, 1387.58403pt x 419.166pt>
+<figures/dot_accuracyLinSpace.pdf, id=1633, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracyLinSpace.pdf Graphic file (type pdf)
 <use figures/dot_accuracyLinSpace.pdf>
 Package pdftex.def Info: figures/dot_accuracyLinSpace.pdf  used on input line 466.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 
 
-<figures/matvec_accuracy.pdf, id=1639, 1387.58403pt x 419.166pt>
+<figures/matvec_accuracy.pdf, id=1638, 1387.58403pt x 419.166pt>
 File: figures/matvec_accuracy.pdf Graphic file (type pdf)
 <use figures/matvec_accuracy.pdf>
 Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 501.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/cg_stability.pdf, id=1641, 1387.58403pt x 419.166pt>
+<figures/cg_stability.pdf, id=1640, 1387.58403pt x 419.166pt>
 File: figures/cg_stability.pdf Graphic file (type pdf)
 <use figures/cg_stability.pdf>
 Package pdftex.def Info: figures/cg_stability.pdf  used on input line 520.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/cg_error.pdf, id=1642, 1387.58403pt x 419.166pt>
+<figures/cg_error.pdf, id=1641, 1387.58403pt x 419.166pt>
 File: figures/cg_error.pdf Graphic file (type pdf)
 <use figures/cg_error.pdf>
 Package pdftex.def Info: figures/cg_error.pdf  used on input line 526.
@@ -551,10 +551,10 @@ Here is how much of TeX's memory you used:
  14 hyphenation exceptions out of 8191
  75i,9n,79p,321b,543s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb></usr/share/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>
-Output written on report.pdf (6 pages, 901054 bytes).
+Output written on report.pdf (6 pages, 901235 bytes).
 PDF statistics:
- 2166 PDF objects out of 2487 (max. 8388607)
- 1245 compressed objects within 13 object streams
+ 2165 PDF objects out of 2487 (max. 8388607)
+ 1244 compressed objects within 13 object streams
  28 named destinations out of 1000 (max. 500000)
  112 words of extra memory for PDF output out of 10000 (max. 10000000)
 
