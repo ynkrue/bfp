@@ -433,14 +433,14 @@ notable differences between the average runtime of block sizes 32 and 128.
 Figure~\ref{fig:q-err} shows the reconstruction error of a vector 
 after quantization, i.e., the difference between the original vector and its reconstruction: 
 \[
-\mathbf{x} \quad \text{and} \quad \mathbf{x}_{\mathrm{rec}} = \REC(\BFP(\mathbf{x})).
+\mathbf{x} \quad \text{and} \quad \mathbf{x}_{\mathrm{rec}} = \REC(\BFP(\mathbf{x})). % TODO: why do we define $x_rec$ it's not really used?
 \] 
 We compare the relative errors for different quantization policies (with and
 without bias) across different input distributions. Some variants were omitted
 for clarity. The policies behave similarly for zero centered symmetric
 distributions. Introducing a bias clearly reduces the error for shifted
-distributions ($\operatorname{Normal}(500, 10)$), but can be detrimental for
-heavily skewed distributions ($\operatorname{LogUniform}(10^{-6}, 10^{6})$),
+distributions ($\operatorname{normal}(500, 10)$), but can be detrimental for
+heavily skewed distributions ($\operatorname{loguniform}(10^{-6}, 10^{6})$),
 where the bias is dominated by extreme values, causing bad use of the dynamic % TODO: fix formatting of 'where'
 range. Additional comparisons and results are available in the repository under
 \texttt{\seqsplit{dphpc-bfp/quantization\_plots}}, following the same trends
