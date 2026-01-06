@@ -130,7 +130,7 @@ IEEE~754 is assumed.
 In this work we use the FP8 E4M3 format, which represents a value using 8 bits:
 1 sign bit, 4 exponent bits, and 3 mantissa bits. It supports both normalised and
 subnormal values. FP8 E4M3 is not specified by
-the IEEE~754, and handles exceptions are handled differently.
+the IEEE~754, and exceptions are handled differently.
 In FP8, only the value (\texttt{0bS111 1111}) represents $\pm \NaN$
 (Not a Number). When casting to FP8, every overflow or infinity is mapped to
 $\NaN$. The largest values representable in FP8 E4M3 are $\pm 448$, while those
