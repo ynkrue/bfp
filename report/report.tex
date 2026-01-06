@@ -165,7 +165,7 @@ The scale $s_b$ is then computed using one of the following four policies:
 \item \textbf{MaxAbs}: $s_b = \max_i \lvert x_{b,i} - t_b \rvert$,
 \item \textbf{ScaledMaxAbs}: $s_b = \cfrac{\max_i \lvert x_{b,i} - t_b \rvert}{S_{\text{correction}}}$, \\ 
   where $S_{\text{correction}}$ is a tunable parameter controlling the trade-off between
-  dynamic range and numerical accuracy. For our implementation $S_{correction}$ is set to 16.
+  dynamic range and numerical accuracy. For our implementation $S_\text{correction}$ is set to 16.
 \item \textbf{L2Norm}: $s_b = \sqrt{\frac{1}{B}\sum_i (x_{b,i} - t_b)^2}$,
 \item \textbf{Pow2MaxAbs}: $s_b = \cfrac{2^{\left\lfloor \log_2\!\left(\max_i \lvert x_{b,i} - t_b \rvert\right)\right\rfloor}}{128}$.
 \end{itemize}
