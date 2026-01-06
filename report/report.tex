@@ -150,7 +150,7 @@ The process of encoding a tensor of FP32 values into block floating point is cal
 We denote a quantized vector $\mathbf{x}_{\mathrm{q}}$ and its its reconstructed FP32
 version $\mathbf{x}_{\mathrm{rec}}$ by
 \[
-\mathbf{x}_{\mathrm{q}} = BFP(\mathbf{x}), \quad \mathbf{x}_{\mathrm{rec}} = REC(\mathbf{x}_{\mathrm{q}}) = REC(BFP(\mathbf{x})).
+    \mathbf{x}_{\mathrm{q}} = \operatorname{BFP}(\mathbf{x}), \quad \mathbf{x}_{\mathrm{rec}} = \operatorname{REC}(\mathbf{x}_{\mathrm{q}}) = \operatorname{REC}(\operatorname{BFP}(\mathbf{x})).
 \]
 This notation naturally extends to matrices.
 
