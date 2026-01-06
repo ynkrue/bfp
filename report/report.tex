@@ -158,6 +158,11 @@ version $\mathbf{x}_{\mathrm{rec}}$ by
 \]
 This notation naturally extends to matrices.
 
+\mypar{Storage footprints}
+Default FP32 storage uses 4 bytes per element. BFP with FP8 elements and FP32
+scale/bias stores 1 byte per element plus 8 bytes per block, i.e., $1 + 8/B$
+bytes per element. This defines the ideal data-movement bound for solving a
+problem of a given size.
 
 \mypar{Quantization policies}
 For a given block $b$, the bias $t_b$ is computed as the midpoint of the block’s minimum and maximum values:
@@ -177,14 +182,6 @@ Finally, the quantized value $y_{b,i}$ is computed using the corresponding scale
 \[
 y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i} - t_b}{s_b}\right).
 \]
-
-\mypar{Storage footprint}
-% TODO: I think we should rephrase this section since to me it doesn't 
-%       fit to the paragraph above.
-FP32 storage uses 4 bytes per element. BFP with FP8 elements and FP32
-scale/bias stores 1 byte per element plus 8 bytes per block, i.e., $1 + 8/B$
-bytes per element. This defines the ideal data-movement bound for solving a
-problem of a given size.
 
 
 \mypar{FP8 support on modern GPU}

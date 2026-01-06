@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2026.1.6)  6 JAN 2026 12:02
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2026.1.6)  6 JAN 2026 12:05
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -478,75 +478,75 @@ f-dist/fonts/enc/dvips/base/8r.enc}
 
 ]
 LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 1
-69.
+74.
  (/usr/share/texlive/texmf-dist/tex/latex/psnfss/ts1ptm.fd
 File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 )
-Overfull \hbox (6.08675pt too wide) in paragraph at lines 212--222
+Overfull \hbox (6.08675pt too wide) in paragraph at lines 209--219
 \OT1/ptm/m/n/10 scalar-to-kernel stack with ex-plicit data rep-re-sen-ta-tion b
 ound-
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 212--222
+Underfull \hbox (badness 10000) in paragraph at lines 209--219
 \OT1/ptm/m/n/10 clud-ing vec-tor-ized AVX2 FP8$\OMS/cmsy/m/n/10 ^^B$\OT1/ptm/m/
 n/10 4 loads/stores via
  []
 
 
-Overfull \hbox (42.10847pt too wide) in paragraph at lines 212--222
+Overfull \hbox (42.10847pt too wide) in paragraph at lines 209--219
 \OT1/pcr/m/n/10 PackedE4M3\OT1/ptm/m/n/10 . On CUDA, the de-vice ker-nels use [
 ][]\OT1/pcr/m/n/10 nv[]fp8[]e4m3\OT1/ptm/m/n/10 [[]]
  []
 
 
-Underfull \hbox (badness 1418) in paragraph at lines 223--230
+Underfull \hbox (badness 1418) in paragraph at lines 220--227
 []\OT1/ptm/m/n/10 The stor-age layer sep-a-rates pay-load and meta-data.
  []
 
 
-Overfull \hbox (5.74693pt too wide) in paragraph at lines 223--230
+Overfull \hbox (5.74693pt too wide) in paragraph at lines 220--227
 \OT1/ptm/m/n/10 which han-dles al-lo-ca-tion, own-er-ship, alias-ing and host/d
 evice
  []
 
 
-Overfull \hbox (3.16637pt too wide) in paragraph at lines 223--230
+Overfull \hbox (3.16637pt too wide) in paragraph at lines 220--227
 \OT1/ptm/m/n/10 place-ment ex-plic-itly. Block-Ma-trix stores the el-e-ments wi
 thin
  []
 
 
-Overfull \hbox (0.14784pt too wide) in paragraph at lines 231--235
+Overfull \hbox (0.14784pt too wide) in paragraph at lines 228--232
 []\OT1/ptm/m/n/10 Finally, high-level op-er-a-tions dis-patch to \OT1/pcr/m/n/1
 0 KernelBase
  []
 
 [2]
-Overfull \hbox (11.64696pt too wide) in paragraph at lines 237--250
+Overfull \hbox (11.64696pt too wide) in paragraph at lines 234--247
 \OT1/ptm/m/n/10 base-line of cal-cu-la-tions in FP32 us-ing CBLAS (\OT1/pcr/m/n
 /10 cblas[]sdot\OT1/ptm/m/n/10 )
  []
 
 
-Overfull \hbox (5.0164pt too wide) in paragraph at lines 262--270
+Overfull \hbox (5.0164pt too wide) in paragraph at lines 259--267
 []\OT1/ptm/b/n/10 Conjugate Gra-di-ent. \OT1/ptm/m/n/10 A con-ju-gate gra-di-en
 t (CG) method
  []
 
 
-Overfull \hbox (3.28758pt too wide) in paragraph at lines 282--286
+Overfull \hbox (3.28758pt too wide) in paragraph at lines 279--283
 []\OT1/ptm/b/n/10 Software. \OT1/ptm/m/n/10 OS: Rocky Linux 9.6. Com-piler: GCC
  11.5.0,
  []
 
 
-Overfull \hbox (0.82718pt too wide) in paragraph at lines 295--297
+Overfull \hbox (0.82718pt too wide) in paragraph at lines 292--294
 []\OT1/ptm/m/n/10 In all mea-sure-ments, the Scaled-Max-Abs pol-icy was used
  []
 
 
-Overfull \hbox (0.32687pt too wide) in paragraph at lines 320--323
+Overfull \hbox (0.32687pt too wide) in paragraph at lines 317--320
 \OT1/ptm/m/n/10 prob-lem sizes, we de-fine the nor-mal-ized run-time as the wal
 l-
  []
@@ -554,48 +554,48 @@ l-
 <figures/dot_runtime.pdf, id=69, 860.00294pt x 421.8336pt>
 File: figures/dot_runtime.pdf Graphic file (type pdf)
 <use figures/dot_runtime.pdf>
-Package pdftex.def Info: figures/dot_runtime.pdf  used on input line 342.
+Package pdftex.def Info: figures/dot_runtime.pdf  used on input line 339.
 (pdftex.def)             Requested size: 241.49306pt x 118.4473pt.
 <figures/dot_throughput.pdf, id=70, 859.95717pt x 421.8336pt>
 File: figures/dot_throughput.pdf Graphic file (type pdf)
 <use figures/dot_throughput.pdf>
-Package pdftex.def Info: figures/dot_throughput.pdf  used on input line 347.
+Package pdftex.def Info: figures/dot_throughput.pdf  used on input line 344.
 (pdftex.def)             Requested size: 241.49306pt x 118.45374pt.
 <figures/gemv_runtime.pdf, id=71, 859.98665pt x 421.58487pt>
 File: figures/gemv_runtime.pdf Graphic file (type pdf)
 <use figures/gemv_runtime.pdf>
-Package pdftex.def Info: figures/gemv_runtime.pdf  used on input line 354.
+Package pdftex.def Info: figures/gemv_runtime.pdf  used on input line 351.
 (pdftex.def)             Requested size: 241.49306pt x 118.3839pt.
 <figures/gemv_throughput.pdf, id=72, 860.00423pt x 421.58487pt>
 File: figures/gemv_throughput.pdf Graphic file (type pdf)
 <use figures/gemv_throughput.pdf>
-Package pdftex.def Info: figures/gemv_throughput.pdf  used on input line 359.
+Package pdftex.def Info: figures/gemv_throughput.pdf  used on input line 356.
 (pdftex.def)             Requested size: 241.49306pt x 118.37746pt.
 <figures/cg_runtime.pdf, id=73, 859.97035pt x 423.3637pt>
 File: figures/cg_runtime.pdf Graphic file (type pdf)
 <use figures/cg_runtime.pdf>
-Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 371.
+Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 368.
 (pdftex.def)             Requested size: 237.5805pt x 116.95831pt.
 
-Overfull \hbox (6.91736pt too wide) in paragraph at lines 380--396
+Overfull \hbox (6.91736pt too wide) in paragraph at lines 377--393
 \OT1/ptm/m/n/10 we ob-served no ma-te-rial change in run-time/throughput trends
 .
  []
 
 
-Overfull \hbox (1.74701pt too wide) in paragraph at lines 380--396
+Overfull \hbox (1.74701pt too wide) in paragraph at lines 377--393
 \OT1/ptm/m/n/10 All vari-ants im-prove with prob-lem size, con-sis-tent with fi
 xed
  []
 
 
-Overfull \hbox (8.00781pt too wide) in paragraph at lines 380--396
+Overfull \hbox (8.00781pt too wide) in paragraph at lines 377--393
 \OT1/ptm/m/n/10 and warp-level re-duc-tion largely re-move con-ver-sion and met
 a-
  []
 
 [3]
-Overfull \hbox (1.02779pt too wide) in paragraph at lines 397--414
+Overfull \hbox (1.02779pt too wide) in paragraph at lines 394--411
 []\OT1/ptm/b/n/10 Performance MatVec. \OT1/ptm/m/n/10 Fig-ures []1c[] and []1d[
 ] re-port MatVec
  []
@@ -616,7 +616,7 @@ iple pdfs with page group included in a single page
 pdfTeX warning: pdflatex (file ./figures/gemv_throughput.pdf): PDF inclusion: m
 ultiple pdfs with page group included in a single page
 > <./figures/cg_runtime.pdf>]
-Overfull \hbox (6.83495pt too wide) in paragraph at lines 440--451
+Overfull \hbox (6.83495pt too wide) in paragraph at lines 437--448
 \OT1/ptm/m/n/10 heav-ily skewed dis-tri-bu-tions ($[]\OT1/cmr/m/n/10 (10[]\OML/
 cmm/m/it/10 ; \OT1/cmr/m/n/10 10[])$\OT1/ptm/m/n/10 ), where
  []
@@ -624,54 +624,54 @@ cmm/m/it/10 ; \OT1/cmr/m/n/10 10[])$\OT1/ptm/m/n/10 ), where
 <figures/quant_error_dist.pdf, id=1631, 1817.28937pt x 517.935pt>
 File: figures/quant_error_dist.pdf Graphic file (type pdf)
 <use figures/quant_error_dist.pdf>
-Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 457.
+Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 454.
 (pdftex.def)             Requested size: 237.5805pt x 67.70535pt.
 <figures/dot_accuracy.pdf, id=1632, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracy.pdf Graphic file (type pdf)
 <use figures/dot_accuracy.pdf>
-Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 464.
+Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 461.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/dot_accuracyLinSpace.pdf, id=1633, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracyLinSpace.pdf Graphic file (type pdf)
 <use figures/dot_accuracyLinSpace.pdf>
 Package pdftex.def Info: figures/dot_accuracyLinSpace.pdf  used on input line 4
-71.
+68.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/matvec_accuracy.pdf, id=1638, 1387.58403pt x 419.166pt>
 File: figures/matvec_accuracy.pdf Graphic file (type pdf)
 <use figures/matvec_accuracy.pdf>
-Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 506.
+Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 503.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/cg_stability.pdf, id=1640, 1387.58403pt x 419.166pt>
 File: figures/cg_stability.pdf Graphic file (type pdf)
 <use figures/cg_stability.pdf>
-Package pdftex.def Info: figures/cg_stability.pdf  used on input line 525.
+Package pdftex.def Info: figures/cg_stability.pdf  used on input line 522.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/cg_error.pdf, id=1641, 1387.58403pt x 419.166pt>
 File: figures/cg_error.pdf Graphic file (type pdf)
 <use figures/cg_error.pdf>
-Package pdftex.def Info: figures/cg_error.pdf  used on input line 531.
+Package pdftex.def Info: figures/cg_error.pdf  used on input line 528.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 [5 <./figures/quant_error_dist.pdf> <./figures/dot_accuracy.pdf> <./figures/dot
 _accuracyLinSpace.pdf> <./figures/matvec_accuracy.pdf>]
-Overfull \hbox (3.06639pt too wide) in paragraph at lines 553--557
+Overfull \hbox (3.06639pt too wide) in paragraph at lines 550--554
 \OT1/ptm/m/n/10 This work demon-strates that block float-ing point (BFP) arith-
 
  []
 
 
-Overfull \hbox (2.78693pt too wide) in paragraph at lines 553--557
+Overfull \hbox (2.78693pt too wide) in paragraph at lines 550--554
 \OT1/ptm/m/n/10 mance gains over FP32 cuBLAS base-lines for iden-ti-cal prob-
  []
 
 
-Overfull \hbox (11.08687pt too wide) in paragraph at lines 565--572
+Overfull \hbox (11.08687pt too wide) in paragraph at lines 562--569
 \OT1/ptm/m/n/10 based base-line, stem-ming from both higher arith-metic through
 -
  []
 
 
-Overfull \hbox (2.70735pt too wide) in paragraph at lines 581--587
+Overfull \hbox (2.70735pt too wide) in paragraph at lines 578--584
 \OT1/ptm/m/n/10 prob-lems re-quires care-ful con-sid-er-a-tion of ac-cu-racy an
 d con-
  []
@@ -702,7 +702,7 @@ cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb>
 </usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/tex
 live/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist
 /fonts/type1/urw/times/utmri8a.pfb>
-Output written on report.pdf (6 pages, 902602 bytes).
+Output written on report.pdf (6 pages, 902609 bytes).
 PDF statistics:
  2165 PDF objects out of 2487 (max. 8388607)
  1244 compressed objects within 13 object streams
