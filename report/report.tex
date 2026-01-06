@@ -9,6 +9,7 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{subcaption}
 \usepackage{seqsplit}
+\usepackage{siunitx}
 
 % Example definitions.
 % --------------------
@@ -285,9 +286,11 @@ CPU BLAS: OpenBLAS 0.3.23
 
 \mypar{Measurement Methodology}
 For each runtime measurement, multiple repetitions were performed. Each repetition
-consists of several iterations of the same calculation to reduce the impact of
-measurement overhead. The number of iterations required to obtain a statistically
-stable result for each repetition is dynamically determined using Google Benchmark~\cite{GoogleBench},which was also used for making the time meassurements.
+consists of several iterations of the same calculation to reduce the impact of 
+measurement overhead. The number of iterations required to obtain a statistically % TODO: imprecise how many iterations, when is it "stable"? 
+stable result for each repetition is dynamically determined using Google
+Benchmark~\cite{GoogleBench},which was also used for making the time
+measurements.
 
 In all measurements, the ScaledMaxAbs policy was used for Quantization, except where
 stated otherwise.
@@ -311,8 +314,8 @@ Effective throughput is defined as the FP32-equivalent floating-point operation 
 \frac{2N^2}{T}, & \text{matrix--vector multiplication},
 \end{cases}
 \]
-where $T$ denotes the measured wall-clock execution time. Additional work such as conversion from FP8 to FP32 or bias/scale handling is not counted.
-
+where $T$ denotes the measured wall-clock execution time. Additional work such
+as conversion from FP8 to FP32 or bias/scale handling is not counted.
 
 \mypar{Normalized runtime}
 To compare performance across problem sizes, we define the normalized runtime as the
@@ -381,7 +384,7 @@ across the tested block sizes, we observed no material change in runtime/through
 trends. All variants improve with problem size, consistent with fixed
 launch/dispatch overheads at small $N$. The vectorized kernel exhibits the
 strongest scaling and approaches the bandwidth limit at large $N$, indicating
-that its FP8 pack loads and warp-level reduction largely remove conversion and
+that its FP8 packed loads and warp-level reduction largely remove conversion and
 metadata overheads. At the largest $N$, the vectorized kernel reaches up to a
 4.2$\times$ speedup over the FP32 cuBLAS baseline, matching the expectation
 that reduced-precision storage lowers memory traffic enough to amortize the
@@ -396,7 +399,7 @@ Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-throughput} report MatVec runti
 for $B=32$ over matrix sizes $N \times N$, using the same kernel variants as DOT. We report
 performance for $B=32$ only; across the tested block sizes, we observed no material change
 in runtime/throughput trends for all but the manual kernel. Similar to DOT, at low matrix sizes 
-all kernels suffer from launch/dispatch overheads and low SM occupancy. Past $N=16k$, the manual 
+all kernels suffer from launch/dispatch overheads and low SM occupancy. Past $N=\num{16384}$, the manual 
 kernel starts deteriorating, as the number of atomic adds required for accumulation exceeds
 the available parallelism. This effect is less pronounced for larger block sizes, as the number
 of atomic scales with $O(1/B)$ for fixed $N$ in the manual kernel. The balanced kernel removes 
@@ -404,7 +407,7 @@ this dependence on $B$ and thus stabilizes performance by not exceeding the rate
 the hardware can sustain. The vectorized kernel again exhibits the strongest scaling, but does not
 effectively reach the bandwidth limit like in the DOT case. For middeling $N$ the main issue is that % TODO: fix what ever "middeling" is
 the kernel cannot fully mask the latency of global memory accesses. At larger $N$, the issue is mostly 
-that the Load Store Unit (LSU) cannot cope with the number of issued load instructions. (Note that the bottleneck
+that the Load Store Unit (LSU) cannot cope with the number of issued load instructions (note that the bottleneck
 is hardware-specific). Different prefetching schemes were evaluated, but none are mature enough to be 
 included in this report. The speedup over the FP32 cuBLAS baseline is however still significant, consistent
 with the DOT case. 
@@ -419,7 +422,7 @@ reason is the higher throughput utilization, which was also observed in the perf
 of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method
 relies on dot products between relatively small vectors (of size 2048 in the measurement setup).
 The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together,
-these effects allow the BFP implementation to achieve an average speedup of approximately 50×
+these effects allow the BFP implementation to achieve an average speedup of approximately $50\times$
 compared to the FP32 baseline.
 Until convergence, FP32 required 7 iterations to reach its stricter precision-imposed target
 tolerance, whereas the BFP implementation reached its (looser) tolerance in 3 iterations.
@@ -449,6 +452,8 @@ shown here.
 
 \begin{figure}[t]
   \centering
+  % Maybe we should improve these plots even when I zoom in I can't clearly
+  % read what's going on.
   \includegraphics[width=\linewidth]{figures/quant_error_dist.pdf}
   \caption{Quantization relative error for different input distributions.}
   \label{fig:q-err}
@@ -518,7 +523,7 @@ errors and thus larger observed errors in the benchmarks.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figures/cg_stability.pdf}
-  \caption{CG percentage of diverged calcualtions.}
+  \caption{CG percentage of diverged calculations.}
   \label{fig:cg-stability}
 \end{figure}\textsc{}
 \begin{figure}[t]
@@ -553,7 +558,7 @@ performance gains over FP32 cuBLAS baselines for identical problem formulations,
 At the kernel level, optimized BFP DOT product and MatVec kernels show
 clear advantages over FP32 implementations. On an NVIDIA GH200 GPU, speedups of up to 4.6$\times$
 for dot products and up to 2.6$\times$ for MatVec were observed at large
-problem sizes. TThese gains are primarily due to reduced memory traffic and
+problem sizes. These gains are primarily due to reduced memory traffic and
 improved bandwidth utilization enabled by FP8 storage, while the overhead of
 scale, bias, and conversion operations did not limit the throughput.
 
@@ -563,7 +568,7 @@ runtime than an FP32 cuBLAS-based baseline, stemming from both higher arithmetic
 fact that CG relies on dot products of relatively small vectors, for which cuBLAS is not
 optimized. The BFP solver also converges in fewer iterations, but iteration counts and total
 runtime must be considered with care because of the tolerance in FP32 and BFP imposed by the
-precision differs.
+precision differs. % TODO: grammar of last sentence
 
 From an accuracy perspective, quantization, DOT, and MatVec
 typically introduce relative errors below 3\%.
