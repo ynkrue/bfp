@@ -19,7 +19,7 @@
 namespace bfp
 {
     /**
-     * Wraper for `cudaError_t` status returned by `cudaEventQuery`.
+     * Wrapper for `cudaError_t` status returned by `cudaEventQuery`.
      */
     enum EventStatus
     {
@@ -38,7 +38,7 @@ namespace bfp
      * - A static factory method `createWithFlags(unsigned int flags)` that returns an instance of the Event.
      * - A method `query()` that returns an `EventStatus`.
      * - A method `wait()` that blocks until the event is complete.
-     * this matches the CUDA event interface.
+     * This matches the CUDA event interface.
      */
     template<typename E>
     concept EventConcept = requires(E e) {
@@ -54,7 +54,7 @@ namespace bfp
      * - A method template `launchHostFunc<Fn>(Fn&& f)` that launches a host function on the stream.
      * - A method `waitOnEvent(Event_t e)` that makes the stream wait on the given event.
      * - A method `record(Event_t e)` that records the event on the stream.
-     * this matches the CUDA stream interface, and is designed to hold a reference to a stream (not own it).
+     * This matches the CUDA stream interface, and is designed to hold a reference to a stream (not own it).
      */
     template<typename S>
     concept StreamRefConcept = requires(S s) {
@@ -70,7 +70,7 @@ namespace bfp
      * - An associated StreamRef type `StreamRef_t` that satisfies the StreamRefConcept.
      * - A method `setStream(StreamRef_t s)` that sets the stream for the handler.
      * - A method `getStream()` that returns the current stream of the handler.
-     * this matches the CUBLAS handle interface (e.g., `cublasHandle_t`), and is
+     * This matches the CUBLAS handle interface (e.g., `cublasHandle_t`), and is
      * designed to hold a reference to a stream and a `cublasHandle_t` (not own them).
      */
     template<typename H>
@@ -401,6 +401,7 @@ namespace bfp
                         return cblasDKernel;
                     case MemoryType::DEVICE:
                         assert(!"TODO");
+                        // TODO: not implemented yet
                     default:
                         BFP_UNREACHABLE();
                     }
@@ -417,6 +418,7 @@ namespace bfp
                         return cblasSKernel;
                     case MemoryType::DEVICE:
                         assert(!"TODO");
+                        //TODO: Not implemented yet
                     default:
                         BFP_UNREACHABLE();
                     }

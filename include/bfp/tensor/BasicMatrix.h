@@ -25,17 +25,17 @@ namespace bfp
         // From pointer: Dangerous but fast. Creates an alias (non owning)
         constexpr Matrix(std::size_t rows, std::size_t cols, T* external, bfp::MemoryType memType = bfp::MemoryType::HOST) noexcept;
 
-        // Form initaliser list in collum major. Becomes owning
+        // From initializer list in column major. Becomes owning
         constexpr Matrix(std::size_t rows, std::size_t cols, std::initializer_list<T> init) noexcept;
 
-        // From nested initaliser list (in row major). Infer rows/cols and becomes owning
+        // From nested initializer list (in row major). Infer rows/cols and becomes owning
         constexpr Matrix(std::initializer_list<std::initializer_list<T>> init) noexcept;
 
-        // From Array in collum major, copies and becomes owning
+        // From Array in column major, copies and becomes owning
         template<std::size_t N>
         constexpr Matrix(std::size_t rows, std::size_t cols, const T (&arr)[N]) noexcept; // alloc + copy
 
-        // Assingments, will always copy the data into the memory
+        // Assignments, will always copy the data into the memory
         constexpr Matrix& operator=(T* external) noexcept;
         constexpr Matrix& operator=(std::initializer_list<T> init) noexcept;
         constexpr Matrix& operator=(std::initializer_list<std::initializer_list<T>> init) noexcept;

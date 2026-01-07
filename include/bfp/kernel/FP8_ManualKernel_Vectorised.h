@@ -31,7 +31,7 @@ namespace bfp::kernel
                  const float* __restrict__ y_biases_param, int incy,
                  float* __restrict__ result) override final
         {
-            // Tell compiler that parameters are alligned
+            // Tell compiler that parameters are aligned
             const Float8_E4M3* __restrict__ x_elements =
                 std::assume_aligned<32>(x_elements_param);
             const float* __restrict__ x_scales =

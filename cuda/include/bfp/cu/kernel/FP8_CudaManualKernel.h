@@ -146,7 +146,7 @@ namespace bfp::cu::kernel
                   float* C_scales,
                   float* C_biases, int ldc) override final
         {
-            // TODO: Not implmeneted yet
+            // TODO: Not implemented yet
         }
 
         // ----------------------

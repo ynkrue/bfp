@@ -25,7 +25,7 @@ namespace bfp::cu::kernel::vec
                                const float* __restrict__ y_biases,
                                float* __restrict__ result)
     {
-        // handle blocksize elements per thread
+        // Handle blocksize elements per thread
         extern __shared__ float cta_sum[];
 
         const std::size_t tid = threadIdx.x;
@@ -67,7 +67,7 @@ namespace bfp::cu::kernel::vec
         }
 
 #pragma unroll
-        // tail handling
+        // Tail handling
         for (; off < take; ++off) {
             const std::size_t elem_idx = idx + off;
             const float x = static_cast<float>(x_elements[elem_idx]);
@@ -80,12 +80,12 @@ namespace bfp::cu::kernel::vec
     }
         __syncthreads();
 
-        // reduce within each warp, only lane 0 write to smem
+        // Reduce within each warp, only lane 0 write to smem
         val = detail::warpReduceSum(val);
         if ((tid & 31) == 0) cta_sum[tid >> 5] = val;
         __syncthreads();
 
-        // reduce across warps
+        // Reduce across warps
         float warp_val = (tid < blockDim.x / WARP_SIZE) ? cta_sum[tid] : 0.0f;
         warp_val = detail::warpReduceSum(warp_val);
         if (tid == 0) atomicAdd(result, warp_val);
@@ -104,7 +104,7 @@ namespace bfp::cu::kernel::vec
     {
         if (n == 0) return;
         
-        // define gpu layout
+        // Define gpu layout
         const std::size_t num_ctas = (n + THREADS_PER_BLOCK * elements_per_thr - 1) / (THREADS_PER_BLOCK * elements_per_thr); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 

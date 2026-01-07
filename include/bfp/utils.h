@@ -16,7 +16,7 @@ namespace bfp
 {
     /**
      * Base class for all errors.
-     * \details Use the makeError<T> function to create errors
+     * \details Use the makeError<T> function to create errors.
      */
     class Error : public std::exception
     {
@@ -49,7 +49,7 @@ namespace bfp
 
 #if BFP_CUDA_ENABLED
     /**
-     * Wraper for CUDA errors
+     * Wrapper for CUDA errors.
      */
     struct CudaError : public Error
     {
@@ -59,7 +59,7 @@ namespace bfp
     };
 
     /**
-     * Wraper for CUBLAS errors
+     * Wrapper for CUBLAS errors.
      */
     struct CublasError : public Error
     {
@@ -70,14 +70,14 @@ namespace bfp
 #endif
 }
 
-/** Handle -Wunused-parameter warning when CUDA is disabled */
+/** Handle -Wunused-parameter warning when CUDA is disabled. */
 #if BFP_CUDA_ENABLED
 #define BFP_USED_BY_CUDA
 #else
 #define BFP_USED_BY_CUDA [[maybe_unused]]
 #endif
 
-/** Indicate unreachable code to the compiler for optimization */
+/** Indicate unreachable code to the compiler for optimization. */
 #if defined(__GNUC__) || defined(__clang__)
 #define BFP_UNREACHABLE() __builtin_unreachable()
 #elif defined(_MSC_VER)

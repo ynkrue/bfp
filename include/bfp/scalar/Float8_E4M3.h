@@ -30,7 +30,7 @@ namespace bfp
             return *this;
         };
 
-        // Conversion to flaot
+        // Conversion to float
         constexpr inline operator float() const noexcept { return fp8_to_fp32(); };
 
         // Helper Function

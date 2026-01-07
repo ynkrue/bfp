@@ -162,7 +162,7 @@ namespace bfp::kernel
                           float* __restrict__ y_scales,
                           float* __restrict__ y_biases, int incy) override
         {
-            // TODO: Not implmeneted yet
+            // TODO: Not implemented yet
             std::copy_n(x_elements, n, y_elements);
             std::copy_n(x_scales, n / BlockSize, y_scales);
             std::copy_n(x_biases, n / BlockSize, y_biases);

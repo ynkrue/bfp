@@ -238,7 +238,7 @@ namespace bfp::kernel
                           Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
         /**
-         * @brief same as functions above, but for structures out of 2d Blocks
+         * @brief Same as functions above, but for structures out of 2d Blocks
          * @param m Number of rows of x.
          * @param n Number of columns of x.
          * @param alpha Pointer to the scalar alpha.
@@ -252,7 +252,7 @@ namespace bfp::kernel
                              Element_T* x_elements, Scale_T* x_scales, Bias_T* x_biases, int incx) = 0;
 
         /**
-         * @brief same as functions above, but for structures out of 2d Blocks
+         * @brief Same as functions above, but for structures out of 2d Blocks
          * @param m Number of rows of x.
          * @param n Number of columns of x.
          * @param alpha Pointer to the scalar alpha.
@@ -271,7 +271,7 @@ namespace bfp::kernel
                             Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
         /**
-         * @brief same as functions above, but for structures out of 2d Blocks
+         * @brief Same as functions above, but for structures out of 2d Blocks
          * @param m Number of rows of x.
          * @param n Number of columns of x.
          * @param x_elements Pointer to vector x elements.
@@ -288,7 +288,7 @@ namespace bfp::kernel
                             Element_T* y_elements, Scale_T* y_scales, Bias_T* y_biases, int incy) = 0;
 
         /**
-         * @brief same as functions above, but for structures out of 2d Blocks
+         * @brief Same as functions above, but for structures out of 2d Blocks
          * @param n Number of elements to swap.
          * @param x_elements Pointer to vector x elements.
          * @param x_scales Pointer to vector x scales.

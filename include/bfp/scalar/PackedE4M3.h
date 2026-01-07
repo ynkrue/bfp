@@ -75,14 +75,14 @@ namespace bfp
 
             __m256i resultLow{};
 
-            // denormal case
+            // Denormal case
             __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
             __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
             __m256 denormLowRes = _mm256_cvtepi32_ps(mants32Low) * (1.f / 512.f);
 
             resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
 
-            // normal case
+            // Normal case
             __m256i exponentBiasAdjust = _mm256_set1_epi32(static_cast<uint32_t>(127 - 7) << 23);
             __m256i valueBits32Low = _mm256_cvtepu8_epi32(valueBits);
             __m256i normalMask32Low = _mm256_cvtepi8_epi32(normalMask);
@@ -92,12 +92,12 @@ namespace bfp
 
             resultLow = _mm256_blendv_epi8(resultLow, normalLowRes, normalMask32Low);
 
-            // restore sign bit
+            // Restore sign bit
             __m256i signMaskLow = _mm256_and_si256(_mm256_cvtepi8_epi32(signs),
                                                    _mm256_set1_epi32(0x80'00'00'00));
             resultLow = _mm256_or_si256(resultLow, signMaskLow);
 
-            // nan case
+            // NaN case
             __m256i nanMaskLow = _mm256_cvtepi8_epi32(nanMask);
             resultLow = _mm256_blendv_epi8(resultLow, nanPack, nanMaskLow);
 
@@ -117,14 +117,14 @@ namespace bfp
 	    
             __m256i resultLow{};
 
-            // denormal case
+            // Denormal case
             __m256i mants32Low = _mm256_cvtepu8_epi32(mants);
             __m256i denormMask32Low = _mm256_cvtepi8_epi32(denormMask);
             __m256 denormLowRes = _mm256_cvtepi32_ps(mants32Low) * (1.f / 512.f);
 
             resultLow = _mm256_blendv_epi8(resultLow, _mm256_castps_si256(denormLowRes), denormMask32Low);
 
-            // normal case
+            // Normal case
             __m256i exponentBiasAdjust = _mm256_set1_epi32(static_cast<uint32_t>(127 - 7) << 23);
             __m256i valueBits32Low = _mm256_cvtepu8_epi32(valueBits);
             __m256i normalMask32Low = _mm256_cvtepi8_epi32(normalMask);
@@ -134,12 +134,12 @@ namespace bfp
 
             resultLow = _mm256_blendv_epi8(resultLow, normalLowRes, normalMask32Low);
 
-            // restore sign bit
+            // Restore sign bit
             __m256i signMaskLow = _mm256_and_si256(_mm256_cvtepi8_epi32(signs),
                                                    _mm256_set1_epi32(0x80'00'00'00));
             resultLow = _mm256_or_si256(resultLow, signMaskLow);
 
-            // nan case
+            // NaN case
             __m256i nanMaskLow = _mm256_cvtepi8_epi32(nanMask);
             resultLow = _mm256_blendv_epi8(resultLow, nanPack, nanMaskLow);
 

@@ -40,7 +40,7 @@ namespace bfp
         using size_type = bfp::size_t;
 
         /**
-         * Default Constructor
+         * Default constructor.
          * \details Creates an empty `Memory<T>` that is not owned with
          *      type `HOST`.
          */
@@ -54,12 +54,12 @@ namespace bfp
 
         /**
          * This constructor doesn't really have a use without introducing errors.
-         * Use Memory<T>::makeAlias to create aliasing Memory objects
+         * Use Memory<T>::makeAlias to create aliasing Memory objects.
          */
         Memory(const Memory<T>& other) = delete;
 
         /**
-         * Move Constructor
+         * Move constructor.
          * \tparam S The type of elements stored in the other memory.
          * \param other The other `Memory<S>` to move from.
          * \details This constructor creates a new `Memory<T>` object by
@@ -79,13 +79,13 @@ namespace bfp
         }
 
         /**
-         * This operator doesn't really have a use without introducing errors.\n
-         * Use Memory<T>::makeAlias to create aliasing Memory objects
+         * This operator doesn't really have a use without introducing errors.
+         * Use Memory<T>::makeAlias to create aliasing Memory objects.
          */
         Memory<T>& operator=(const Memory<T>& other) = delete;
 
         /**
-         * Destructor
+         * Destructor.
          * \throws Assert if the `Memory<T>` is an owner and the memory
          *     is not null, indicating a memory leak, since a free resets
          *     the memory to null.
@@ -93,11 +93,11 @@ namespace bfp
         ~Memory()
         {
             if (isOwner())
-                assert(isNull() && "memory leak, owner didn't free it's memory");
+                assert(isNull() && "memory leak, owner didn't free its memory");
         }
 
         /**
-         * Move Assignment Operator
+         * Move assignment operator.
          * \tparam S The type of elements stored in the other memory.
          * \param other The other `Memory<S>` to move from.
          * \return A reference to the current `Memory<T>` object.

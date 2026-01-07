@@ -13,7 +13,7 @@ namespace bfp::cu::kernel::vec
     // ========================================================= GEMV =========================================================
 
     /**
-     * @brief Manual naive matrix-vector multiplication y = Ax.
+     * @brief Manual matrix-vector multiplication y = Ax.
      *
      * Parallel layout:
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
@@ -99,7 +99,7 @@ namespace bfp::cu::kernel::vec
     }
 
     /**
-     * @brief Manual naive matrix-vector multiplication y = Ax.
+     * @brief Manual matrix-vector multiplication y = Ax.
      *
      * Parallel layout:
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
@@ -218,7 +218,7 @@ namespace bfp::cu::kernel::vec
             // Eg: for a 1024x1024 Matrix with 128x128 Tensor Blocks and ElementsPerThread = 64
             // create a grid of 8x16 gpu-blocks, and inside each block work with 128 threads
 
-            // threads go along the rows of the matrix
+            // Threads go along the rows of the matrix
 
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(grid_dim_x, grid_dim_y);

@@ -12,16 +12,15 @@ namespace bfp::cu::kernel::balance
     // ========================================================= GEMV =========================================================
 
     /**
-     * @brief Manual naive matrix-vector multiplication y = Ax.
+     * @brief Manual matrix-vector multiplication y = Ax.
      *
      * Parallel layout:
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
      *  which work off the complete Block.
      */
 
-    // ATENTION: This is barely ever used, case 1 is more common
 
-    template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread> // TODO wichtig, this template stuff is sketchy!
+    template<int BlockSize, int ElementsPerThread = kGemvElementsPerThread>
     __global__ void GEMVKernelManualBalanced_case2(std::size_t m, std::size_t n,
                                                    const float* alpha,
                                                    const f8* A_elements,
@@ -78,7 +77,7 @@ namespace bfp::cu::kernel::balance
     }
 
     /**
-     * @brief Manual naive matrix-vector multiplication y = Ax.
+     * @brief Manual matrix-vector multiplication y = Ax.
      *
      * Parallel layout:
      *  CUDA thread block contains exactly one 2d-Tensor block and a limited number of threads,
@@ -187,7 +186,7 @@ namespace bfp::cu::kernel::balance
             // Eg: for a 1024x1024 Matrix with 128x128 Tensor Blocks and ElementsPerThread = 64
             // create a grid of 8x16 gpu-blocks, and inside each block work with 128 threads
 
-            // threads go along the rows of the matrix
+            // Threads go along the rows of the matrix
 
             dim3 blockDim(1, BlockSize);
             dim3 gridDim(grid_dim_x, grid_dim_y);
