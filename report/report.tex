@@ -60,25 +60,23 @@
 \maketitle
 %
 \begin{abstract}
-Memory bandwidth increasingly limits performance in modern computational workloads,
+Memory bandwidth increasingly limits performance in modern workloads,
 motivating the use of reduced numerical precision to lower data movement.
 We present a C++/CUDA library implementing block floating point (BFP) arithmetic
 using the 8-bit FP8 E4M3 format, where blocks of values share a scale and bias to preserve
-dynamic range while significantly reducing storage. The library supports quantization
+dynamic range while reducing storage. The library supports quantization
 from FP32 and implements vector dot products and matrix--vector multiplication on GPU CUDA cores.
 
-We evaluate multiple quantization policies and kernel variants, and integrate the
-proposed operations into a conjugate gradient (CG) solver. On a NVIDIA GH200 GPU,
+We evaluate quantization policies and kernel variants, integrating
+the operations into a conjugate gradient (CG) solver. On a NVIDIA GH200 GPU,
 the BFP implementation achieves speedups of up to 4.6$\times$ for dot products and
-up to 2.6$\times$ for matrix--vector multiplication compared to FP32 cuBLAS baselines.
-In CG, these improvements result in substantially lower per-iteration runtimes for the
-tested problem sizes.
+up to 2.6$\times$ for matrix--vector multiplication compared to FP32 cuBLAS.
+In CG, this yields lower per-iteration runtimes.
 
 Quantization and basic linear algebra operations typically incur relative errors below
-3\%, while error accumulation in CG depends strongly on the matrix condition number
+3\%, while error accumulation in CG depends on the matrix condition number
 and block size. The results show that FP8 BFP arithmetic is effective for bandwidth-bound
-dense linear algebra workloads with moderate accuracy requirements, but requires careful
-use in iterative solvers.
+dense linear algebra workloads with moderate accuracy requirements, but requires care in iterative solvers.
 \end{abstract}
 
 
@@ -96,8 +94,8 @@ Trading controlled reductions in numerical accuracy for lower memory traffic
 can therefore substantially increase effective throughput.
 In practice this can be achieved by employing lower-precision formats such as
 FP16, Bfloat16, or FP8. While these formats substantially reduce memory
-traffic, the smaller exponent and mantissa significantly limit dynamic range
-and numerical accuracy. Mixed-precision approaches address this limitation by
+traffic, but limit the dynamic range and numerical accuracy.
+Mixed-precision approaches address this limitation by
 combining multiple precisions within a single computation, allowing throughput
 gains to be traded against accuracy loss in a controlled manner. Block floating
 point (BFP) is one such approach, in which groups of values are represented
@@ -106,23 +104,21 @@ effectively increases the usable dynamic range and resolution, while having
 comparable payload bandwidth requirements to low-precision storage.
 
 \mypar{Problem statement and scope}
-We implement and evaluate a C++/CUDA BFP library for block-aligned dense
-vectors and matrices using the FP8 E4M3 format. The study focuses on vector dot
-products (DOT) and matrix--vector multiplication (MatVec) on a GPU backend.
-These kernels are further integrated into a conjugate gradient (CG) solver,
-which serves as a case study to assess end-to-end performance and numerical
-behavior in a non-trivial iterative setting.
+We implement a C++/\allowbreak CUDA BFP library for block-aligned dense
+vectors and matrices using the FP8 E4M3 format. Focus is on vector dot
+products (DOT) and matrix--vector multiplication (MatVec) on GPU.
+These kernels are integrated into a conjugate gradient (CG) solver,
+which is used to assess end-to-end performance and numerical
+behavior in an iterative setting.
 
 \mypar{Related work}
-Block-scaled low-precision formats are standardized by the OCP MX
-specification, which defines the block-level scaling model and supports FP8
-formats~\cite{OCPMX}. NVIDIA’s CUDA Math API specifies FP8 datatypes and
-provides optimzied conversion functions for CUDA~\cite{CUDAMathAPI}. Mixed-precision
-strategies for scientific workloads have been studied in HPC contexts,
-quantifying the accuracy/performance trade-offs across GPU
-generations~\cite{Cao2023MixedPrecision}. In contrast, our work presents a BFP
-tensor abstraction with explicit kernel-variant accuracy and performance
-analysis, and evaluates it end-to-end via a CG case study.
+Block-scaled low-precision formats are standardized by OCP MX~\cite{OCPMX}.
+NVIDIA’s CUDA Math API provides FP8 datatypes and optimized conversions~\cite{CUDAMathAPI}.
+Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
+quantifying accuracy/performance trade-offs across GPU
+generations~\cite{Cao2023MixedPrecision}. 
+In contrast, we provide a BFP tensor abstraction with kernel-level
+performance/\allowbreak accuracy analysis, evaluated end-to-end via CG.
 
 \section{Background}\label{sec:background}
 \mypar{Floating Point}
@@ -212,8 +208,9 @@ The quantization layer operates on FP32 blocks, computes a per-block scale and b
 and produces FP8 elements.
 
 The storage layer separates payload and metadata.
-\texttt{BlockVector} and \texttt{BlockMatrix} own three contiguous arrays: elements, scales, and biases,
-through \texttt{Memory<T>}, which handles allocation, ownership, aliasing, and host/device placement.
+\linebreak\texttt{BlockVector} and \texttt{BlockMatrix} own three contiguous arrays: elements,
+scales, and biases,
+through \texttt{Memory<T>}, which handles allocation, ownership, aliasing, and host/\allowbreak device placement.
 \texttt{BlockMatrix} stores elements within $B \times B$ blocks contiguously in column-major order,
 with blocks themselves in row-major order. This layout improves data locality on GPU.
 
@@ -479,7 +476,7 @@ with the law of large numbers. The larger block size exhibits a slightly higher 
 error across all values of $N$, which is consistent with the scale and bias being shared
 among more elements.
 
-In Figure~\ref{fig:dot-acc-linspace}, the vectors are initialized deterministically with
+In Figure~\ref{fig:dot-acc-linSpace}, the vectors are initialized deterministically with
 $x_i = y_i = i$. For vector sizes $N \in {2^{10},2^{14}}$, the relative error behaves
 deterministically across repeated runs. As $N$ increases to $2^{18}$, this determinism
 breaks, reflecting the fact that parallel floating-point reductions are generally
