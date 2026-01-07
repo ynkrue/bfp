@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2026.1.6)  7 JAN 2026 17:48
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2026.1.6)  7 JAN 2026 20:39
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -553,36 +553,59 @@ File: figures/gemv_throughput.pdf Graphic file (type pdf)
 <use figures/gemv_throughput.pdf>
 Package pdftex.def Info: figures/gemv_throughput.pdf  used on input line 345.
 (pdftex.def)             Requested size: 241.49306pt x 118.37746pt.
-<figures/cg_runtime.pdf, id=72, 859.97035pt x 423.3637pt>
-File: figures/cg_runtime.pdf Graphic file (type pdf)
-<use figures/cg_runtime.pdf>
-Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 357.
-(pdftex.def)             Requested size: 237.5805pt x 116.95831pt.
 
-Overfull \hbox (6.91736pt too wide) in paragraph at lines 366--382
+Overfull \hbox (6.91736pt too wide) in paragraph at lines 355--371
 \OT1/ptm/m/n/10 we ob-served no ma-te-rial change in run-time/throughput trends
 .
  []
 
 
-Overfull \hbox (1.74701pt too wide) in paragraph at lines 366--382
+Overfull \hbox (1.74701pt too wide) in paragraph at lines 355--371
 \OT1/ptm/m/n/10 All vari-ants im-prove with prob-lem size, con-sis-tent with fi
 xed
  []
 
 
-Overfull \hbox (8.00781pt too wide) in paragraph at lines 366--382
+Overfull \hbox (8.00781pt too wide) in paragraph at lines 355--371
 \OT1/ptm/m/n/10 and warp-level re-duc-tion largely re-move con-ver-sion and met
 a-
  []
 
 
-Overfull \hbox (1.02779pt too wide) in paragraph at lines 383--400
+Overfull \hbox (1.02779pt too wide) in paragraph at lines 372--389
 []\OT1/ptm/b/n/10 Performance MatVec. \OT1/ptm/m/n/10 Fig-ures []1c[] and []1d[
 ] re-port MatVec
  []
 
 [3]
+<figures/cg_runtime.pdf, id=83, 859.97035pt x 423.3637pt>
+File: figures/cg_runtime.pdf Graphic file (type pdf)
+<use figures/cg_runtime.pdf>
+Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 393.
+(pdftex.def)             Requested size: 237.5805pt x 116.95831pt.
+
+Underfull \hbox (badness 10000) in paragraph at lines 399--419
+
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 399--419
+
+ []
+
+
+
+pdfTeX warning: pdflatex (file ./figures/quant_error_dist.pdf): PDF inclusion: 
+found PDF version <1.7>, but at most version <1.5> allowed
+<figures/quant_error_dist.pdf, id=86, 956.60487pt x 204.48697pt>
+File: figures/quant_error_dist.pdf Graphic file (type pdf)
+<use figures/quant_error_dist.pdf>
+Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 424.
+(pdftex.def)             Requested size: 497.92322pt x 106.43678pt.
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
  [4 <./figures/dot_runtime.pdf> <./figures/dot_throughput.pdf
@@ -598,77 +621,70 @@ iple pdfs with page group included in a single page
 pdfTeX warning: pdflatex (file ./figures/gemv_throughput.pdf): PDF inclusion: m
 ultiple pdfs with page group included in a single page
 > <./figures/cg_runtime.pdf>]
-Overfull \hbox (6.83495pt too wide) in paragraph at lines 426--437
+Overfull \hbox (6.83495pt too wide) in paragraph at lines 435--446
 \OT1/ptm/m/n/10 heav-ily skewed dis-tri-bu-tions ($[]\OT1/cmr/m/n/10 (10[]\OML/
 cmm/m/it/10 ; \OT1/cmr/m/n/10 10[])$\OT1/ptm/m/n/10 ), where
  []
 
-<figures/quant_error_dist.pdf, id=1631, 1817.28937pt x 517.935pt>
-File: figures/quant_error_dist.pdf Graphic file (type pdf)
-<use figures/quant_error_dist.pdf>
-Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 443.
-(pdftex.def)             Requested size: 497.92322pt x 141.907pt.
-<figures/dot_accuracy.pdf, id=1632, 1387.58403pt x 419.166pt>
+<figures/dot_accuracy.pdf, id=1631, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracy.pdf Graphic file (type pdf)
 <use figures/dot_accuracy.pdf>
-Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 450.
+Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 452.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/dot_accuracyLinSpace.pdf, id=1633, 1387.58403pt x 419.166pt>
+<figures/dot_accuracyLinSpace.pdf, id=1632, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracyLinSpace.pdf Graphic file (type pdf)
 <use figures/dot_accuracyLinSpace.pdf>
 Package pdftex.def Info: figures/dot_accuracyLinSpace.pdf  used on input line 4
-57.
+59.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/matvec_accuracy.pdf, id=1638, 1387.58403pt x 419.166pt>
+<figures/matvec_accuracy.pdf, id=1637, 1387.58403pt x 419.166pt>
 File: figures/matvec_accuracy.pdf Graphic file (type pdf)
 <use figures/matvec_accuracy.pdf>
-Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 492.
+Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 494.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/cg_stability.pdf, id=1640, 1387.58403pt x 419.166pt>
+<figures/cg_stability.pdf, id=1639, 1387.58403pt x 419.166pt>
 File: figures/cg_stability.pdf Graphic file (type pdf)
 <use figures/cg_stability.pdf>
-Package pdftex.def Info: figures/cg_stability.pdf  used on input line 511.
+Package pdftex.def Info: figures/cg_stability.pdf  used on input line 513.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-<figures/cg_error.pdf, id=1641, 1387.58403pt x 419.166pt>
+<figures/cg_error.pdf, id=1640, 1387.58403pt x 419.166pt>
 File: figures/cg_error.pdf Graphic file (type pdf)
 <use figures/cg_error.pdf>
-Package pdftex.def Info: figures/cg_error.pdf  used on input line 517.
+Package pdftex.def Info: figures/cg_error.pdf  used on input line 519.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
-
-Overfull \hbox (3.06639pt too wide) in paragraph at lines 539--543
+[5 <./figures/quant_error_dist.pdf> <./figures/dot_accuracy.pdf> <./figures/dot
+_accuracyLinSpace.pdf> <./figures/matvec_accuracy.pdf>]
+Overfull \hbox (3.06639pt too wide) in paragraph at lines 541--545
 \OT1/ptm/m/n/10 This work demon-strates that block float-ing point (BFP) arith-
 
  []
 
 
-Overfull \hbox (2.78693pt too wide) in paragraph at lines 539--543
+Overfull \hbox (2.78693pt too wide) in paragraph at lines 541--545
 \OT1/ptm/m/n/10 mance gains over FP32 cuBLAS base-lines for iden-ti-cal prob-
  []
 
 
-Overfull \hbox (11.08687pt too wide) in paragraph at lines 551--558
+Overfull \hbox (11.08687pt too wide) in paragraph at lines 553--560
 \OT1/ptm/m/n/10 based base-line, stem-ming from both higher arith-metic through
 -
  []
 
-[5]
-Overfull \hbox (2.70735pt too wide) in paragraph at lines 567--573
+
+Overfull \hbox (2.70735pt too wide) in paragraph at lines 569--575
 \OT1/ptm/m/n/10 prob-lems re-quires care-ful con-sid-er-a-tion of ac-cu-racy an
 d con-
  []
 
-(./report.bbl) [6 <./figures/quant_error_dist.pdf> <./figures/dot_accuracy.pdf>
- <./figures/dot_accuracyLinSpace.pdf> <./figures/matvec_accuracy.pdf> <./figure
-s/cg_stability.pdf>] [7
-
- <./figures/cg_error.pdf>] (./report.aux)
+(./report.bbl) [6 <./figures/cg_stability.pdf> <./figures/cg_error.pdf>]
+(./report.aux)
 Package rerunfilecheck Info: File `report.out' has not changed.
 (rerunfilecheck)             Checksum: AAFC11BE3BCB65AA641F0DBD7CAB1077;765.
  ) 
 Here is how much of TeX's memory you used:
- 15120 strings out of 477136
- 296040 string characters out of 5813393
- 1872388 words of memory out of 6000000
+ 15119 strings out of 477136
+ 296034 string characters out of 5813393
+ 1871388 words of memory out of 6000000
  35184 multiletter control sequences out of 15000+600000
  534500 words of font info for 82 fonts, out of 8000000 for 9000
  430 hyphenation exceptions out of 8191
@@ -686,10 +702,10 @@ cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb>
 </usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/tex
 live/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist
 /fonts/type1/urw/times/utmri8a.pfb>
-Output written on report.pdf (7 pages, 902014 bytes).
+Output written on report.pdf (6 pages, 901603 bytes).
 PDF statistics:
- 2170 PDF objects out of 2487 (max. 8388607)
- 1248 compressed objects within 13 object streams
- 29 named destinations out of 1000 (max. 500000)
+ 2081 PDF objects out of 2487 (max. 8388607)
+ 1192 compressed objects within 12 object streams
+ 28 named destinations out of 1000 (max. 500000)
  112 words of extra memory for PDF output out of 10000 (max. 10000000)
 
