@@ -11,12 +11,12 @@
 #include <float.h>
 #include <math.h>
 
-namespace bfp::cu::quantization
+namespace bfp::quantization
 {
-    using kernel::detail::WarpMinMax;
-    using kernel::detail::warpReduceMax;
-    using kernel::detail::warpReduceMinMax;
-    using kernel::detail::warpReduceSum;
+    using cu::kernel::detail::WarpMinMax;
+    using cu::kernel::detail::warpReduceMax;
+    using cu::kernel::detail::warpReduceMinMax;
+    using cu::kernel::detail::warpReduceSum;
 
     namespace
     {

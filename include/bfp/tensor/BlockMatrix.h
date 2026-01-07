@@ -260,7 +260,7 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         if (memType() == bfp::MemoryType::DEVICE)
         {
-            bfp::cu::quantization::launchEncode2D<BlockSize>(m_rows, m_cols, src.data(), scales(), biases(), elements());
+            bfp::quantization::launchEncode2D<BlockSize>(m_rows, m_cols, src.data(), scales(), biases(), elements());
         }
 #endif // BFP_CUDA_ENABLED
 	return *this;

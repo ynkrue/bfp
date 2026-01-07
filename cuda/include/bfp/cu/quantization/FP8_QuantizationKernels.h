@@ -3,7 +3,7 @@
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
 
-namespace bfp::cu::quantization
+namespace bfp::quantization
 {
     using f8 = __nv_fp8_e4m3;
 

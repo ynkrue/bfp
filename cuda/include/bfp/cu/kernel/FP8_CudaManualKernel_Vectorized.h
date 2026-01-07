@@ -183,7 +183,7 @@ namespace bfp::cu::kernel
                                                                           beta,
                                                                           d_result_gemv_);
 
-            bfp::cu::quantization::launchEncodeKernel<BlockSize>(m,
+            bfp::quantization::launchEncodeKernel<BlockSize>(m,
                                                                  d_result_gemv_,
                                                                  y_scales,
                                                                  y_biases,
@@ -218,7 +218,7 @@ namespace bfp::cu::kernel
                 d_result_gemv_,
                 alpha);
 
-            bfp::cu::quantization::launchEncodeKernel<BlockSize>(
+            bfp::quantization::launchEncodeKernel<BlockSize>(
                 n,
                 d_result_gemv_,
                 y_scales,

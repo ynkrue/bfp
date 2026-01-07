@@ -988,7 +988,7 @@ BENCHMARK(BM_Pow2MaxAbsBlock_AVX2_OMP_Bias<32>)
 
 // CUDA Quantization Benchmarks
 
-template<bfp::cu::quantization::QuantPolicy Policy, int BlockSize>
+template<bfp::quantization::QuantPolicy Policy, int BlockSize>
 static void BM_CUDA_Quantization(benchmark::State& state)
 {
     const int length = state.range(0);
@@ -1001,6 +1001,7 @@ static void BM_CUDA_Quantization(benchmark::State& state)
     // Device memory
     auto deviceInput = bfp::Memory<float>::alloc(length, bfp::MemoryType::DEVICE);
     auto deviceScales = bfp::Memory<float>::alloc(n_blocks, bfp::MemoryType::DEVICE);
+    auto deviceBiases = bfp::Memory<float>::alloc(n_blocks, bfp::MemoryType::DEVICE);
     auto deviceElements = bfp::Memory<bfp::Float8_E4M3>::alloc(length, bfp::MemoryType::DEVICE);
 
     // Copy input to device
@@ -1009,23 +1010,25 @@ static void BM_CUDA_Quantization(benchmark::State& state)
 
     for (auto _ : state)
     {
-        bfp::cu::quantization::launch_encode_f32<Policy, BlockSize>(
-            length, deviceInput.ptr(), deviceScales.ptr(), deviceElements.ptr());
+        bfp::quantization::launchEncodeKernel<BlockSize>(
+            length, deviceInput.ptr(), deviceScales.ptr(), deviceBiases.ptr(), deviceElements.ptr());
         
         cudaDeviceSynchronize();
         
         benchmark::DoNotOptimize(deviceElements);
         benchmark::DoNotOptimize(deviceScales);
+        benchmark::DoNotOptimize(deviceBiases);
     }
 
     state.SetBytesProcessed(state.iterations() * length * sizeof(float));
     
     deviceInput.free();
     deviceScales.free();
+    deviceBiases.free();
     deviceElements.free();
 }
 
-template<bfp::cu::quantization::QuantPolicy Policy, int BlockSize>
+template<bfp::quantization::QuantPolicy Policy, int BlockSize>
 static void BM_CUDA_QuantizationBias(benchmark::State& state)
 {
     const int length = state.range(0);
@@ -1047,7 +1050,7 @@ static void BM_CUDA_QuantizationBias(benchmark::State& state)
 
     for (auto _ : state)
     {
-        bfp::cu::quantization::launch_encode_f32_bias<Policy, BlockSize>(
+        bfp::quantization::launchEncodeKernel<BlockSize>(
             length, deviceInput.ptr(), deviceScales.ptr(), 
             deviceBiases.ptr(), deviceElements.ptr());
         
@@ -1067,7 +1070,7 @@ static void BM_CUDA_QuantizationBias(benchmark::State& state)
 }
 
 // MaxAbs Policy Benchmarks
-BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::MaxAbs, 32>)
+BENCHMARK(BM_CUDA_Quantization<bfp::quantization::QuantPolicy::MaxAbs, 32>)
     ->Name("Quantization/MaxAbs/cu/32")
     ->Arg(4096)
     ->Arg(32768)
@@ -1076,7 +1079,7 @@ BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::MaxAbs, 32>)
     ->Arg(16777216)
     ->Arg(67108864);
 
-BENCHMARK(BM_CUDA_QuantizationBias<bfp::cu::quantization::QuantPolicy::MaxAbs, 32>)
+BENCHMARK(BM_CUDA_QuantizationBias<bfp::quantization::QuantPolicy::MaxAbs, 32>)
     ->Name("Quantization/MaxAbsBias/cu/32")
     ->Arg(4096)
     ->Arg(32768)
@@ -1086,7 +1089,7 @@ BENCHMARK(BM_CUDA_QuantizationBias<bfp::cu::quantization::QuantPolicy::MaxAbs, 3
     ->Arg(67108864);
 
 // L2Norm Policy Benchmarks
-BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::L2Norm, 32>)
+BENCHMARK(BM_CUDA_Quantization<bfp::quantization::QuantPolicy::L2Norm, 32>)
     ->Name("Quantization/L2Norm/cu/32")
     ->Arg(4096)
     ->Arg(32768)
@@ -1095,7 +1098,7 @@ BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::L2Norm, 32>)
     ->Arg(16777216)
     ->Arg(67108864);
 
-BENCHMARK(BM_CUDA_QuantizationBias<bfp::cu::quantization::QuantPolicy::L2Norm, 32>)
+BENCHMARK(BM_CUDA_QuantizationBias<bfp::quantization::QuantPolicy::L2Norm, 32>)
     ->Name("Quantization/L2NormBias/cu/32")
     ->Arg(4096)
     ->Arg(32768)
@@ -1105,7 +1108,7 @@ BENCHMARK(BM_CUDA_QuantizationBias<bfp::cu::quantization::QuantPolicy::L2Norm, 3
     ->Arg(67108864);
 
 // Pow2MaxAbs Policy Benchmarks
-BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::Pow2MaxAbs, 32>)
+BENCHMARK(BM_CUDA_Quantization<bfp::quantization::QuantPolicy::Pow2MaxAbs, 32>)
     ->Name("Quantization/Pow2MaxAbs/cu/32")
     ->Arg(4096)
     ->Arg(32768)
@@ -1114,7 +1117,7 @@ BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::Pow2MaxAbs, 3
     ->Arg(16777216)
     ->Arg(67108864);
 
-BENCHMARK(BM_CUDA_QuantizationBias<bfp::cu::quantization::QuantPolicy::Pow2MaxAbs, 32>)
+BENCHMARK(BM_CUDA_QuantizationBias<bfp::quantization::QuantPolicy::Pow2MaxAbs, 32>)
     ->Name("Quantization/Pow2MaxAbsBias/cu/32")
     ->Arg(4096)
     ->Arg(32768)
@@ -1124,7 +1127,7 @@ BENCHMARK(BM_CUDA_QuantizationBias<bfp::cu::quantization::QuantPolicy::Pow2MaxAb
     ->Arg(67108864);
 
 // Different block sizes for MaxAbs
-BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::MaxAbs, 64>)
+BENCHMARK(BM_CUDA_Quantization<bfp::quantization::QuantPolicy::MaxAbs, 64>)
     ->Name("Quantization/MaxAbs/cu/64")
     ->Arg(4096)
     ->Arg(32768)
@@ -1133,7 +1136,7 @@ BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::MaxAbs, 64>)
     ->Arg(16777216)
     ->Arg(67108864);
 
-BENCHMARK(BM_CUDA_Quantization<bfp::cu::quantization::QuantPolicy::MaxAbs, 128>)
+BENCHMARK(BM_CUDA_Quantization<bfp::quantization::QuantPolicy::MaxAbs, 128>)
     ->Name("Quantization/MaxAbs/cu/128")
     ->Arg(4096)
     ->Arg(32768)
