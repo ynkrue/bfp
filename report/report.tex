@@ -117,7 +117,7 @@ behavior in a non-trivial iterative setting.
 Block-scaled low-precision formats are standardized by the OCP MX
 specification, which defines the block-level scaling model and supports FP8
 formats~\cite{OCPMX}. NVIDIA’s CUDA Math API specifies FP8 datatypes and
-provides conversion intrinsics in CUDA~\cite{CUDAMathAPI}. Mixed-precision
+provides optimzied conversion functions for CUDA~\cite{CUDAMathAPI}. Mixed-precision
 strategies for scientific workloads have been studied in HPC contexts,
 quantifying the accuracy/performance trade-offs across GPU
 generations~\cite{Cao2023MixedPrecision}. In contrast, our work presents a BFP
@@ -185,50 +185,42 @@ y_{b,i} = \mathrm{round}\!\left(\frac{x_{b,i} - t_b}{s_b}\right).
 
 
 \mypar{FP8 support on modern GPU}
-Newer generations of GPUs include native support for reduced precision formats.
-GPUs with the Hopper or Blackwell architectures natively support storage and
+Modern GPUs with the Hopper or Blackwell architectures natively support storage and
 casting of FP8 data, but are only able to perform calculation in specialised
 Tensor Cores. In the Hopper architecture blocks have a size of 128, while the
 Blackwell architecture also allows blocks of size 32 in accordance with the OCP
 MX specification. Neither hardware supports block-level bias in Tensor Cores.
-In contrast, CUDA cores do not have native support for casting and calculating
+In contrast, CUDA Cores do not have native support for casting and calculating
 with FP8. Arithmetic operations between multiple FP8 values must instead be performed by
-casting to FP16 or FP32, using the native calculation capabilities of that
-format, before casting back to FP8. Optimised functions for casting are
-available in the CUDA Math API ~\cite{CUDAMathAPI}.
+casting to FP16 or FP32, using the calculation capabilities of that
+format, before casting back to FP8.
 
 \section{Implementation}\label{sec:yourmethod}
 In the whole implementation, the elements are saved in FP8 (E4M3), while the
 scale and bias are saved in IEEE FP32. Calculations are executed using FP32 on CUDA cores,
 specialised Tensor cores are not used. It
 is assumed that vector/matrix sizes are multiples of the block size $B$ and $B
-\in \{2,4,8,16,32,64,128,256\}$. We vary block size $B$, kernel variant, and
-quantization policy across experiments, where policies include MaxAbs, L2Norm,
-and Pow2MaxAbs.
+\in \{2,4,8,16,32,64,128,256\}$.
 
 \mypar{Architecture layering}
-The implementation follows a scalar-to-kernel stack with explicit data representation
-boundaries. At the lowest level, \texttt{Float8\_E4M3} defines the FP8 storage format
+The implementation is layered. \texttt{Float8\_E4M3} defines the FP8 storage format
 and provides FP32$\leftrightarrow$FP8 conversions, including vectorized AVX2 FP8$\times$4
-loads/stores via \linebreak
-\texttt{PackedE4M3}.
-On CUDA, the device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for optimised
+loads/stores via \texttt{PackedE4M3}.
+On CUDA, device kernels use \texttt{\_\_nv\_fp8\_e4m3}\cite{CUDAMathAPI} for optimized
 operations.
 The quantization layer operates on FP32 blocks, computes a per-block scale and bias,
 and produces FP8 elements.
 
-The storage layer separates payload and metadata.\linebreak
-\texttt{BlockVector} and \texttt{BlockMatrix}
-own three contiguous arrays: elements, scales and biases, through \texttt{Memory<T>}, which handles
-allocation, ownership, aliasing and host/device placement explicitly. 
-BlockMatrix stores the elements within a 2D-block of size $B \times B$
-contiguously in column-major order, with blocks themselves being in row-major order. This
-layout is chosen to assist data-locality when computing on GPU.
+The storage layer separates payload and metadata.
+\texttt{BlockVector} and \texttt{BlockMatrix} own three contiguous arrays: elements, scales, and biases,
+through \texttt{Memory<T>}, which handles allocation, ownership, aliasing, and host/device placement.
+\texttt{BlockMatrix} stores elements within $B \times B$ blocks contiguously in column-major order,
+with blocks themselves in row-major order. This layout improves data locality on GPU.
 
-Finally, high-level operations dispatch to \texttt{KernelBase} implementations selected by a
+High-level operations dispatch to \texttt{KernelBase} implementations selected by a
 configurable \texttt{KernelMode} and memory type. The host path uses CPU kernels (including BLAS
-baselines), while the device path selects CUDA implementations or cuBLAS baselines, allowing
-identical tensor abstractions across different backends.
+baselines), while the device path selects CUDA kernels or cuBLAS baselines, allowing identical
+tensor abstractions across backends.
 
 
 \mypar{Kernel Types}
@@ -246,6 +238,7 @@ There are also CPU versions of the kernels available, which use AVX2 instruction
 For comparison a CPU baseline of calculations in FP32 using CBLAS (\texttt{cblas\_sdot}) is available.
 
 \mypar{Quantization}
+Implemented quantization policies include MaxAbs, L2Norm, and Pow2MaxAbs.
 Encode/decode are handled by specialized CUDA kernels on the GPU.
 Each warp processes one BFP-block, uses warp-level reductions to compute statistics, writes a
 single scale/bias per block from lane 0, and quantizes elements to \texttt{\_\_nv\_fp8\_e4m3}
@@ -401,7 +394,7 @@ the available parallelism. This effect is less pronounced for larger block sizes
 of atomic scales with $O(1/B)$ for fixed $N$ in the manual kernel. The balanced kernel removes 
 this dependence on $B$ and thus stabilizes performance by not exceeding the rate of atomic adds 
 the hardware can sustain. The vectorized kernel again exhibits the strongest scaling, but does not
-effectively reach the bandwidth limit like in the DOT case. For medium $N$ the main issue is that
+get as close to the bandwidth limit as the DOT case. For medium $N$ the main issue is that
 the kernel cannot fully mask the latency of global memory accesses. At larger $N$, the issue is mostly 
 that the Load Store Unit (LSU) cannot cope with the number of issued load instructions (note that the bottleneck
 is hardware-specific). Different prefetching schemes were evaluated, but none are mature enough to be 
@@ -446,14 +439,14 @@ range. Additional comparisons and results are available in the repository under
 shown here.
 
 
-\begin{figure}[t]
+\begin{figure*}[t]
   \centering
   % Maybe we should improve these plots even when I zoom in I can't clearly
   % read what's going on.
   \includegraphics[width=\linewidth]{figures/quant_error_dist.pdf}
   \caption{Quantization relative error for different input distributions.}
   \label{fig:q-err}
-\end{figure}
+\end{figure*}
 
 \begin{figure}[t]
   \centering
