@@ -31,7 +31,7 @@
 %
 % Single address.
 % ---------------
-\name{Lukas Ammann, Raphael Caixeta, Gian Laager, Djahan Lamaei, Yannik Rüfenacht} 
+\name{Lukas Ammann, Raphael Caixeta, Gian Laager, Djahan Lamaei, Yannik R├╝fenacht} 
 \address{Department of Computer Science\\ ETH Z\"urich\\Z\"urich, Switzerland}
 
 % For example:
@@ -113,7 +113,7 @@ behavior in an iterative setting.
 
 \mypar{Related work}
 Block-scaled low-precision formats are standardized by OCP MX~\cite{OCPMX}.
-NVIDIA’s CUDA Math API provides FP8 datatypes and optimized conversions~\cite{CUDAMathAPI}.
+NVIDIAΓÇÖs CUDA Math API provides FP8 datatypes and optimized conversions~\cite{CUDAMathAPI}.
 Mixed-precision strategies for scientific workloads have been studied in HPC contexts,
 quantifying accuracy/performance trade-offs across GPU
 generations~\cite{Cao2023MixedPrecision}. 
@@ -161,7 +161,7 @@ bytes per element. This defines the ideal data-movement bound for solving a
 problem of a given size.
 
 \mypar{Quantization policies}
-For a given block $b$, the bias $t_b$ is computed as the midpoint of the block’s minimum and maximum values:
+For a given block $b$, the bias $t_b$ is computed as the midpoint of the blockΓÇÖs minimum and maximum values:
 \[
 t_b = \frac{1}{2}\left(\min_i x_{b,i} + \max_i x_{b,i}\right).
 \]
@@ -405,7 +405,7 @@ We report the per-iteration runtime to decouple kernel performance from converge
 Figure~\ref{fig:cg-runtime} shows the runtime per iteration. It can be observed that the per-iteration
 runtime of the FP8 BFP implementation is lower than that of the FP32 reference implementation. One
 reason is the higher throughput utilization, which was also observed in the performance evaluation
-of the dot product and matrix–vector multiplication. In addition, the conjugate gradient method
+of the dot product and matrixΓÇôvector multiplication. In addition, the conjugate gradient method
 relies on dot products between relatively small vectors (of size 2048 in the measurement setup).
 The cuBLAS backend used in the FP32 baseline is not optimized for such small problem sizes. Together,
 these effects allow the BFP implementation to achieve an average speedup of approximately $50\times$
@@ -587,3 +587,4 @@ linear algebra and other scientific computing workloads.
 %%% mode: LaTeX
 %%% TeX-master: t
 %%% End:
+
