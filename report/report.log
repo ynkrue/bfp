@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2026.1.6)  7 JAN 2026 16:42
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023) (preloaded format=pdflatex 2026.1.6)  7 JAN 2026 16:47
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -541,12 +541,12 @@ Overfull \hbox (3.28758pt too wide) in paragraph at lines 279--283
  []
 
 
-Overfull \hbox (0.82718pt too wide) in paragraph at lines 292--294
+Overfull \hbox (0.82718pt too wide) in paragraph at lines 291--293
 []\OT1/ptm/m/n/10 In all mea-sure-ments, the Scaled-Max-Abs pol-icy was used
  []
 
 
-Overfull \hbox (0.32687pt too wide) in paragraph at lines 317--320
+Overfull \hbox (0.32687pt too wide) in paragraph at lines 316--319
 \OT1/ptm/m/n/10 prob-lem sizes, we de-fine the nor-mal-ized run-time as the wal
 l-
  []
@@ -554,48 +554,48 @@ l-
 <figures/dot_runtime.pdf, id=69, 860.00294pt x 421.8336pt>
 File: figures/dot_runtime.pdf Graphic file (type pdf)
 <use figures/dot_runtime.pdf>
-Package pdftex.def Info: figures/dot_runtime.pdf  used on input line 339.
+Package pdftex.def Info: figures/dot_runtime.pdf  used on input line 338.
 (pdftex.def)             Requested size: 241.49306pt x 118.4473pt.
 <figures/dot_throughput.pdf, id=70, 859.95717pt x 421.8336pt>
 File: figures/dot_throughput.pdf Graphic file (type pdf)
 <use figures/dot_throughput.pdf>
-Package pdftex.def Info: figures/dot_throughput.pdf  used on input line 344.
+Package pdftex.def Info: figures/dot_throughput.pdf  used on input line 343.
 (pdftex.def)             Requested size: 241.49306pt x 118.45374pt.
 <figures/gemv_runtime.pdf, id=71, 859.98665pt x 421.58487pt>
 File: figures/gemv_runtime.pdf Graphic file (type pdf)
 <use figures/gemv_runtime.pdf>
-Package pdftex.def Info: figures/gemv_runtime.pdf  used on input line 351.
+Package pdftex.def Info: figures/gemv_runtime.pdf  used on input line 350.
 (pdftex.def)             Requested size: 241.49306pt x 118.3839pt.
 <figures/gemv_throughput.pdf, id=72, 860.00423pt x 421.58487pt>
 File: figures/gemv_throughput.pdf Graphic file (type pdf)
 <use figures/gemv_throughput.pdf>
-Package pdftex.def Info: figures/gemv_throughput.pdf  used on input line 356.
+Package pdftex.def Info: figures/gemv_throughput.pdf  used on input line 355.
 (pdftex.def)             Requested size: 241.49306pt x 118.37746pt.
 <figures/cg_runtime.pdf, id=73, 859.97035pt x 423.3637pt>
 File: figures/cg_runtime.pdf Graphic file (type pdf)
 <use figures/cg_runtime.pdf>
-Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 368.
+Package pdftex.def Info: figures/cg_runtime.pdf  used on input line 367.
 (pdftex.def)             Requested size: 237.5805pt x 116.95831pt.
 
-Overfull \hbox (6.91736pt too wide) in paragraph at lines 377--393
+Overfull \hbox (6.91736pt too wide) in paragraph at lines 376--392
 \OT1/ptm/m/n/10 we ob-served no ma-te-rial change in run-time/throughput trends
 .
  []
 
 
-Overfull \hbox (1.74701pt too wide) in paragraph at lines 377--393
+Overfull \hbox (1.74701pt too wide) in paragraph at lines 376--392
 \OT1/ptm/m/n/10 All vari-ants im-prove with prob-lem size, con-sis-tent with fi
 xed
  []
 
 
-Overfull \hbox (8.00781pt too wide) in paragraph at lines 377--393
+Overfull \hbox (8.00781pt too wide) in paragraph at lines 376--392
 \OT1/ptm/m/n/10 and warp-level re-duc-tion largely re-move con-ver-sion and met
 a-
  []
 
 [3]
-Overfull \hbox (1.02779pt too wide) in paragraph at lines 394--411
+Overfull \hbox (1.02779pt too wide) in paragraph at lines 393--410
 []\OT1/ptm/b/n/10 Performance MatVec. \OT1/ptm/m/n/10 Fig-ures []1c[] and []1d[
 ] re-port MatVec
  []
@@ -616,7 +616,7 @@ iple pdfs with page group included in a single page
 pdfTeX warning: pdflatex (file ./figures/gemv_throughput.pdf): PDF inclusion: m
 ultiple pdfs with page group included in a single page
 > <./figures/cg_runtime.pdf>]
-Overfull \hbox (6.83495pt too wide) in paragraph at lines 437--448
+Overfull \hbox (6.83495pt too wide) in paragraph at lines 436--447
 \OT1/ptm/m/n/10 heav-ily skewed dis-tri-bu-tions ($[]\OT1/cmr/m/n/10 (10[]\OML/
 cmm/m/it/10 ; \OT1/cmr/m/n/10 10[])$\OT1/ptm/m/n/10 ), where
  []
@@ -624,58 +624,58 @@ cmm/m/it/10 ; \OT1/cmr/m/n/10 10[])$\OT1/ptm/m/n/10 ), where
 <figures/quant_error_dist.pdf, id=1631, 1817.28937pt x 517.935pt>
 File: figures/quant_error_dist.pdf Graphic file (type pdf)
 <use figures/quant_error_dist.pdf>
-Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 454.
+Package pdftex.def Info: figures/quant_error_dist.pdf  used on input line 453.
 (pdftex.def)             Requested size: 237.5805pt x 67.70535pt.
 <figures/dot_accuracy.pdf, id=1632, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracy.pdf Graphic file (type pdf)
 <use figures/dot_accuracy.pdf>
-Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 461.
+Package pdftex.def Info: figures/dot_accuracy.pdf  used on input line 460.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/dot_accuracyLinSpace.pdf, id=1633, 1387.58403pt x 419.166pt>
 File: figures/dot_accuracyLinSpace.pdf Graphic file (type pdf)
 <use figures/dot_accuracyLinSpace.pdf>
 Package pdftex.def Info: figures/dot_accuracyLinSpace.pdf  used on input line 4
-68.
+67.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 
 LaTeX Warning: Reference `fig:dot-acc-linspace' on page 5 undefined on input li
-ne 490.
+ne 489.
 
 <figures/matvec_accuracy.pdf, id=1637, 1387.58403pt x 419.166pt>
 File: figures/matvec_accuracy.pdf Graphic file (type pdf)
 <use figures/matvec_accuracy.pdf>
-Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 503.
+Package pdftex.def Info: figures/matvec_accuracy.pdf  used on input line 502.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/cg_stability.pdf, id=1639, 1387.58403pt x 419.166pt>
 File: figures/cg_stability.pdf Graphic file (type pdf)
 <use figures/cg_stability.pdf>
-Package pdftex.def Info: figures/cg_stability.pdf  used on input line 522.
+Package pdftex.def Info: figures/cg_stability.pdf  used on input line 521.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 <figures/cg_error.pdf, id=1640, 1387.58403pt x 419.166pt>
 File: figures/cg_error.pdf Graphic file (type pdf)
 <use figures/cg_error.pdf>
-Package pdftex.def Info: figures/cg_error.pdf  used on input line 528.
+Package pdftex.def Info: figures/cg_error.pdf  used on input line 527.
 (pdftex.def)             Requested size: 237.5805pt x 71.76895pt.
 [5 <./figures/quant_error_dist.pdf> <./figures/dot_accuracy.pdf> <./figures/dot
 _accuracyLinSpace.pdf> <./figures/matvec_accuracy.pdf>]
-Overfull \hbox (3.06639pt too wide) in paragraph at lines 550--554
+Overfull \hbox (3.06639pt too wide) in paragraph at lines 549--553
 \OT1/ptm/m/n/10 This work demon-strates that block float-ing point (BFP) arith-
 
  []
 
 
-Overfull \hbox (2.78693pt too wide) in paragraph at lines 550--554
+Overfull \hbox (2.78693pt too wide) in paragraph at lines 549--553
 \OT1/ptm/m/n/10 mance gains over FP32 cuBLAS base-lines for iden-ti-cal prob-
  []
 
 
-Overfull \hbox (11.08687pt too wide) in paragraph at lines 562--569
+Overfull \hbox (11.08687pt too wide) in paragraph at lines 561--568
 \OT1/ptm/m/n/10 based base-line, stem-ming from both higher arith-metic through
 -
  []
 
 
-Overfull \hbox (2.70735pt too wide) in paragraph at lines 578--584
+Overfull \hbox (2.70735pt too wide) in paragraph at lines 577--583
 \OT1/ptm/m/n/10 prob-lems re-quires care-ful con-sid-er-a-tion of ac-cu-racy an
 d con-
  []
@@ -709,7 +709,7 @@ cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb>
 </usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/tex
 live/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist
 /fonts/type1/urw/times/utmri8a.pfb>
-Output written on report.pdf (6 pages, 903182 bytes).
+Output written on report.pdf (6 pages, 903184 bytes).
 PDF statistics:
  2164 PDF objects out of 2487 (max. 8388607)
  1243 compressed objects within 13 object streams

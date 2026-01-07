@@ -284,10 +284,9 @@ CPU BLAS: OpenBLAS 0.3.23
 \mypar{Measurement Methodology}
 For each runtime measurement, multiple repetitions were performed. Each repetition
 consists of several iterations of the same calculation to reduce the impact of 
-measurement overhead. The number of iterations required to obtain a statistically % TODO: imprecise how many iterations, when is it "stable"? 
-stable result for each repetition is dynamically determined using Google
-Benchmark~\cite{GoogleBench}, which was also used for making the time
-measurements.
+measurement overhead. The number of iterations required to achieve a repetion runtime of at least
+0.5 seconds is dynamically determined using Google
+Benchmark~\cite{GoogleBench}, which was used for all the runtime measurements.
 
 In all measurements, the ScaledMaxAbs policy was used for Quantization, except where
 stated otherwise.
