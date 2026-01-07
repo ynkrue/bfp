@@ -481,13 +481,21 @@ s = \langle \mathrm{BFP}(\mathbf{x}), \mathrm{BFP}(\mathbf{y}) \rangle, \quad
 s_{\mathrm{ref}} = \langle \mathbf{x}, \mathbf{y} \rangle.
 \]
 
-For Uniform$(0,1)$ inputs (Figure~\ref{fig:dot-acc}), relative error decreases with $N$
-for both block sizes, reflecting that the dot magnitude grows faster than the accumulated
-quantization noise. The $B=128$ curves sit above $B=32$ at all $N$ because more elements
-share one scale/bias. For LinSpace$(0,N)$ inputs (Figure~\ref{fig:dot-acc-linSpace}),
-the small-$N$ trend is similar, but at large $N$ the error increases and the spread narrows:
-the tail of large entries dominates the sum, and reduction-order effects diminish variance.
-This highlights that error behavior depends on both distribution and scaling granularity.
+For Uniform$(0,1)$ inputs (Figure~\ref{fig:dot-acc}), the relative error decreases with
+increasing $N$ for both block sizes, as expected due to error cancellation in accordance
+with the law of large numbers. The larger block size exhibits a slightly higher median
+error across all values of $N$, which is consistent with the scale and bias being shared
+among more elements.
+
+In Figure~\ref{fig:dot-acc-linspace}, the vectors are initialized deterministically with
+$x_i = y_i = i$. For vector sizes $N \in {2^{10},2^{14}}$, the relative error behaves
+deterministically across repeated runs. As $N$ increases to $2^{18}$, this determinism
+breaks, reflecting the fact that parallel floating-point reductions are generally
+non-deterministic. For $N = 2^{26}$, the error increases again due to the limited precision
+of floating-point arithmetic when accumulating values of very different magnitudes, while
+the variance of the error decreases, as large values toward the end of the
+vector increasingly dominate the accumulated result. Consequently, increasing the
+problem size does not necessarily lead to a reduction in relative error.
 
 
 \begin{figure}[t]
