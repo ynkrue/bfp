@@ -30,7 +30,7 @@ build/docs/readTheDocs/index.html
 
 ## Benchmarking Guide (GPU)
 
-For GPU Benchmarking, consult the file ```test/CudaTensorBench.cpp```. In that file one can set:
+For GPU Benchmarking, consult the files ```test/CudaTensorBench.cpp``` and ```ConjugateGradientBench.cpp```. In the files one can set:
 
 1. Benchmarking Ranges for both Dot and MatVec
 
@@ -38,8 +38,28 @@ For GPU Benchmarking, consult the file ```test/CudaTensorBench.cpp```. In that f
 
 ```ctrl+f``` "Hint" in ```test/CudaTensorBench.cpp``` to find out where.
 
-This gets built to TODO
+Then build the benchmarks:
+```bash
+cd build
+make bfp-bench
+```
 
+And run, using regex to filter. Here is the command with filter for all Tensor benchmarks on the GPU:
+```bash
+./test/bfp-bench --benchmark_filter=Tensor/CUDA/*
+```
+
+
+## Error Meassurements
+For error meassurements, consult the files ```test/TensorError.cpp``` and ```test/ConjugateGradientError.cpp```
+
+The measurement experiments can be built with
+```bash
+make bfp-exp-err # Tensor operation error
+make bfp-exp-cg  # Conjugate gradient error
+```
+
+Upon executing the results for different block sizes B and vector sizes N are reportet, where B=-1 stands for the reference in FP32 without blocks.
 
 ## Adding another Kernel (GPU)
 
