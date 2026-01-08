@@ -28,6 +28,7 @@ namespace bfp
 
     // ==================== KERNEL FACTORY ====================
 
+    //Hint: Add your kernel to this enum
     enum KernelMode
     {
         BLAS,
@@ -118,6 +119,7 @@ namespace bfp
                 kernel->setHandle(handle);
                 return kernel;
             }
+            //Hint: Add your kernel here (or above for CPU)
             case (CUDA_MANUAL):
                 return std::make_unique<cu::kernel::CudaManualKernelFloat8<BlockSize>>();
             case (CUDA_BALANCED):

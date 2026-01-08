@@ -14,7 +14,7 @@ namespace bfp::cu::kernel::balance
 
     inline constexpr int elements_per_thr = ElementsPerThreadConfig::balanced_dot;
 
-    // warp reduction in register
+    // Warp reduction in register
     template<int BlockSize>
     __global__ void DOTKernelBalanced(std::size_t n,
                                const f8* __restrict__ x_elements,
@@ -44,12 +44,12 @@ namespace bfp::cu::kernel::balance
         }
         __syncthreads();
 
-        // reduce within each warp, only lane 0 write to smem
+        // Reduce within each warp, only lane 0 write to smem
         val = detail::warpReduceSum(val);
         if ((tid & 31) == 0) cta_sum[tid >> 5] = val;
         __syncthreads();
 
-        // reduce across warps
+        // Reduce across warps
         float warp_val = (tid < blockDim.x / WARP_SIZE) ? cta_sum[tid] : 0.0f;
         warp_val = detail::warpReduceSum(warp_val);
         // if (tid == 0) result[blockIdx.x] = warp_val;
@@ -68,7 +68,7 @@ namespace bfp::cu::kernel::balance
     {
         if (n == 0) return;
         
-        // define gpu layout
+        // Define gpu layout
         const std::size_t num_ctas = (n + THREADS_PER_BLOCK * elements_per_thr - 1) / (THREADS_PER_BLOCK * elements_per_thr); // number of cuda thread blocks
         const std::size_t shared_bytes = THREADS_PER_BLOCK * sizeof(float);
 

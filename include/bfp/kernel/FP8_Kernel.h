@@ -217,7 +217,7 @@ namespace bfp::kernel
                             float* __restrict__ y_scales,
                             float* __restrict__ y_biases, int incy) final override
         {
-            // TODO
+            // TODO: Not implemented yet
         }
     };
 } // namespace bfp::kernel

@@ -28,6 +28,7 @@ namespace
     static std::mt19937 gen(42);
     static std::uniform_real_distribution<float> distrib(1.0f, 3.0f);
 
+    // Hint: Benchmark sizes here
     constexpr int kMatVecRangeMin = int64_t{1} << 10;
     constexpr int kMatVecRangeMax = int64_t{1} << 17;
     constexpr int64_t kDotRangeMin = int64_t{1} << 17;
@@ -256,6 +257,7 @@ static void BM_tensor_FP32_MatVec_CuBlas(benchmark::State& state)
 #define REGISTER_MATVEC_MODE(MODE, LABEL)       \
     REGISTER_FP8_MATVEC_BENCH(32, MODE, LABEL);
 
+//Hint: Register benchmarks below
 // ================================================ CUDA Kernels =================================================
 
 BENCHMARK(BM_tensor_FP32_Vector_Dot_CuBlas)

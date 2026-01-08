@@ -3,11 +3,11 @@
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
 
-namespace bfp::cu::quantization
+namespace bfp::quantization
 {
     using f8 = __nv_fp8_e4m3;
 
-    inline constexpr std::size_t MAX_BLOCKS = 2147483647; // TODO: what does this mean?
+    inline constexpr std::size_t MAX_BLOCKS = 2147483647;
 
     template<int BlockSize>
     void launchDecodeKernel(std::size_t n,

@@ -221,7 +221,7 @@ namespace bfp
 #if BFP_CUDA_ENABLED
         if (memType() == bfp::MemoryType::DEVICE)
         {
-            bfp::cu::quantization::launchEncodeKernel<BlockSize>(src.size(), src.data(), scales(), biases(), elements());
+            bfp::quantization::launchEncodeKernel<BlockSize>(src.size(), src.data(), scales(), biases(), elements());
         }
 #endif // BFP_CUDA_ENABLED
         return *this;
