@@ -69,7 +69,7 @@ from FP32 and implements vector dot products and matrix--vector multiplication o
 
 We evaluate quantization policies and kernel variants, integrating
 the operations into a conjugate gradient (CG) solver. On a NVIDIA GH200 GPU,
-the BFP implementation achieves speedups of up to 4.6$\times$ for dot products and
+the BFP implementation achieves speedups of up to 4.2$\times$ for dot products and
 up to 2.6$\times$ for matrix--vector multiplication compared to FP32 cuBLAS.
 In CG, this yields lower per-iteration runtimes.
 
@@ -188,7 +188,7 @@ Blackwell architecture also allows blocks of size 32 in accordance with the OCP
 MX specification. Neither hardware supports block-level bias in Tensor Cores.
 In contrast, CUDA Cores do not have native support for casting and calculating
 with FP8. Arithmetic operations between multiple FP8 values must instead be performed by
-casting to FP16 or FP32, using the calculation capabilities of that
+casting to FP16 or FP32, using the hardware calculation capabilities of that
 format, before casting back to FP8.
 
 \section{Implementation}\label{sec:yourmethod}
@@ -544,7 +544,7 @@ GPUs when executed on CUDA cores. The proposed implementation achieves substanti
 performance gains over FP32 cuBLAS baselines for identical problem formulations, while losing accuracy.
 
 At the kernel level, optimized BFP DOT product and MatVec kernels show
-clear advantages over FP32 implementations. On an NVIDIA GH200 GPU, speedups of up to 4.6$\times$
+clear advantages over FP32 implementations. On an NVIDIA GH200 GPU, speedups of up to 4.2$\times$
 for dot products and up to 2.6$\times$ for MatVec were observed at large
 problem sizes. These gains are primarily due to reduced memory traffic and
 improved bandwidth utilization enabled by FP8 storage, while the overhead of
