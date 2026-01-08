@@ -366,8 +366,7 @@ that reduced-precision storage lowers memory traffic enough to amortize the
 extra conversion and scale-\allowbreak bias arithmetic and improve both throughput and
 runtime. The manual and balanced
 kernels scale well but remain
-further from the bandwidth bound, consistent with extra per-element work
-and scale/bias traffic.
+further from the bandwidth bound, consistent with extra per-element work and less optimal data access patterns.
 
 \mypar{Performance MatVec}
 Figures~\ref{fig:gemv-runtime} and \ref{fig:gemv-throughput} report MatVec runtime and throughput
@@ -375,8 +374,7 @@ for $B=32$ over matrix sizes $N \times N$, using the same kernel variants as DOT
 performance for $B=32$ only; across the tested block sizes, we observed no material change
 in runtime/\allowbreak throughput trends for all but the manual kernel. Similar to DOT, at low matrix sizes 
 all kernels suffer from launch/dispatch overheads and low SM occupancy. Past $N=\num{16384}$, the manual 
-kernel starts deteriorating, as the number of atomic adds required for accumulation exceeds
-the available parallelism. This effect is less pronounced for larger block sizes, as the number
+kernel starts deteriorating, as the required number of atomic adds increases. This effect is less pronounced for larger block sizes, as the number
 of atomic scales with $O(1/B)$ for fixed $N$ in the manual kernel. The balanced kernel removes 
 this dependence on $B$ and thus stabilizes performance by not exceeding the rate of atomic adds 
 the hardware can sustain. The vectorized kernel again exhibits the strongest scaling, but does not
@@ -385,7 +383,7 @@ the kernel cannot fully mask the latency of global memory accesses. At larger $N
 that the Load Store Unit (LSU) cannot cope with the number of issued load instructions (note that the bottleneck
 is hardware-specific). Different prefetching schemes were evaluated, but none are mature enough to be 
 included in this report. The speedup over the FP32 cuBLAS baseline is however still significant, consistent
-with the DOT case. 
+with the results form DOT. 
 
 
 \begin{figure}[h]
@@ -414,8 +412,6 @@ As a result, the total runtime advantage of the BFP implementation is further in
 the iteration counts are not directly comparable due to the different convergence criteria.
 Figure~\ref{fig:cg-runtime} also compares the performance of different block sizes, with no
 notable differences between the average runtime of block sizes 32 and 128.
-\\
-\\
 
 \begin{figure*}[h]
   \centering
@@ -496,14 +492,15 @@ problem size does not necessarily lead to a reduction in relative error.
   \label{fig:gemv-acc}
 \end{figure}
 \mypar{Accuracy of MatVec}
-Figure~\ref{fig:gemv-acc} reports the relative error of the reconstructed solution 
-of the quantized problem $\mathbf{y}_{\mathrm{rec}}$ compared to the reference solution
+Figure~\ref{fig:gemv-acc} reports the relative error, for $\mathrm{Uniform}(0,1)$ inputs,
+between the reconstructed solution 
+of the quantized problem $\mathbf{y}_{\mathrm{rec}}$ and the reference solution
 $\mathbf{y}_{\mathrm{ref}}$. Specifically, we have
 \[
 \mathbf{y}_{\mathrm{rec}} = \REC(\BFP(\mathbf{A}) \cdot \BFP(\mathbf{x})), \quad
 \mathbf{y}_{\mathrm{ref}} = \mathbf{A} \mathbf{x}.
 \]
-The observed error trends with a $\mathrm{Uniform}(0,1)$ distribution are the same as in DOT,
+The observed error trends are the same as in DOT,
 with the errors getting smaller as N increases. The reason for the larger errors compared to DOT 
 are the 2d blocks. Having more elements share a scale and bias naturally leads to larger quantization 
 errors and thus larger observed errors in the benchmarks.
@@ -525,11 +522,11 @@ errors and thus larger observed errors in the benchmarks.
 Figures~\ref{fig:cg-stability} and \ref{fig:cg-error} report the error of the conjugate
 gradient (CG) example against a constructed exact solution. Figure~\ref{fig:cg-stability}
 shows stability for different matrix condition numbers $\kappa$, where the percentage
-indicates the fraction of runs with a relative error below 1. Figure~\ref{fig:cg-error}
+indicates the fraction of runs with a relative error below 1, which did thus not diverge. Figure~\ref{fig:cg-error}
 shows the relative L2 errors of the stable runs. 
-Stability depends on $\kappa$: for $B=128$, $\kappa=4$ is more stable than $\kappa=2$. In
+Stability depends on the exact $\kappa$: for $B=128$, $\kappa=4$ is more stable than $\kappa=2$, but in
 general, the error grows and stability decreases as $\kappa$ increases. For larger $\kappa$ (not shown) stability
-approaches 0\%. For each $\kappa$, using a smaller block size $B=32$ improves both error and
+approaches 0\%. For each $\kappa$, using the smaller block size $B=32$ improves both error and
 stability compared to $B=128$. 
 For reference, the relative L2 error of an FP32 implementation at $\kappa=4$ is on average
 approximately $8 \cdot 10^{-4}\%$, much lower than the 32\% ($B=32$) and 43\% ($B=128$) observed
@@ -543,9 +540,9 @@ significantly improve performance for bandwidth-bound dense linear algebra workl
 GPUs when executed on CUDA cores. The proposed implementation achieves substantial
 performance gains over FP32 cuBLAS baselines for identical problem formulations, while losing accuracy.
 
-At the kernel level, optimized BFP DOT product and MatVec kernels show
+In terms of runtime, optimized BFP DOT and MatVec kernels show
 clear advantages over FP32 implementations. On an NVIDIA GH200 GPU, speedups of up to 4.2$\times$
-for dot products and up to 2.6$\times$ for MatVec were observed at large
+for DOT and up to 2.6$\times$ for MatVec were observed at large
 problem sizes. These gains are primarily due to reduced memory traffic and
 improved bandwidth utilization enabled by FP8 storage, while the overhead of
 scale, bias, and conversion operations did not limit the throughput.
@@ -554,9 +551,8 @@ Integrating the BFP kernels into a conjugate gradient (CG) solver highlights the
 implications of reduced precision. The BFP implementation achieves considerably lower per-iteration
 runtime than an FP32 cuBLAS-based baseline, stemming from both higher arithmetic throughput and the
 fact that CG relies on dot products of relatively small vectors, for which cuBLAS is not
-optimized. The BFP solver also converges in fewer iterations, but iteration counts and total
-runtime must be considered with care because of the tolerance in FP32 and BFP imposed by the
-precision differs.
+optimized. The BFP solver also converges in fewer iterations, but iteration counts must be
+compared with care because the tolerances imposed by FP32 and BFP precision differ.
 
 From an accuracy perspective, quantization, DOT, and MatVec
 typically introduce relative errors below 3\%.
