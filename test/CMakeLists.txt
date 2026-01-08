@@ -119,7 +119,9 @@ target_link_libraries("bfp-bench" PUBLIC
 )
 
 include(GoogleTest)
-gtest_discover_tests("bfp-test")
+# Use gtest_add_tests instead of gtest_discover_tests to avoid running
+# the executable at build time (which would fail if CUDA driver is incompatible)
+gtest_add_tests(TARGET "bfp-test")
 
 enable_testing()
 
